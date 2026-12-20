@@ -1,0 +1,454 @@
+<script setup>
+import { ref, computed, watch, onUnmounted } from 'vue'
+import QRCode from 'qrcode'
+import { api } from '../api'
+
+const props = defineProps({
+  open: Boolean,
+  studentId: Number,
+  aiConfigured: Boolean,
+})
+const emit = defineEmits(['close', 'done', 'go-settings'])
+
+const step = ref(1) // 1 上传 -> 2 识别与确认 -> 3 完成
+const examTitle = ref('')
+const examDate = ref(new Date().toISOString().slice(0, 10))
+const uploading = ref(false)
+const analyzing = ref(false)
+const confirming = ref(false)
+const errMsg = ref('')
+
+const uploadData = ref(null)
+const items = ref([])
+const createdIds = ref([])
+
+// 局域网二维码与手机直传状态
+const lanIps = ref([])
+const selectedIp = ref('')
+const qrMode = ref('snap') // 'snap' 手机直拍 | 'ipad' iPad 大屏复习
+const qrDataUrl = ref('')
+const copyTip = ref('')
+const pollSince = ref('')
+let pollTimer = null
+
+const isMobileAccess = computed(() => {
+  if (typeof window === 'undefined') return false
+  return window.innerWidth < 768 || new URLSearchParams(window.location.search).get('snap') === '1'
+})
+
+const qrUrl = computed(() => {
+  const port = (typeof window !== 'undefined' && window.location.port) ? window.location.port : '8000'
+  const host = selectedIp.value || '127.0.0.1'
+  if (qrMode.value === 'snap') {
+    return `http://${host}:${port}/?snap=1&student=${props.studentId}`
+  }
+  return `http://${host}:${port}/?student=${props.studentId}`
+})
+
+async function renderQr() {
+  if (!selectedIp.value) return
+  try {
+    qrDataUrl.value = await QRCode.toDataURL(qrUrl.value, {
+      width: 196,
+      margin: 1,
+      color: { dark: '#141f1a', light: '#ffffff' },
+    })
+  } catch {
+    qrDataUrl.value = ''
+  }
+}
+
+async function initLanAndPoll() {
+  stopPoll()
+  const port = parseInt(window.location.port || '8000', 10) || 8000
+  try {
+    const info = await api.getLanInfo(props.studentId, port)
+    lanIps.value = info.all_ips || [info.lan_ip]
+    // 优先选 192.168 / 10. 开头的常见局域网地址
+    const prefer = lanIps.value.find((ip) => ip.startsWith('192.168.') || ip.startsWith('10.'))
+    selectedIp.value = prefer || info.lan_ip || lanIps.value[0] || '127.0.0.1'
+    await renderQr()
+  } catch {
+    selectedIp.value = window.location.hostname
+    await renderQr()
+  }
+
+  // 记录打开弹窗时的最新时间点，只在电脑端轮询手机新传上来的试卷
+  const now = new Date()
+  const pad = (n) => String(n).padStart(2, '0')
+  pollSince.value = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`
+
+  if (!isMobileAccess.value) {
+    pollTimer = setInterval(async () => {
+      if (!props.open || step.value !== 1) return
+      try {
+        const res = await api.getLatestUpload(props.studentId, pollSince.value)
+        if (res.found) {
+          stopPoll()
+          uploadData.value = res
+          if (res.exam_title) examTitle.value = res.exam_title
+          if (res.exam_date) examDate.value = res.exam_date
+          step.value = 2
+          if (props.aiConfigured) {
+            await runAnalyze()
+          } else {
+            errMsg.value = '已收到手机刚传上来的试卷！请先配置 BYOK API 接口，或点下方手动补录。'
+          }
+        }
+      } catch {}
+    }, 3000)
+  }
+}
+
+function stopPoll() {
+  if (pollTimer) {
+    clearInterval(pollTimer)
+    pollTimer = null
+  }
+}
+
+async function copyQrUrl() {
+  try {
+    await navigator.clipboard.writeText(qrUrl.value)
+    copyTip.value = '已复制'
+    setTimeout(() => (copyTip.value = ''), 1800)
+  } catch {
+    window.prompt('复制这个局域网地址：', qrUrl.value)
+  }
+}
+
+function reset() {
+  step.value = 1
+  errMsg.value = ''
+  uploadData.value = null
+  items.value = []
+  createdIds.value = []
+  if (props.open) initLanAndPoll()
+}
+
+async function onFileChange(e) {
+  const files = Array.from(e.target.files || [])
+  e.target.value = ''
+  if (!files.length) return
+  stopPoll()
+  errMsg.value = ''
+  uploading.value = true
+  try {
+    const fd = new FormData()
+    files.forEach((f) => fd.append('files', f))
+    fd.append('student_id', String(props.studentId))
+    fd.append('exam_title', examTitle.value)
+    fd.append('exam_date', examDate.value)
+    uploadData.value = await api.uploadPhotos(fd)
+    step.value = 2
+    if (props.aiConfigured) {
+      await runAnalyze()
+    } else {
+      errMsg.value = '尚未配置 BYOK AI 接口，您可以先去「家长与 API」填入模型地址，或点下方手动添加错题条目。'
+    }
+  } catch (err) {
+    errMsg.value = err.message
+  } finally {
+    uploading.value = false
+  }
+}
+
+async function runAnalyze() {
+  if (!uploadData.value) return
+  analyzing.value = true
+  errMsg.value = ''
+  try {
+    const res = await api.analyzeUpload(uploadData.value.upload_id)
+    if (!examTitle.value && res.exam_title) examTitle.value = res.exam_title
+    items.value = (res.items || []).map((it) => ({
+      ...it,
+      selected: true,
+      stepsText: (it.steps || []).join('\n'),
+    }))
+    if (!items.value.length) {
+      errMsg.value = 'AI 未从照片中识别到明显错题，您可以点下方「+ 手动补录一题」。'
+    }
+  } catch (err) {
+    errMsg.value = err.message
+  } finally {
+    analyzing.value = false
+  }
+}
+
+function addManualItem() {
+  const f = uploadData.value?.files?.[0]
+  items.value.push({
+    selected: true,
+    page: f?.page || 1,
+    page_path: f?.path || '',
+    page_url: f?.url || '',
+    qno: `第 ${items.value.length + 1} 题`,
+    kp: '21.6',
+    kaofa: '',
+    kaofa_kw: [],
+    student_ans: '',
+    correct_ans: '',
+    wrong_txt: '',
+    why_txt: '',
+    fix_txt: '',
+    stepsText: '',
+    teach: true,
+    confidence: 1.0,
+    guard_passed: true,
+    guard_hits: [],
+    box: { x: 0.02, y: 0.05, w: 0.96, h: 0.35 },
+  })
+}
+
+async function confirmAll() {
+  const chosen = items.value.filter((x) => x.selected)
+  if (!chosen.length) {
+    errMsg.value = '请至少勾选一道要入库的错题'
+    return
+  }
+  confirming.value = true
+  errMsg.value = ''
+  try {
+    const res = await api.confirmUpload(uploadData.value.upload_id, {
+      exam_title: examTitle.value || '数学练习',
+      exam_date: examDate.value,
+      items: chosen.map((it) => ({
+        page: it.page || 1,
+        page_path: it.page_path,
+        qno: it.qno,
+        kp: it.kp || '19.1',
+        kaofa: it.kaofa || '',
+        kaofa_kw: it.kaofa_kw || [],
+        student_ans: it.student_ans || '',
+        correct_ans: it.correct_ans || '',
+        wrong_txt: it.wrong_txt || '',
+        why_txt: it.why_txt || '',
+        fix_txt: it.fix_txt || '',
+        steps: (it.stepsText || '').split('\n').map((s) => s.trim()).filter(Boolean),
+        teach: !!it.teach,
+        box: it.box || { x: 0.02, y: 0.05, w: 0.96, h: 0.35 },
+      })),
+    })
+    createdIds.value = res.created_ids || []
+    step.value = 3
+    emit('done')
+  } catch (err) {
+    errMsg.value = err.message
+  } finally {
+    confirming.value = false
+  }
+}
+
+function closeSelf() {
+  stopPoll()
+  step.value = 1
+  errMsg.value = ''
+  uploadData.value = null
+  items.value = []
+  createdIds.value = []
+  emit('close')
+}
+
+watch(() => props.open, (isOpen) => {
+  if (isOpen && step.value === 1) {
+    initLanAndPoll()
+  } else if (!isOpen) {
+    stopPoll()
+  }
+})
+watch([selectedIp, qrMode], renderQr)
+onUnmounted(stopPoll)
+</script>
+
+<template>
+  <div v-if="open" class="no-print fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs" @click.self="closeSelf">
+    <div class="bg-white border border-[#dfe6e1] rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-[#e6ece8] flex items-center justify-between">
+        <div>
+          <div class="font-bold text-sm">📷 手机扫码直拍 / 电脑选图录错题</div>
+          <div class="text-xs text-[#607268]">手机同 Wi-Fi 扫右侧二维码拍完即传 → 电脑 3 秒自动感应并调 BYOK AI 识别 → 确认自动配同考法 3 题</div>
+        </div>
+        <button @click="closeSelf" class="w-8 h-8 rounded-lg hover:bg-[#e8f3ee] text-lg cursor-pointer">×</button>
+      </div>
+
+      <div class="p-5 overflow-y-auto flex-1 space-y-4">
+        <!-- 步骤条 -->
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <span v-for="(s, idx) in ['1. 手机扫码直拍 / 电脑选图', '2. AI 识别与家长确认', '3. 同步到错题攻克']" :key="s"
+            class="px-3 py-1 rounded-full"
+            :class="step >= idx + 1 ? 'bg-[#1f6f54] text-white font-semibold' : 'bg-[#f4f6f4] text-[#607268]'"
+          >{{ s }}</span>
+        </div>
+
+        <div v-if="errMsg" class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex flex-wrap items-center justify-between gap-2">
+          <span>⚠️ {{ errMsg }}</span>
+          <button v-if="!aiConfigured" @click="closeSelf(); emit('go-settings')" class="px-2.5 py-1 rounded-lg bg-[#1f6f54] text-white font-semibold cursor-pointer">
+            去配置 API →
+          </button>
+        </div>
+
+        <!-- Step 1: 手机直拍 + 局域网二维码 -->
+        <div v-if="step === 1" class="space-y-4">
+          <div class="grid sm:grid-cols-2 gap-3 text-xs">
+            <label class="block">
+              <span class="font-semibold">试卷名称（可留空，AI 自动读卷头）</span>
+              <input v-model="examTitle" placeholder="如：八上数学小练习（13）" class="w-full mt-1 px-3 py-2 rounded-xl border border-[#dfe6e1] bg-[#f9faf9]" />
+            </label>
+            <label class="block">
+              <span class="font-semibold">考试日期</span>
+              <input v-model="examDate" type="date" class="w-full mt-1 px-3 py-2 rounded-xl border border-[#dfe6e1] bg-[#f9faf9]" />
+            </label>
+          </div>
+
+          <div class="grid md:grid-cols-2 gap-4">
+            <!-- 左卡：直接拍照/选图 -->
+            <div class="space-y-3 flex flex-col">
+              <label class="flex-1 p-6 rounded-2xl border-2 border-dashed border-[#1f6f54]/45 bg-[#f4faf7] hover:border-[#1f6f54] text-center cursor-pointer flex flex-col items-center justify-center gap-2 transition">
+                <span class="text-4xl">📸</span>
+                <b class="text-sm text-[#1f6f54]">{{ isMobileAccess ? '点击立即调手机相机拍试卷' : '从电脑选择整页试卷照片（支持多选）' }}</b>
+                <span class="text-xs text-[#607268]">自动 EXIF 旋正与压缩，彻底告别手动导出放收件箱文件夹</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  :capture="isMobileAccess ? 'environment' : undefined"
+                  multiple
+                  class="hidden"
+                  @change="onFileChange"
+                />
+                <span class="mt-2 px-5 py-2.5 rounded-xl bg-[#1f6f54] text-white text-xs font-semibold shadow-xs">
+                  {{ uploading ? '上传并旋正中…' : (isMobileAccess ? '打开相机 / 相册' : '选择试卷照片') }}
+                </span>
+              </label>
+
+              <label v-if="isMobileAccess" class="p-3 rounded-xl border border-[#dfe6e1] bg-[#f9faf9] text-center text-xs cursor-pointer hover:border-[#1f6f54]">
+                🖼️ 从手机相册多选已拍好的照片
+                <input type="file" accept="image/*" multiple class="hidden" @change="onFileChange" />
+              </label>
+            </div>
+
+            <!-- 右卡：局域网二维码（电脑端显示，手机扫码即拍即传 / iPad 扫码大屏复习） -->
+            <div class="p-5 rounded-2xl border border-[#dfe6e1] bg-[#f9faf9] flex flex-col items-center text-center gap-3">
+              <div class="flex gap-1.5 text-[11px] bg-white p-1 rounded-xl border border-[#e6ece8]">
+                <button
+                  @click="qrMode = 'snap'"
+                  class="px-2.5 py-1 rounded-lg cursor-pointer transition"
+                  :class="qrMode === 'snap' ? 'bg-[#1f6f54] text-white font-semibold' : 'text-[#607268]'"
+                >
+                  📱 手机扫码直拍
+                </button>
+                <button
+                  @click="qrMode = 'ipad'"
+                  class="px-2.5 py-1 rounded-lg cursor-pointer transition"
+                  :class="qrMode === 'ipad' ? 'bg-[#1f6f54] text-white font-semibold' : 'text-[#607268]'"
+                >
+                  📲 iPad 扫码大屏复习
+                </button>
+              </div>
+
+              <div class="p-2.5 bg-white rounded-2xl border border-[#dfe6e1] shadow-xs">
+                <img v-if="qrDataUrl" :src="qrDataUrl" class="w-40 h-40 block" alt="局域网二维码" />
+                <div v-else class="w-40 h-40 flex items-center justify-center text-xs text-[#607268]">生成二维码中…</div>
+              </div>
+
+              <div class="w-full space-y-1.5 text-xs">
+                <div class="font-semibold text-[#17261f]">
+                  {{ qrMode === 'snap' ? '手机连家里同一 Wi-Fi，扫码即可直接拍卷上传' : 'iPad 连同一 Wi-Fi 扫码，免装软件同步看精讲与动图' }}
+                </div>
+                <div class="flex items-center justify-center gap-1.5">
+                  <code class="px-2 py-1 rounded bg-white border border-[#e6ece8] text-[11px] text-[#1f6f54] truncate max-w-[230px]">{{ qrUrl }}</code>
+                  <button @click="copyQrUrl" class="px-2 py-1 rounded border border-[#dfe6e1] bg-white hover:border-[#1f6f54] text-[11px] cursor-pointer">
+                    {{ copyTip || '复制' }}
+                  </button>
+                </div>
+
+                <!-- 多网卡切换（兼容 VPN / 虚拟机） -->
+                <div v-if="lanIps.length > 1" class="flex items-center justify-center gap-1.5 pt-1 text-[11px] text-[#607268]">
+                  <span>扫不开？切换网卡 IP：</span>
+                  <select v-model="selectedIp" class="px-2 py-0.5 rounded border border-[#dfe6e1] bg-white text-[11px]">
+                    <option v-for="ip in lanIps" :key="ip" :value="ip">{{ ip }}</option>
+                  </select>
+                </div>
+
+                <div v-if="!isMobileAccess && qrMode === 'snap'" class="text-[11px] text-emerald-700 pt-1 flex items-center justify-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                  <span>正在静默等待手机传图… 拍完上传后这里会自动跳转</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 2: 识别结果与人工确认 -->
+        <div v-else-if="step === 2" class="space-y-4">
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <span>已收到 <b>{{ uploadData?.files?.length || 0 }}</b> 页试卷</span>
+            <button @click="runAnalyze" :disabled="analyzing" class="px-3 py-1.5 rounded-lg bg-[#1f6f54] text-white font-semibold cursor-pointer">
+              {{ analyzing ? '正在调用 BYOK 视觉模型识别中…' : '✨ 重新调用 AI 识别' }}
+            </button>
+            <button @click="addManualItem" class="px-3 py-1.5 rounded-lg border border-[#dfe6e1] hover:border-[#1f6f54] cursor-pointer">
+              + 手动补录一题
+            </button>
+          </div>
+
+          <div class="grid md:grid-cols-[260px_1fr] gap-4 items-start">
+            <div class="space-y-2">
+              <div v-for="f in uploadData?.files" :key="f.page" class="rounded-xl border border-[#dfe6e1] overflow-hidden bg-[#f9faf9]">
+                <img :src="f.url" class="w-full h-auto block" alt="上传试卷" />
+                <div class="text-[11px] text-center py-1 text-[#607268]">第 {{ f.page }} 页 ({{ f.w }}×{{ f.h }})</div>
+              </div>
+            </div>
+
+            <div class="space-y-3">
+              <div v-if="analyzing" class="p-8 rounded-xl border border-[#e6ece8] text-center text-xs text-[#607268]">
+                ⏳ 正在调用您配置的视觉模型识别红笔批改、题号、考点并生成八上步骤，通常需要 10–30 秒…
+              </div>
+              <div v-for="(it, idx) in items" :key="idx" class="p-3.5 rounded-xl border space-y-2 text-xs"
+                :class="it.selected ? 'border-[#1f6f54] bg-[#f9faf9]' : 'border-[#e6ece8] opacity-60'">
+                <div class="flex flex-wrap items-center gap-2">
+                  <input type="checkbox" v-model="it.selected" class="accent-[#1f6f54] w-4 h-4" />
+                  <input v-model="it.qno" class="w-28 px-2 py-1 rounded border border-[#dfe6e1] bg-white font-bold" />
+                  <input v-model="it.kp" placeholder="考点如 21.6" class="w-24 px-2 py-1 rounded border border-[#dfe6e1] bg-white font-mono" />
+                  <span v-if="it.confidence < 0.8" class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold">
+                    置信度 {{ Math.round(it.confidence * 100) }}% · 请复核
+                  </span>
+                  <span v-if="!it.guard_passed" class="px-2 py-0.5 rounded bg-red-100 text-red-700 font-semibold">
+                    ⚠️ 护栏命中：{{ it.guard_hits.join('、') }}
+                  </span>
+                </div>
+                <div class="grid sm:grid-cols-2 gap-2">
+                  <input v-model="it.student_ans" placeholder="学生作答" class="px-2 py-1 rounded border border-[#dfe6e1] bg-white" />
+                  <input v-model="it.correct_ans" placeholder="正确答案" class="px-2 py-1 rounded border border-[#dfe6e1] bg-white" />
+                </div>
+                <input v-model="it.kaofa" placeholder="考法一句话概括（用于匹配同考法题）" class="w-full px-2 py-1 rounded border border-[#dfe6e1] bg-white" />
+                <textarea v-model="it.wrong_txt" rows="2" placeholder="错在哪…" class="w-full px-2 py-1 rounded border border-[#dfe6e1] bg-white"></textarea>
+                <textarea v-model="it.stepsText" rows="2" placeholder="解题步骤（每行一步，仅用八上工具）" class="w-full px-2 py-1 rounded border border-[#dfe6e1] bg-white"></textarea>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex justify-end gap-2 pt-2 border-t border-[#e6ece8]">
+            <button @click="reset" class="px-4 py-2 rounded-xl border border-[#dfe6e1] text-xs cursor-pointer">重新上传</button>
+            <button @click="confirmAll" :disabled="confirming || !items.length" class="px-5 py-2 rounded-xl bg-[#1f6f54] text-white text-xs font-semibold disabled:opacity-40 cursor-pointer">
+              {{ confirming ? '裁图并匹配同考法中…' : '确认入库并自动配同考法 3 题 →' }}
+            </button>
+          </div>
+        </div>
+
+        <!-- Step 3: 完成 -->
+        <div v-else class="py-8 text-center space-y-3">
+          <div class="text-5xl">🎉</div>
+          <div class="text-base font-bold">已成功入库 {{ createdIds.length }} 道错题卡！</div>
+          <p class="text-xs text-[#607268]">系统已自动裁出单题图、完成八上超纲护栏校验，并从真题库为每道错题匹配了 3 道同考法检验题。</p>
+          <div class="flex justify-center gap-2 pt-2">
+            <button @click="closeSelf" class="px-5 py-2 rounded-xl bg-[#1f6f54] text-white text-xs font-semibold cursor-pointer">
+              立即查看错题攻克 →
+            </button>
+            <button @click="reset" class="px-4 py-2 rounded-xl border border-[#dfe6e1] text-xs cursor-pointer">
+              继续拍下一张
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>

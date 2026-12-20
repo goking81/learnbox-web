@@ -1,0 +1,923 @@
+# -*- coding: utf-8 -*-
+"""学径（LearnBox）Web 学习工作台 · FastAPI 后端服务。"""
+import json
+import os
+import re
+import socket
+import uuid
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+from config import (
+    CROPPED_DIR,
+    DATA_DIR,
+    DEFAULT_FORBIDDEN_RULES,
+    FRONTEND_DIST_DIR,
+    QIMG_CACHE_DIR,
+    SOURCE_WORKBUDDY_DIR,
+    UPLOAD_DIR,
+)
+from crypto import decrypt_secret, encrypt_secret, mask_secret
+from db import db_session, init_db, now_iso
+from image_ops import crop_box_normalized, normalize_uploaded_photo, split_question_and_answer
+from llm_client import _normalize_base_url, analyze_exam_image, check_guard, fetch_models, test_connection
+
+app = FastAPI(title="LearnBox K12 学习工作台 API", version="1.0.0")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.on_event("startup")
+def _startup():
+    init_db()
+
+
+_UNIT = r"(cm|mm|m|km|米|厘米|千米|个|条|人|岁|元|万元|升|秒|分|小时|天|%|°|度)?"
+
+
+def answer_text_safe(a: str) -> bool:
+    s = (a or "").strip()
+    if not s or "\n" in s or len(s) > 8:
+        return False
+    if re.fullmatch(r"[A-D]", s):
+        return True
+    return bool(re.fullmatch(r"[−\-]?\d+(\.\d+)?\s*" + _UNIT, s))
+
+
+def _ensure_cropped_question_urls(q_row: dict) -> Tuple[List[str], List[str]]:
+    r"""确保真题返回不含【答案】的纯题目图与解析图（未缓存时按需实时切图并存到 D:\LearnBox-Web\data\qimg_cache）。"""
+    q_imgs = json.loads(q_row.get("q_images_json") or "[]")
+    sol_imgs = json.loads(q_row.get("sol_images_json") or "[]")
+    if q_imgs and all("/题图缓存/" in u or "/qimg_cache/" in u for u in q_imgs):
+        return q_imgs, sol_imgs
+
+    raw_imgs = json.loads(q_row.get("raw_images_json") or "[]")
+    qid = q_row["qid"]
+    out_q, out_s = [], list(sol_imgs)
+    math_dir = SOURCE_WORKBUDDY_DIR / "八上数学考点分析"
+    for idx, rel in enumerate(raw_imgs):
+        if re.search(r"_b\.[a-z]+$", rel):
+            continue
+        tag = f"{qid}_{idx+1}" if idx else qid
+        q_dst = QIMG_CACHE_DIR / f"{tag}.jpg"
+        s_dst = QIMG_CACHE_DIR / f"{tag}_sol.jpg"
+        ok_q, ok_s = split_question_and_answer(math_dir / rel, q_dst, s_dst)
+        if ok_q:
+            out_q.append(f"/api/media/data/qimg_cache/{q_dst.name}")
+        if ok_s and f"/api/media/data/qimg_cache/{s_dst.name}" not in out_s:
+            out_s.insert(0, f"/api/media/data/qimg_cache/{s_dst.name}")
+    return (out_q or q_imgs), out_s
+
+
+def _format_question(row) -> Dict[str, Any]:
+    d = dict(row)
+    q_imgs, sol_imgs = _ensure_cropped_question_urls(d)
+    ans = d.get("answer_txt") or ""
+    return {
+        "qid": d["qid"],
+        "kp": d["kp"],
+        "kp_name": d["kp_name"],
+        "year": d["year"],
+        "exam": d["exam"],
+        "section": d["section"],
+        "pos": d["pos"],
+        "num": d["num"],
+        "q_images": q_imgs,
+        "sol_images": sol_imgs,
+        "answer_safe": ans if answer_text_safe(ans) else "",
+        "analysis_txt": d.get("analysis_txt") or "",
+    }
+
+
+# ---------------- 1. 引导与总览 ----------------
+@app.get("/api/bootstrap")
+def get_bootstrap(student_id: Optional[int] = None):
+    with db_session() as conn:
+        fam = conn.execute("SELECT * FROM families LIMIT 1").fetchone()
+        students = [dict(r) for r in conn.execute("SELECT * FROM students ORDER BY id").fetchall()]
+        for s in students:
+            s["forbidden_rules"] = json.loads(s.pop("forbidden_rules_json", "[]") or "[]")
+        cur = next((s for s in students if s["id"] == student_id), students[0])
+        ck = cur["curriculum_key"]
+
+        kps = [
+            dict(r)
+            for r in conn.execute(
+                """SELECT kp, chapter, name, covers, q_count, level, one_liner
+                   FROM knowledge_points WHERE curriculum_key=? AND subject='数学'
+                   ORDER BY sort_order""",
+                (ck,),
+            ).fetchall()
+        ]
+        q_total = conn.execute(
+            "SELECT COUNT(*) FROM questions WHERE curriculum_key=? AND subject='数学'", (ck,)
+        ).fetchone()[0]
+        m_total = conn.execute(
+            "SELECT COUNT(*) FROM yazhou_models WHERE curriculum_key=? AND subject='数学'", (ck,)
+        ).fetchone()[0]
+
+        mis_rows = conn.execute(
+            "SELECT id, kp, teach, same_method_json FROM mistakes WHERE student_id=?", (cur["id"],)
+        ).fetchall()
+        att_rows = conn.execute(
+            "SELECT target_type, target_id, mistake_id, result FROM attempts WHERE student_id=?",
+            (cur["id"],),
+        ).fetchall()
+
+        check_map: Dict[Tuple[str, str], str] = {}
+        kp_read = set()
+        q_done: Dict[str, str] = {}
+        for a in att_rows:
+            if a["target_type"] == "mistake_check":
+                check_map[(a["mistake_id"], a["target_id"])] = a["result"]
+            elif a["target_type"] == "kp_read":
+                kp_read.add(a["target_id"])
+            elif a["target_type"] == "question":
+                q_done[a["target_id"]] = a["result"]
+
+        passed_mis = 0
+        pending_mis = 0
+        weak_kps: Dict[str, int] = {}
+        for mr in mis_rows:
+            sm = json.loads(mr["same_method_json"] or "[]")
+            oks = sum(1 for qid in sm if check_map.get((mr["id"], qid)) == "ok")
+            if sm and oks == len(sm):
+                passed_mis += 1
+            else:
+                pending_mis += 1
+                weak_kps[mr["kp"]] = weak_kps.get(mr["kp"], 0) + 1
+
+        # 按章节分组
+        chapters_map: Dict[str, Dict[str, Any]] = {}
+        for k in kps:
+            ch = k["chapter"]
+            if ch not in chapters_map:
+                chapters_map[ch] = {"chapter": ch, "kps": [], "read_count": 0}
+            k["is_read"] = k["kp"] in kp_read
+            k["mistake_count"] = weak_kps.get(k["kp"], 0)
+            if k["is_read"]:
+                chapters_map[ch]["read_count"] += 1
+            chapters_map[ch]["kps"].append(k)
+
+        ai = conn.execute("SELECT base_url, vision_model, text_model, last_test_ok, guard_enabled FROM ai_configs WHERE family_id=?", (fam["id"],)).fetchone()
+        ai_ready = bool(ai and ai["base_url"] and (ai["vision_model"] or ai["text_model"]))
+
+        return {
+            "family": dict(fam),
+            "students": students,
+            "current_student": cur,
+            "stats": {
+                "kp_total": len(kps),
+                "kp_read": len(kp_read),
+                "model_total": m_total,
+                "question_total": q_total,
+                "question_done": len(q_done),
+                "mistake_total": len(mis_rows),
+                "mistake_pending": pending_mis,
+                "mistake_passed": passed_mis,
+            },
+            "chapters": list(chapters_map.values()),
+            "ai_status": {
+                "configured": ai_ready,
+                "last_test_ok": bool(ai["last_test_ok"]) if ai else False,
+                "guard_enabled": bool(ai["guard_enabled"]) if ai else True,
+            },
+        }
+
+
+# ---------------- 2. 知识点精讲 + 同屏真题对照 ----------------
+@app.get("/api/knowledge")
+def list_knowledge(curriculum_key: str = "sh-hujiao-8a", student_id: int = 1):
+    with db_session() as conn:
+        rows = [
+            dict(r)
+            for r in conn.execute(
+                """SELECT kp, chapter, name, covers, q_count, level, one_liner
+                   FROM knowledge_points WHERE curriculum_key=? AND subject='数学'
+                   ORDER BY sort_order""",
+                (curriculum_key,),
+            ).fetchall()
+        ]
+        reads = {
+            r["target_id"]
+            for r in conn.execute(
+                "SELECT target_id FROM attempts WHERE student_id=? AND target_type='kp_read'",
+                (student_id,),
+            ).fetchall()
+        }
+        for r in rows:
+            r["is_read"] = r["kp"] in reads
+        return {"items": rows}
+
+
+@app.get("/api/knowledge/{kp}")
+def get_knowledge_detail(kp: str, curriculum_key: str = "sh-hujiao-8a", student_id: int = 1):
+    with db_session() as conn:
+        row = conn.execute(
+            "SELECT * FROM knowledge_points WHERE curriculum_key=? AND subject='数学' AND kp=?",
+            (curriculum_key, kp),
+        ).fetchone()
+        if not row:
+            raise HTTPException(404, f"未找到考点 {kp}")
+        q_rows = conn.execute(
+            """SELECT * FROM questions WHERE curriculum_key=? AND subject='数学' AND kp=?
+               ORDER BY CAST(year AS INTEGER) DESC, num ASC LIMIT 4""",
+            (curriculum_key, kp),
+        ).fetchall()
+        done_map = {
+            r["target_id"]: r["result"]
+            for r in conn.execute(
+                "SELECT target_id, result FROM attempts WHERE student_id=? AND target_type='question'",
+                (student_id,),
+            ).fetchall()
+        }
+        qs = []
+        for qr in q_rows:
+            item = _format_question(qr)
+            item["my_result"] = done_map.get(item["qid"], "")
+            qs.append(item)
+
+        is_read = bool(
+            conn.execute(
+                "SELECT 1 FROM attempts WHERE student_id=? AND target_type='kp_read' AND target_id=?",
+                (student_id, kp),
+            ).fetchone()
+        )
+        d = dict(row)
+        d["is_read"] = is_read
+        d["examples"] = qs
+        return d
+
+
+# ---------------- 3. 压轴 17 模型 + 51 题详解 + SVG 图解 ----------------
+@app.get("/api/models")
+def list_models(curriculum_key: str = "sh-hujiao-8a"):
+    with db_session() as conn:
+        rows = conn.execute(
+            "SELECT * FROM yazhou_models WHERE curriculum_key=? AND subject='数学' ORDER BY sort_order",
+            (curriculum_key,),
+        ).fetchall()
+        items = []
+        for r in rows:
+            d = dict(r)
+            d["viz"] = json.loads(d.pop("viz_json") or "null")
+            d["examples"] = json.loads(d.pop("examples_json") or "[]")
+            d["solutions"] = json.loads(d.pop("solutions_json") or "{}")
+            items.append(d)
+        return {"items": items}
+
+
+# ---------------- 4. 1752 道历年真题库分页刷题 ----------------
+@app.get("/api/questions")
+def search_questions(
+    curriculum_key: str = "sh-hujiao-8a",
+    student_id: int = 1,
+    kp: str = "",
+    section: str = "",
+    year: str = "",
+    q: str = "",
+    page: int = Query(1, ge=1),
+    page_size: int = Query(10, ge=1, le=30),
+):
+    where = ["curriculum_key=?", "subject='数学'"]
+    params: List[Any] = [curriculum_key]
+    if kp:
+        where.append("kp=?")
+        params.append(kp)
+    if section:
+        where.append("section=?")
+        params.append(section)
+    if year:
+        where.append("year=?")
+        params.append(year)
+    if q.strip():
+        like = f"%{q.strip()}%"
+        where.append("(exam LIKE ? OR kp_name LIKE ? OR analysis_txt LIKE ? OR stem_txt LIKE ?)")
+        params.extend([like, like, like, like])
+
+    wsql = " AND ".join(where)
+    with db_session() as conn:
+        total = conn.execute(f"SELECT COUNT(*) FROM questions WHERE {wsql}", params).fetchone()[0]
+        rows = conn.execute(
+            f"""SELECT * FROM questions WHERE {wsql}
+                ORDER BY CAST(year AS INTEGER) DESC, exam ASC, num ASC
+                LIMIT ? OFFSET ?""",
+            params + [page_size, (page - 1) * page_size],
+        ).fetchall()
+        done_map = {
+            r["target_id"]: r["result"]
+            for r in conn.execute(
+                "SELECT target_id, result FROM attempts WHERE student_id=? AND target_type='question'",
+                (student_id,),
+            ).fetchall()
+        }
+        items = []
+        for r in rows:
+            it = _format_question(r)
+            it["my_result"] = done_map.get(it["qid"], "")
+            items.append(it)
+
+        sections = [
+            r[0]
+            for r in conn.execute(
+                "SELECT DISTINCT section FROM questions WHERE curriculum_key=? AND section!='' ORDER BY section",
+                (curriculum_key,),
+            ).fetchall()
+        ]
+        years = [
+            r[0]
+            for r in conn.execute(
+                "SELECT DISTINCT year FROM questions WHERE curriculum_key=? AND year!='' ORDER BY CAST(year AS INTEGER) DESC",
+                (curriculum_key,),
+            ).fetchall()
+        ]
+        return {
+            "total": total,
+            "page": page,
+            "page_size": page_size,
+            "sections": sections,
+            "years": years,
+            "items": items,
+        }
+
+
+# ---------------- 5. 错题本 + 同考法检验 + 备选池分页 ----------------
+@app.get("/api/mistakes")
+def list_mistakes(student_id: int = 1):
+    with db_session() as conn:
+        exams = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT * FROM exams WHERE student_id=? ORDER BY date DESC, id DESC", (student_id,)
+            ).fetchall()
+        ]
+        mis_rows = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT * FROM mistakes WHERE student_id=? ORDER BY created_at DESC, id ASC",
+                (student_id,),
+            ).fetchall()
+        ]
+        att_rows = conn.execute(
+            "SELECT mistake_id, target_id, result FROM attempts WHERE student_id=? AND target_type='mistake_check'",
+            (student_id,),
+        ).fetchall()
+        marks = {(r["mistake_id"], r["target_id"]): r["result"] for r in att_rows}
+
+        kp_names = {
+            r["kp"]: r["name"]
+            for r in conn.execute(
+                "SELECT kp, name FROM knowledge_points WHERE subject='数学'"
+            ).fetchall()
+        }
+
+        # 收集同考法题详情
+        all_qids = set()
+        for m in mis_rows:
+            all_qids.update(json.loads(m.get("same_method_json") or "[]"))
+        q_map: Dict[str, Dict[str, Any]] = {}
+        if all_qids:
+            ph = ",".join("?" for _ in all_qids)
+            for qr in conn.execute(f"SELECT * FROM questions WHERE qid IN ({ph})", list(all_qids)).fetchall():
+                q_map[qr["qid"]] = _format_question(qr)
+
+        # 统计同考点备选题量
+        kp_counts = {
+            r["kp"]: r["cnt"]
+            for r in conn.execute(
+                "SELECT kp, COUNT(*) AS cnt FROM questions WHERE subject='数学' GROUP BY kp"
+            ).fetchall()
+        }
+
+        out_mistakes = []
+        for m in mis_rows:
+            sm_ids = json.loads(m.pop("same_method_json") or "[]")
+            checks = []
+            ok_cnt = 0
+            done_cnt = 0
+            for qid in sm_ids:
+                q_obj = q_map.get(qid)
+                if not q_obj:
+                    continue
+                res = marks.get((m["id"], qid), "")
+                if res:
+                    done_cnt += 1
+                    if res == "ok":
+                        ok_cnt += 1
+                checks.append({**q_obj, "my_result": res})
+            status = "pass" if (checks and ok_cnt == len(checks)) else ("doing" if done_cnt > 0 else "new")
+            m["kp_name"] = kp_names.get(m["kp"], "")
+            m["kaofa_kw"] = json.loads(m.pop("kaofa_kw_json") or "[]")
+            m["steps"] = json.loads(m.pop("steps_json") or "[]")
+            m["guard_hits"] = json.loads(m.pop("guard_hits_json") or "[]")
+            m["teach"] = bool(m["teach"])
+            m["guard_passed"] = bool(m["guard_passed"])
+            m["checks"] = checks
+            m["status"] = status
+            m["done_count"] = done_cnt
+            m["ok_count"] = ok_cnt
+            m["pool_count"] = max(0, kp_counts.get(m["kp"], 0) - len(sm_ids))
+            out_mistakes.append(m)
+
+        return {"exams": exams, "mistakes": out_mistakes}
+
+
+@app.get("/api/mistakes/{mistake_id}/pool")
+def get_mistake_pool(mistake_id: str, page: int = Query(1, ge=1), page_size: int = Query(8, ge=1, le=20)):
+    with db_session() as conn:
+        m = conn.execute("SELECT kp, same_method_json FROM mistakes WHERE id=?", (mistake_id,)).fetchone()
+        if not m:
+            raise HTTPException(404, "未找到该错题")
+        excl = set(json.loads(m["same_method_json"] or "[]"))
+        rows = conn.execute(
+            "SELECT * FROM questions WHERE subject='数学' AND kp=? ORDER BY CAST(year AS INTEGER) DESC, num ASC",
+            (m["kp"],),
+        ).fetchall()
+        filtered = [r for r in rows if r["qid"] not in excl]
+        total = len(filtered)
+        chunk = filtered[(page - 1) * page_size : page * page_size]
+        return {"total": total, "page": page, "page_size": page_size, "items": [_format_question(r) for r in chunk]}
+
+
+# ---------------- 6. 云端打卡与一键加错题 ----------------
+class AttemptIn(BaseModel):
+    student_id: int = 1
+    target_type: str  # 'mistake_check' | 'question' | 'kp_read'
+    target_id: str
+    mistake_id: str = ""
+    result: str  # 'ok' | 'no' | 'read' | '' (清空)
+
+
+@app.post("/api/attempts")
+def save_attempt(body: AttemptIn):
+    with db_session() as conn:
+        if not body.result:
+            conn.execute(
+                "DELETE FROM attempts WHERE student_id=? AND target_type=? AND target_id=? AND mistake_id=?",
+                (body.student_id, body.target_type, body.target_id, body.mistake_id),
+            )
+        else:
+            conn.execute(
+                """INSERT INTO attempts (student_id, target_type, target_id, mistake_id, result, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(student_id, target_type, target_id, mistake_id)
+                   DO UPDATE SET result=excluded.result, updated_at=excluded.updated_at""",
+                (body.student_id, body.target_type, body.target_id, body.mistake_id, body.result, now_iso()),
+            )
+    return {"ok": True}
+
+
+class QuickAddMistakeIn(BaseModel):
+    student_id: int = 1
+    qid: str
+
+
+@app.post("/api/mistakes/from-question")
+def add_mistake_from_question(body: QuickAddMistakeIn):
+    """在真题库刷错题时一键加入错题本，并自动从同考点匹配 3 道同考法检验题。"""
+    with db_session() as conn:
+        q = conn.execute("SELECT * FROM questions WHERE qid=?", (body.qid,)).fetchone()
+        if not q:
+            raise HTTPException(404, "题目不存在")
+        today = datetime.now().strftime("%Y-%m-%d")
+        exam_id = f"{today}_真题库错题收录"
+        conn.execute(
+            """INSERT OR IGNORE INTO exams (id, student_id, subject, date, title, source, note, created_at)
+               VALUES (?, ?, '数学', ?, '真题库刷题错题本', '真题库一键收录', '', ?)""",
+            (exam_id, body.student_id, today, now_iso()),
+        )
+        same_rows = conn.execute(
+            """SELECT qid FROM questions WHERE subject='数学' AND kp=? AND qid!=?
+               ORDER BY CAST(year AS INTEGER) DESC LIMIT 3""",
+            (q["kp"], q["qid"]),
+        ).fetchall()
+        sm_ids = [r["qid"] for r in same_rows]
+        q_fmt = _format_question(q)
+        mid = "M" + uuid.uuid4().hex[:5].upper()
+        conn.execute(
+            """INSERT INTO mistakes
+            (id, student_id, exam_id, subject, qno, kp, kaofa, kaofa_kw_json, img_url,
+             same_method_json, student_ans, correct_ans, wrong_txt, why_txt, fix_txt,
+             steps_json, teach, guard_passed, guard_hits_json, created_at)
+            VALUES (?, ?, ?, '数学', ?, ?, ?, '[]', ?, ?, '刷题做错', ?, '从历年真题库标记做错，待复习解析并完成同考法检验。',
+                    '建议结合对应知识点精讲复盘解题顺序。', '先看右侧解析图，再做下方 3 道同考点检验题。',
+                    '[]', 1, 1, '[]', ?)""",
+            (
+                mid,
+                body.student_id,
+                exam_id,
+                f"{q['section']}第 {q['num']} 题",
+                q["kp"],
+                f"{q['kp_name']} · 真题变式",
+                (q_fmt["q_images"][0] if q_fmt["q_images"] else ""),
+                json.dumps(sm_ids, ensure_ascii=False),
+                q_fmt["answer_safe"] or "见解析图",
+                today,
+            ),
+        )
+    return {"ok": True, "id": mid}
+
+
+# ---------------- 7. 家长中心：BYOK 自备 AI 接口与双孩档案 ----------------
+@app.get("/api/settings/ai")
+def get_ai_settings():
+    with db_session() as conn:
+        row = conn.execute("SELECT * FROM ai_configs LIMIT 1").fetchone()
+        if not row:
+            return {}
+        plain = decrypt_secret(row["api_key_enc"]) if row["api_key_enc"] else ""
+        return {
+            "provider": row["provider"],
+            "base_url": row["base_url"],
+            "api_key_masked": mask_secret(plain),
+            "has_api_key": bool(plain),
+            "vision_model": row["vision_model"],
+            "text_model": row["text_model"],
+            "guard_enabled": bool(row["guard_enabled"]),
+            "last_tested_at": row["last_tested_at"] or "",
+            "last_test_ok": bool(row["last_test_ok"]),
+            "last_test_msg": row["last_test_msg"] or "",
+        }
+
+
+class AiConfigIn(BaseModel):
+    provider: str = "openai_compat"
+    base_url: str = ""
+    api_key: Optional[str] = None  # None 表示保持原密钥不变；空串表示清空
+    vision_model: str = ""
+    text_model: str = ""
+    guard_enabled: bool = True
+
+
+@app.put("/api/settings/ai")
+def update_ai_settings(body: AiConfigIn):
+    with db_session() as conn:
+        row = conn.execute("SELECT id, api_key_enc FROM ai_configs LIMIT 1").fetchone()
+        enc = row["api_key_enc"]
+        if body.api_key is not None:
+            enc = encrypt_secret(body.api_key.strip()) if body.api_key.strip() else ""
+        conn.execute(
+            """UPDATE ai_configs
+               SET provider=?, base_url=?, api_key_enc=?, vision_model=?, text_model=?, guard_enabled=?, updated_at=?
+               WHERE id=?""",
+            (
+                body.provider,
+                _normalize_base_url(body.base_url),
+                enc,
+                body.vision_model.strip(),
+                body.text_model.strip(),
+                1 if body.guard_enabled else 0,
+                now_iso(),
+                row["id"],
+            ),
+        )
+    return {"ok": True, **get_ai_settings()}
+
+
+class AiModelsIn(BaseModel):
+    base_url: Optional[str] = None
+    api_key: Optional[str] = None
+
+
+@app.post("/api/settings/ai/models")
+async def list_ai_models(body: AiModelsIn):
+    with db_session() as conn:
+        row = conn.execute("SELECT * FROM ai_configs LIMIT 1").fetchone()
+        base_url = body.base_url if body.base_url is not None else row["base_url"]
+        api_key = body.api_key if body.api_key is not None else (decrypt_secret(row["api_key_enc"]) if row["api_key_enc"] else "")
+    return await fetch_models(base_url, api_key)
+
+
+class AiTestIn(BaseModel):
+    base_url: Optional[str] = None
+    api_key: Optional[str] = None
+    model: Optional[str] = None
+    channel: str = "vision"  # 'vision' | 'text'
+
+
+@app.post("/api/settings/ai/test")
+async def test_ai_settings(body: AiTestIn):
+    with db_session() as conn:
+        row = conn.execute("SELECT * FROM ai_configs LIMIT 1").fetchone()
+        base_url = body.base_url if body.base_url is not None else row["base_url"]
+        api_key = body.api_key if body.api_key is not None else (decrypt_secret(row["api_key_enc"]) if row["api_key_enc"] else "")
+        model = body.model or (row["vision_model"] if body.channel == "vision" else row["text_model"]) or row["vision_model"] or row["text_model"]
+    res = await test_connection(base_url, api_key, model)
+    with db_session() as conn:
+        conn.execute(
+            "UPDATE ai_configs SET last_tested_at=?, last_test_ok=?, last_test_msg=? WHERE id=?",
+            (now_iso(), 1 if res["ok"] else 0, res["message"], row["id"]),
+        )
+    return res
+
+
+class StudentUpdateIn(BaseModel):
+    name: str
+    avatar: str = "👧"
+    region: str = "上海"
+    textbook: str = "沪教版"
+    stage: str = "初中"
+    grade_term: str = "八年级上"
+    forbidden_rules: List[str] = DEFAULT_FORBIDDEN_RULES
+
+
+@app.put("/api/students/{student_id}")
+def update_student(student_id: int, body: StudentUpdateIn):
+    with db_session() as conn:
+        conn.execute(
+            """UPDATE students
+               SET name=?, avatar=?, region=?, textbook=?, stage=?, grade_term=?, forbidden_rules_json=?
+               WHERE id=?""",
+            (
+                body.name.strip() or "学生",
+                body.avatar,
+                body.region,
+                body.textbook,
+                body.stage,
+                body.grade_term,
+                json.dumps(body.forbidden_rules, ensure_ascii=False),
+                student_id,
+            ),
+        )
+    return {"ok": True}
+
+
+# ---------------- 8. 手机直接拍照 / 电脑拖图上传 → BYOK 识别 → 确认入库 ----------------
+def _detect_lan_ips() -> List[str]:
+    ips: List[str] = []
+    # 1. 优先通过本地路由表探测默认出网网卡的局域网 IPv4（不发出真实流量）
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("223.5.5.5", 80))
+        primary = s.getsockname()[0]
+        s.close()
+        if primary and not primary.startswith("127."):
+            ips.append(primary)
+    except Exception:
+        pass
+    # 2. 补充扫描本机其他局域网 IPv4（兼容多网卡/热点，便于用户手工切换）
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            ip = info[4][0]
+            if ip and not ip.startswith(("127.", "169.254.")) and ip not in ips:
+                ips.append(ip)
+    except Exception:
+        pass
+    return ips or ["127.0.0.1"]
+
+
+@app.get("/api/network/lan")
+def get_lan_info(student_id: int = 1, port: int = 8000):
+    ips = _detect_lan_ips()
+    primary = ips[0]
+    return {
+        "lan_ip": primary,
+        "port": port,
+        "all_ips": ips,
+        "workbench_url": f"http://{primary}:{port}/?student={student_id}",
+        "mobile_snap_url": f"http://{primary}:{port}/?snap=1&student={student_id}",
+    }
+
+
+@app.get("/api/uploads/latest")
+def get_latest_upload(student_id: int = 1, after: str = ""):
+    """供电脑端弹窗静默轮询：手机扫码刚拍完上传后，电脑端 3 秒内自动接管进入 AI 识别。"""
+    with db_session() as conn:
+        row = conn.execute(
+            """SELECT * FROM uploads WHERE student_id=? AND status='uploaded'
+               ORDER BY created_at DESC LIMIT 1""",
+            (student_id,),
+        ).fetchone()
+        if not row:
+            return {"found": False}
+        if after and row["created_at"] <= after:
+            return {"found": False}
+        return {
+            "found": True,
+            "upload_id": row["id"],
+            "exam_date": row["exam_date"],
+            "exam_title": row["exam_title"],
+            "created_at": row["created_at"],
+            "files": json.loads(row["files_json"] or "[]"),
+        }
+
+
+@app.post("/api/uploads")
+async def upload_exam_photos(
+    files: List[UploadFile] = File(...),
+    student_id: int = Form(1),
+    exam_title: str = Form(""),
+    exam_date: str = Form(""),
+):
+    if not files:
+        raise HTTPException(400, "请至少选择一张试卷照片")
+    uid = "up_" + uuid.uuid4().hex[:10]
+    save_dir = UPLOAD_DIR / uid
+    save_dir.mkdir(parents=True, exist_ok=True)
+    saved = []
+    for idx, f in enumerate(files):
+        raw_tmp = save_dir / f"raw_{idx+1}"
+        raw_tmp.write_bytes(await f.read())
+        out_jpg = save_dir / f"p{idx+1}.jpg"
+        w, h = normalize_uploaded_photo(raw_tmp, out_jpg)
+        raw_tmp.unlink(missing_ok=True)
+        saved.append({"page": idx + 1, "url": f"/api/media/data/uploads/{uid}/p{idx+1}.jpg", "path": f"uploads/{uid}/p{idx+1}.jpg", "w": w, "h": h})
+
+    dt = exam_date.strip() or datetime.now().strftime("%Y-%m-%d")
+    with db_session() as conn:
+        conn.execute(
+            """INSERT INTO uploads (id, student_id, subject, exam_title, exam_date, files_json, detected_json, status, created_at)
+               VALUES (?, ?, '数学', ?, ?, ?, '[]', 'uploaded', ?)""",
+            (uid, student_id, exam_title.strip(), dt, json.dumps(saved, ensure_ascii=False), now_iso()),
+        )
+    return {"upload_id": uid, "exam_date": dt, "exam_title": exam_title.strip(), "files": saved}
+
+
+@app.post("/api/uploads/{upload_id}/analyze")
+async def analyze_upload(upload_id: str):
+    with db_session() as conn:
+        up = conn.execute("SELECT * FROM uploads WHERE id=?", (upload_id,)).fetchone()
+        if not up:
+            raise HTTPException(404, "上传记录不存在")
+        stu = conn.execute("SELECT * FROM students WHERE id=?", (up["student_id"],)).fetchone()
+        ai = conn.execute("SELECT * FROM ai_configs LIMIT 1").fetchone()
+        kp_rows = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT kp, name FROM knowledge_points WHERE curriculum_key=? ORDER BY sort_order",
+                (stu["curriculum_key"],),
+            ).fetchall()
+        ]
+    base_url = ai["base_url"] or ""
+    api_key = decrypt_secret(ai["api_key_enc"]) if ai["api_key_enc"] else ""
+    vmodel = ai["vision_model"] or ai["text_model"] or ""
+    rules = json.loads(stu["forbidden_rules_json"] or "[]") if ai["guard_enabled"] else []
+    files = json.loads(up["files_json"] or "[]")
+
+    all_items = []
+    rec_title = up["exam_title"]
+    try:
+        for f in files:
+            p = DATA_DIR / f["path"]
+            res = await analyze_exam_image(
+                base_url=base_url,
+                api_key=api_key,
+                vision_model=vmodel,
+                image_path=p,
+                kp_catalog=kp_rows,
+                forbidden_rules=rules,
+                grade_label=f"{stu['region']}{stu['textbook']}{stu['grade_term']}数学",
+            )
+            if not rec_title and res.get("exam_title"):
+                rec_title = str(res["exam_title"]).strip()
+            for it in res.get("items") or []:
+                it["page"] = f["page"]
+                it["page_path"] = f["path"]
+                it["page_url"] = f["url"]
+                all_items.append(it)
+        with db_session() as conn:
+            conn.execute(
+                "UPDATE uploads SET exam_title=?, detected_json=?, status='analyzed', error_msg='' WHERE id=?",
+                (rec_title or "数学练习", json.dumps(all_items, ensure_ascii=False), upload_id),
+            )
+        return {"ok": True, "exam_title": rec_title or "数学练习", "items": all_items}
+    except Exception as exc:
+        with db_session() as conn:
+            conn.execute("UPDATE uploads SET status='error', error_msg=? WHERE id=?", (str(exc), upload_id))
+        raise HTTPException(400, f"AI 识别失败：{exc}")
+
+
+class ConfirmItem(BaseModel):
+    page: int = 1
+    page_path: str
+    qno: str
+    kp: str = "19.1"
+    kaofa: str = ""
+    kaofa_kw: List[str] = []
+    student_ans: str = ""
+    correct_ans: str = ""
+    wrong_txt: str = ""
+    why_txt: str = ""
+    fix_txt: str = ""
+    steps: List[str] = []
+    teach: bool = True
+    box: Dict[str, float] = {"x": 0.02, "y": 0.05, "w": 0.96, "h": 0.3}
+
+
+class ConfirmUploadIn(BaseModel):
+    exam_title: str = "数学练习"
+    exam_date: str = ""
+    items: List[ConfirmItem]
+
+
+@app.post("/api/uploads/{upload_id}/confirm")
+def confirm_upload(upload_id: str, body: ConfirmUploadIn):
+    with db_session() as conn:
+        up = conn.execute("SELECT * FROM uploads WHERE id=?", (upload_id,)).fetchone()
+        if not up:
+            raise HTTPException(404, "上传记录不存在")
+        stu = conn.execute("SELECT * FROM students WHERE id=?", (up["student_id"],)).fetchone()
+        ai = conn.execute("SELECT guard_enabled FROM ai_configs LIMIT 1").fetchone()
+        rules = json.loads(stu["forbidden_rules_json"] or "[]") if (ai and ai["guard_enabled"]) else []
+
+        dt = body.exam_date.strip() or up["exam_date"] or datetime.now().strftime("%Y-%m-%d")
+        title = body.exam_title.strip() or up["exam_title"] or "数学练习"
+        exam_id = f"{dt}_{title}"
+        conn.execute(
+            """INSERT OR IGNORE INTO exams (id, student_id, subject, date, title, source, note, created_at)
+               VALUES (?, ?, '数学', ?, ?, '手机/网页拍照直传', '', ?)""",
+            (exam_id, up["student_id"], dt, title, now_iso()),
+        )
+
+        created_ids = []
+        for idx, it in enumerate(body.items):
+            mid = "M" + uuid.uuid4().hex[:5].upper()
+            src_img = DATA_DIR / it.page_path
+            crop_dst = CROPPED_DIR / f"{mid}.jpg"
+            img_url = ""
+            if src_img.exists():
+                crop_box_normalized(src_img, crop_dst, it.box)
+                img_url = f"/api/media/data/cropped/{mid}.jpg"
+
+            # 按考点 + 关键词自动从真题库挑 3 道同考法题
+            cand_rows = conn.execute(
+                "SELECT qid, year, stem_txt, analysis_txt FROM questions WHERE subject='数学' AND kp=?",
+                (it.kp,),
+            ).fetchall()
+            kws = [k for k in (it.kaofa_kw or []) if k]
+            scored = []
+            for r in cand_rows:
+                txt = (r["analysis_txt"] or "") + " " + (r["stem_txt"] or "")
+                sc = sum(2 * txt.count(k) for k in kws)
+                scored.append((sc, int(r["year"] or 0), r["qid"]))
+            scored.sort(key=lambda t: (-t[0], -t[1]))
+            sm_ids = [t[2] for t in scored[:3]]
+
+            ok_guard, hits = check_guard(
+                [it.wrong_txt, it.why_txt, it.fix_txt] + list(it.steps or []), rules
+            )
+            conn.execute(
+                """INSERT INTO mistakes
+                (id, student_id, exam_id, subject, qno, kp, kaofa, kaofa_kw_json, img_url,
+                 same_method_json, student_ans, correct_ans, wrong_txt, why_txt, fix_txt,
+                 steps_json, teach, guard_passed, guard_hits_json, created_at)
+                VALUES (?, ?, ?, '数学', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    mid, up["student_id"], exam_id, it.qno, it.kp, it.kaofa,
+                    json.dumps(it.kaofa_kw, ensure_ascii=False), img_url,
+                    json.dumps(sm_ids, ensure_ascii=False),
+                    it.student_ans, it.correct_ans, it.wrong_txt, it.why_txt, it.fix_txt,
+                    json.dumps(it.steps, ensure_ascii=False),
+                    1 if it.teach else 0, 1 if ok_guard else 0,
+                    json.dumps(hits, ensure_ascii=False), dt,
+                ),
+            )
+            created_ids.append(mid)
+        conn.execute("UPDATE uploads SET status='confirmed' WHERE id=?", (upload_id,))
+    return {"ok": True, "exam_id": exam_id, "created_ids": created_ids}
+
+
+# ---------------- 9. 安全静态图片代理（只读原目录 + 新工程数据目录） ----------------
+def _safe_file(base: Path, rel: str) -> FileResponse:
+    target = (base / rel).resolve()
+    base_res = base.resolve()
+    if not str(target).startswith(str(base_res)) or not target.is_file():
+        raise HTTPException(404, "资源不存在")
+    return FileResponse(str(target), headers={"Cache-Control": "public, max-age=86400"})
+
+
+@app.get("/api/media/source/{rel_path:path}")
+def serve_source_media(rel_path: str):
+    return _safe_file(SOURCE_WORKBUDDY_DIR, rel_path)
+
+
+@app.get("/api/media/data/{rel_path:path}")
+def serve_data_media(rel_path: str):
+    return _safe_file(DATA_DIR, rel_path)
+
+
+# ---------------- 10. 托管前端构建产物（单端口部署） ----------------
+if FRONTEND_DIST_DIR.exists():
+    assets_dir = FRONTEND_DIST_DIR / "assets"
+    if assets_dir.exists():
+        app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="assets")
+
+    @app.get("/{full_path:path}")
+    def serve_spa(full_path: str):
+        if full_path.startswith("api/"):
+            raise HTTPException(404, "API 未找到")
+        cand = FRONTEND_DIST_DIR / full_path
+        if full_path and cand.is_file():
+            return FileResponse(str(cand))
+        return FileResponse(str(FRONTEND_DIST_DIR / "index.html"))

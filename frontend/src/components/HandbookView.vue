@@ -1,0 +1,266 @@
+<script setup>
+import { ref, computed, watch, onMounted } from 'vue'
+import { api } from '../api'
+
+const props = defineProps({
+  curriculumKey: String,
+  studentId: Number,
+  initialKp: String,
+})
+const emit = defineEmits(['zoom-img', 'go-practice-kp', 'changed'])
+
+const list = ref([])
+const currentKp = ref(props.initialKp || '21.6')
+const detail = ref(null)
+const loading = ref(false)
+const filterText = ref('')
+const addedToast = ref('')
+
+const grouped = computed(() => {
+  const kw = filterText.value.trim().toLowerCase()
+  const map = new Map()
+  for (const item of list.value) {
+    if (kw && !(`${item.kp} ${item.name} ${item.chapter}`.toLowerCase().includes(kw))) continue
+    if (!map.has(item.chapter)) map.set(item.chapter, [])
+    map.get(item.chapter).push(item)
+  }
+  return Array.from(map.entries())
+})
+
+async function loadList() {
+  const res = await api.listKnowledge(props.curriculumKey, props.studentId)
+  list.value = res.items || []
+  if (!list.value.some((x) => x.kp === currentKp.value) && list.value.length) {
+    currentKp.value = list.value[0].kp
+  }
+  if (currentKp.value) await loadDetail(currentKp.value)
+}
+
+async function loadDetail(kp) {
+  loading.value = true
+  currentKp.value = kp
+  try {
+    detail.value = await api.getKnowledge(kp, props.curriculumKey, props.studentId)
+  } finally {
+    loading.value = false
+  }
+}
+
+async function toggleRead() {
+  if (!detail.value) return
+  const next = !detail.value.is_read
+  await api.saveAttempt({
+    student_id: props.studentId,
+    target_type: 'kp_read',
+    target_id: detail.value.kp,
+    result: next ? 'read' : '',
+  })
+  detail.value.is_read = next
+  const row = list.value.find((x) => x.kp === detail.value.kp)
+  if (row) row.is_read = next
+  emit('changed')
+}
+
+async function markQuestion(q, val) {
+  const next = q.my_result === val ? '' : val
+  await api.saveAttempt({
+    student_id: props.studentId,
+    target_type: 'question',
+    target_id: q.qid,
+    result: next,
+  })
+  q.my_result = next
+  if (next === 'no') {
+    await api.addMistakeFromQuestion(props.studentId, q.qid)
+    addedToast.value = `已将「${q.section}第${q.num}题」加入错题本并自动匹配 3 道同考法题`
+    setTimeout(() => (addedToast.value = ''), 3500)
+    emit('changed')
+  }
+}
+
+watch(() => props.initialKp, (val) => {
+  if (val && val !== currentKp.value) loadDetail(val)
+})
+watch(() => [props.curriculumKey, props.studentId], loadList)
+onMounted(loadList)
+</script>
+
+<template>
+  <div class="max-w-[1440px] mx-auto">
+    <div v-if="addedToast" class="mb-3 px-4 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium">
+      ✅ {{ addedToast }}
+    </div>
+
+    <div v-if="!list.length && !loading" class="bg-white border border-[#dfe6e1] rounded-2xl p-10 text-center text-sm text-[#607268]">
+      当前学段（{{ curriculumKey }}）的知识点精讲尚未迁入，请切换至「八年级上」查看完整 41 个数学考点。
+    </div>
+
+    <div v-else class="grid xl:grid-cols-[250px_1fr_420px] lg:grid-cols-[230px_1fr] gap-4 items-start">
+      <!-- 左栏：本学期 41 考点目录树 -->
+      <div class="bg-white border border-[#dfe6e1] rounded-2xl p-3 lg:sticky lg:top-4 max-h-[82vh] flex flex-col">
+        <div class="text-xs font-bold text-[#607268] px-1 pb-2">八上数学 · 全部 {{ list.length }} 个考点</div>
+        <input
+          v-model="filterText"
+          placeholder="筛选考点编号或名称…"
+          class="w-full text-xs px-2.5 py-1.5 mb-2.5 rounded-lg border border-[#dfe6e1] bg-[#f9faf9] focus:outline-none focus:border-[#1f6f54]"
+        />
+        <div class="overflow-y-auto space-y-3 pr-0.5 flex-1">
+          <div v-for="[ch, items] in grouped" :key="ch">
+            <div class="text-[11px] font-bold text-[#607268] px-2 mb-1">{{ ch }}</div>
+            <button
+              v-for="it in items"
+              :key="it.kp"
+              @click="loadDetail(it.kp)"
+              class="w-full text-left px-2.5 py-2 rounded-xl text-xs mb-1 flex items-center gap-1.5 transition cursor-pointer"
+              :class="it.kp === currentKp ? 'bg-[#1f6f54] text-white font-semibold' : 'hover:bg-[#e8f3ee]'"
+            >
+              <span class="font-mono opacity-85 shrink-0">{{ it.kp }}</span>
+              <span class="truncate flex-1">{{ it.name }}</span>
+              <span v-if="it.is_read" class="text-[11px]" :class="it.kp === currentKp ? 'text-emerald-200' : 'text-emerald-600'">✓</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 中栏：结构化 8 块知识点精讲 -->
+      <div v-if="detail" class="bg-white border border-[#dfe6e1] rounded-2xl p-5 space-y-4 min-w-0">
+        <div class="flex flex-wrap items-center gap-2 pb-3 border-b border-[#e6ece8]">
+          <span class="font-mono text-xs px-2 py-0.5 rounded-md bg-[#e8f3ee] text-[#1f6f54] font-bold">{{ detail.kp }}</span>
+          <h2 class="text-lg font-bold">{{ detail.name }}</h2>
+          <span class="text-xs px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+            {{ detail.level }} · 覆盖 {{ detail.covers }}/68 套
+          </span>
+          <button
+            @click="toggleRead"
+            class="ml-auto text-xs px-3 py-1.5 rounded-xl border font-semibold cursor-pointer transition"
+            :class="detail.is_read ? 'bg-emerald-600 text-white border-emerald-600' : 'border-[#dfe6e1] hover:border-[#1f6f54]'"
+          >
+            {{ detail.is_read ? '✓ 已标记复习完' : '标记本节已复习' }}
+          </button>
+        </div>
+
+        <div v-if="detail.one_liner" class="p-3.5 rounded-xl bg-[#e8f3ee] border border-[#cde3d7]">
+          <div class="text-xs font-bold text-[#1f6f54] mb-1">💡 一句话讲透</div>
+          <div class="text-sm math-text">{{ detail.one_liner }}</div>
+        </div>
+
+        <div v-if="detail.theory" class="p-4 rounded-xl border border-[#e6ece8] bg-[#f9faf9]">
+          <div class="text-xs font-bold text-[#17261f] mb-1.5">📚 知识要点 · 定理 · 公式</div>
+          <div class="text-xs md:text-sm text-[#2c3c34] math-text">{{ detail.theory }}</div>
+        </div>
+
+        <div v-if="detail.formulas" class="p-4 rounded-xl border border-blue-200 bg-blue-50/40">
+          <div class="text-xs font-bold text-blue-800 mb-1.5">⚡ 公式速记与典型变形</div>
+          <div class="text-xs md:text-sm text-[#1e293b] math-text">{{ detail.formulas }}</div>
+        </div>
+
+        <div class="grid sm:grid-cols-2 gap-3.5">
+          <div v-if="detail.pitfalls" class="p-3.5 rounded-xl border border-red-200 bg-red-50/40">
+            <div class="text-xs font-bold text-red-700 mb-1.5">⚠️ 高频易错坑</div>
+            <div class="text-xs text-[#2c3c34] math-text">{{ detail.pitfalls }}</div>
+          </div>
+          <div v-if="detail.solve_order" class="p-3.5 rounded-xl border border-emerald-200 bg-emerald-50/40">
+            <div class="text-xs font-bold text-emerald-800 mb-1.5">🧭 答题逻辑顺序</div>
+            <div class="text-xs text-[#2c3c34] math-text">{{ detail.solve_order }}</div>
+          </div>
+        </div>
+
+        <div v-if="detail.ask_style" class="p-3.5 rounded-xl border border-purple-200 bg-purple-50/40">
+          <div class="text-xs font-bold text-purple-800 mb-1.5">🎯 出题人怎么出 · 卷面常见问法</div>
+          <div class="text-xs text-[#2c3c34] math-text">{{ detail.ask_style }}</div>
+        </div>
+
+        <div v-if="detail.mindset" class="p-3.5 rounded-xl border border-dashed border-amber-300 bg-amber-50/70">
+          <div class="text-xs font-bold text-amber-800 mb-1">📌 破解思维与考场提醒</div>
+          <div class="text-xs text-amber-950 math-text">{{ detail.mindset }}</div>
+        </div>
+      </div>
+
+      <!-- 右栏：同屏对照历年上海真题演练（原卷纯题图 + 折叠解析图） -->
+      <div v-if="detail" class="bg-white border border-[#dfe6e1] rounded-2xl p-4 space-y-3.5 xl:col-span-1 lg:col-span-2">
+        <div class="flex items-center justify-between pb-2.5 border-b border-[#e6ece8]">
+          <div>
+            <div class="font-bold text-sm">📝 对照上海历年真题演练</div>
+            <div class="text-xs text-[#607268]">纯题图隐藏答案，先在草稿纸做再点解析</div>
+          </div>
+          <span class="text-xs px-2 py-0.5 rounded-full bg-[#e8f3ee] text-[#1f6f54] font-semibold">
+            题库共 {{ detail.q_count }} 题
+          </span>
+        </div>
+
+        <div v-if="!detail.examples.length" class="text-xs text-[#607268] py-6 text-center">
+          该考点暂无对应原卷切图，可前往真题库按关键词检索。
+        </div>
+
+        <div
+          v-for="(q, idx) in detail.examples"
+          :key="q.qid"
+          class="p-3.5 rounded-xl border border-[#e6ece8] bg-[#f9faf9] space-y-2.5"
+        >
+          <div class="flex items-center gap-1.5 text-xs">
+            <span class="px-1.5 py-0.5 rounded bg-[#1f6f54] text-white font-bold">例 {{ idx + 1 }}</span>
+            <span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 font-semibold">{{ q.year }}</span>
+            <span class="text-[#607268] truncate flex-1" :title="q.exam">{{ q.exam }} · {{ q.section }}第{{ q.num }}题</span>
+          </div>
+
+          <div class="space-y-1.5">
+            <img
+              v-for="u in q.q_images"
+              :key="u"
+              :src="u"
+              loading="lazy"
+              @click="emit('zoom-img', u)"
+              class="w-full rounded-lg border border-[#dfe6e1] bg-white cursor-zoom-in"
+              alt="原卷真题"
+            />
+          </div>
+
+          <details class="text-xs">
+            <summary class="cursor-pointer text-[#2563eb] font-semibold select-none">查看原卷答案与解析</summary>
+            <div class="mt-2 space-y-2">
+              <div v-if="q.answer_safe" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 font-semibold">
+                答案：{{ q.answer_safe }}
+              </div>
+              <img
+                v-for="su in q.sol_images"
+                :key="su"
+                :src="su"
+                loading="lazy"
+                @click="emit('zoom-img', su)"
+                class="w-full rounded-lg border border-[#dfe6e1] bg-white cursor-zoom-in"
+                alt="答案与解析"
+              />
+              <div v-if="!q.sol_images.length && q.analysis_txt" class="p-2.5 rounded-lg bg-white border border-[#e6ece8] text-[#475569] leading-relaxed">
+                {{ q.analysis_txt }}
+              </div>
+            </div>
+          </details>
+
+          <div class="flex gap-2 pt-1">
+            <button
+              @click="markQuestion(q, 'ok')"
+              class="flex-1 py-1.5 rounded-lg text-xs border transition cursor-pointer"
+              :class="q.my_result === 'ok' ? 'bg-emerald-600 text-white border-emerald-600 font-semibold' : 'bg-white border-[#dfe6e1] hover:border-emerald-500'"
+            >
+              ✓ 做对了
+            </button>
+            <button
+              @click="markQuestion(q, 'no')"
+              class="flex-1 py-1.5 rounded-lg text-xs border transition cursor-pointer"
+              :class="q.my_result === 'no' ? 'bg-red-600 text-white border-red-600 font-semibold' : 'bg-white border-[#dfe6e1] hover:border-red-500'"
+            >
+              ✗ 记入错题本
+            </button>
+          </div>
+        </div>
+
+        <button
+          @click="emit('go-practice-kp', detail.kp)"
+          class="w-full py-2.5 rounded-xl border border-[#1f6f54] text-[#1f6f54] hover:bg-[#e8f3ee] text-xs font-semibold transition cursor-pointer"
+        >
+          去真题库刷「{{ detail.kp }} {{ detail.name }}」全部 {{ detail.q_count }} 题 →
+        </button>
+      </div>
+    </div>
+  </div>
+</template>

@@ -1,0 +1,74 @@
+@import "tailwindcss";
+
+:root {
+  --brand: #1f6f54;
+  --brand-dark: #15523d;
+  --brand-soft: #e8f3ee;
+}
+
+body {
+  font-family: -apple-system, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+}
+
+.hero-grad {
+  background: linear-gradient(128deg, #164e3b 0%, #1f6f54 55%, #1d4ed8 100%);
+}
+
+.vstage {
+  transition: opacity 0.25s ease;
+}
+.vstage.off {
+  opacity: 0;
+}
+
+/* 数学公式里的根号与分数（兼容原项目生成的文本/HTML片段） */
+.math-text {
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.85;
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-thumb {
+  background: #d2dcd6;
+  border-radius: 999px;
+}
+
+/* A4 护眼错题重做卷打印样式 */
+@page {
+  size: A4 portrait;
+  margin: 14mm 14mm 16mm 14mm;
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  main {
+    padding: 0 !important;
+  }
+  .print-only-sheet {
+    display: block !important;
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: none !important;
+  }
+  .print-item {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .print-page-break {
+    break-before: page;
+    page-break-before: always;
+  }
+}
+

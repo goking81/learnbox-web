@@ -1,0 +1,293 @@
+<script setup>
+import { ref, computed, onMounted } from 'vue'
+import { api } from './api'
+import OverviewView from './components/OverviewView.vue'
+import HandbookView from './components/HandbookView.vue'
+import ModelsView from './components/ModelsView.vue'
+import PracticeView from './components/PracticeView.vue'
+import MistakesView from './components/MistakesView.vue'
+import SettingsView from './components/SettingsView.vue'
+import UploadModal from './components/UploadModal.vue'
+
+const boot = ref(null)
+const studentId = ref(null)
+const page = ref('overview')
+const targetKp = ref('21.6')
+const practiceKp = ref('')
+const globalSearch = ref('')
+const practiceQuery = ref('')
+const zoomUrl = ref('')
+const uploadOpen = ref(false)
+const mistakesRef = ref(null)
+
+const curStudent = computed(() => boot.value?.current_student || { id: 1, name: '大宝', avatar: '👧', region: '上海', textbook: '沪教版', grade_term: '八年级上', curriculum_key: 'sh-hujiao-8a' })
+
+const navItems = computed(() => {
+  const s = boot.value?.stats || {}
+  return [
+    { id: 'overview', ic: '🧭', name: '复习总览', badge: '' },
+    { id: 'handbook', ic: '📖', name: '知识点精讲', badge: s.kp_total ? `${s.kp_total}考点` : '' },
+    { id: 'models',   ic: '📐', name: '压轴模型图解', badge: s.model_total ? `${s.model_total}模型` : '' },
+    { id: 'practice', ic: '📝', name: '历年真题库', badge: s.question_total ? `${s.question_total}题` : '' },
+    { id: 'mistakes', ic: '🎯', name: '错题攻克', badge: s.mistake_pending ? `${s.mistake_pending}待通` : '' },
+    { id: 'settings', ic: '⚙', name: '家长与 API', badge: boot.value?.ai_status?.configured ? '已配' : '待配' },
+  ]
+})
+
+async function loadBoot(sid = studentId.value) {
+  const res = await api.bootstrap(sid)
+  boot.value = res
+  studentId.value = res.current_student.id
+}
+
+function toggleStudent() {
+  if (!boot.value?.students?.length) return
+  const list = boot.value.students
+  const idx = list.findIndex((s) => s.id === studentId.value)
+  const next = list[(idx + 1) % list.length]
+  loadBoot(next.id)
+  page.value = 'overview'
+}
+
+function switchStudent(id) {
+  loadBoot(id)
+  page.value = 'overview'
+}
+
+function jumpKp(kp) {
+  targetKp.value = kp
+  page.value = 'handbook'
+}
+
+function goPracticeKp(kp) {
+  practiceKp.value = kp
+  page.value = 'practice'
+}
+
+function onGlobalSearch() {
+  const kw = globalSearch.value.trim()
+  if (!kw) return
+  practiceKp.value = ''
+  practiceQuery.value = kw
+  page.value = 'practice'
+}
+
+function onUploadDone() {
+  loadBoot()
+  page.value = 'mistakes'
+  mistakesRef.value?.reload?.()
+}
+
+onMounted(async () => {
+  const sp = new URLSearchParams(window.location.search)
+  const qStu = parseInt(sp.get('student') || '', 10)
+  await loadBoot(Number.isFinite(qStu) ? qStu : null)
+  if (sp.get('snap') === '1') {
+    page.value = 'mistakes'
+    uploadOpen.value = true
+  }
+})
+</script>
+
+<template>
+  <div class="flex min-h-screen w-full bg-[#f4f6f4] text-[#17261f]">
+    <!-- 桌面端左侧主导航 -->
+    <aside class="no-print w-60 shrink-0 border-r border-[#dfe6e1] bg-white hidden md:flex flex-col">
+      <div class="px-4 py-4 border-b border-[#e6ece8] flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-[#1f6f54] text-white flex items-center justify-center font-bold text-base shadow-sm">学</div>
+        <div class="min-w-0">
+          <div class="font-bold text-sm tracking-wide">学径 LearnBox</div>
+          <div class="text-[11px] text-[#607268] truncate">知识点 · 真题 · 错题闭环</div>
+        </div>
+      </div>
+
+      <!-- 双孩档案切换器 -->
+      <div class="p-3 border-b border-[#e6ece8]">
+        <button
+          @click="toggleStudent"
+          class="w-full flex items-center gap-2.5 p-2 rounded-xl border border-[#dfe6e1] bg-[#f9faf9] hover:border-[#1f6f54] text-left transition cursor-pointer"
+          title="点击切换孩子档案（大宝八上 / 二宝三上）"
+        >
+          <span class="w-8 h-8 rounded-full bg-[#e8f3ee] flex items-center justify-center text-base shrink-0">{{ curStudent.avatar }}</span>
+          <div class="min-w-0 flex-1">
+            <div class="text-xs font-bold truncate">{{ curStudent.name }} · {{ curStudent.grade_term }}</div>
+            <div class="text-[11px] text-[#607268] truncate">{{ curStudent.region }}{{ curStudent.textbook }}</div>
+          </div>
+          <span class="text-xs text-[#607268]">⇄</span>
+        </button>
+      </div>
+
+      <!-- 导航列表 -->
+      <nav class="flex-1 p-2.5 space-y-1 overflow-y-auto">
+        <button
+          v-for="n in navItems"
+          :key="n.id"
+          @click="page = n.id"
+          class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs transition cursor-pointer"
+          :class="page === n.id ? 'bg-[#1f6f54] text-white font-semibold shadow-sm' : 'text-[#17261f] hover:bg-[#e8f3ee]'"
+        >
+          <span class="text-sm">{{ n.ic }}</span>
+          <span class="flex-1 text-left">{{ n.name }}</span>
+          <span
+            v-if="n.badge"
+            class="text-[10px] px-1.5 py-0.5 rounded-md"
+            :class="page === n.id ? 'bg-white/20 text-white' : 'bg-[#f4f6f4] text-[#607268]'"
+          >
+            {{ n.badge }}
+          </span>
+        </button>
+      </nav>
+
+      <!-- 底部拍照按钮与状态 -->
+      <div class="p-3 border-t border-[#e6ece8] space-y-2">
+        <button
+          @click="uploadOpen = true"
+          class="w-full py-2.5 px-3 rounded-xl bg-[#1f6f54] text-white text-xs font-semibold flex items-center justify-center gap-1.5 hover:opacity-95 shadow-sm cursor-pointer"
+        >
+          <span>📷</span><span>拍照 / 传卷录错题</span>
+        </button>
+        <div class="flex items-center justify-between px-1 text-[11px] text-[#607268]">
+          <span class="flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>数据实时存库
+          </span>
+          <button @click="page = 'settings'" class="hover:underline cursor-pointer">
+            {{ boot?.ai_status?.configured ? 'BYOK 已配' : '配置 Qwen' }}
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 右侧主区域 -->
+    <div class="flex-1 min-w-0 flex flex-col">
+      <!-- 顶部条 -->
+      <header class="no-print h-14 shrink-0 px-4 md:px-6 border-b border-[#dfe6e1] bg-white flex items-center gap-3 sticky top-0 z-20">
+        <div class="md:hidden font-bold text-sm flex items-center gap-1.5">
+          <span class="w-6 h-6 rounded-lg bg-[#1f6f54] text-white flex items-center justify-center text-xs">学</span>学径
+        </div>
+
+        <div class="hidden sm:flex items-center gap-2 text-xs">
+          <span class="px-2.5 py-1 rounded-lg bg-[#e8f3ee] text-[#1f6f54] font-semibold">
+            {{ curStudent.region }} · {{ curStudent.textbook }} · {{ curStudent.grade_term }}
+          </span>
+          <span class="text-[#9aa8a0]">/</span>
+          <select class="px-2 py-1 rounded-lg border border-[#dfe6e1] bg-white font-medium text-xs">
+            <option>数学（MVP 已上线）</option>
+            <option disabled>物理（下一阶段接入）</option>
+            <option disabled>英语（下一阶段接入）</option>
+            <option disabled>语文 / 化学（规划中）</option>
+          </select>
+        </div>
+
+        <div class="flex-1 max-w-md ml-auto">
+          <div class="relative">
+            <input
+              v-model="globalSearch"
+              @keyup.enter="onGlobalSearch"
+              placeholder="搜历年真题关键词 / 区县 / 考点，回车直达…"
+              class="w-full text-xs pl-8 pr-3 py-2 rounded-xl border border-[#dfe6e1] bg-[#f9faf9] focus:outline-none focus:border-[#1f6f54]"
+            />
+            <span class="absolute left-2.5 top-2 text-xs text-[#607268]">🔍</span>
+          </div>
+        </div>
+
+        <button
+          @click="uploadOpen = true"
+          class="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-xl bg-[#1f6f54] text-white font-semibold hover:opacity-95 cursor-pointer shrink-0"
+        >
+          <span>📷</span><span class="hidden sm:inline">拍试卷</span>
+        </button>
+        <button
+          @click="page = 'settings'"
+          class="hidden sm:inline-flex text-xs px-2.5 py-1.5 rounded-xl border border-[#dfe6e1] hover:bg-[#e8f3ee] cursor-pointer shrink-0"
+        >
+          ⚙ API 设置
+        </button>
+      </header>
+
+      <!-- 手机端横向导航条 -->
+      <div class="no-print md:hidden flex overflow-x-auto whitespace-nowrap gap-1.5 px-3 py-2 border-b border-[#dfe6e1] bg-white text-xs">
+        <button @click="toggleStudent" class="px-2.5 py-1.5 rounded-lg border border-[#dfe6e1] bg-[#f9faf9]">
+          {{ curStudent.avatar }} {{ curStudent.name }} ⇄
+        </button>
+        <button
+          v-for="n in navItems"
+          :key="n.id"
+          @click="page = n.id"
+          class="px-3 py-1.5 rounded-lg"
+          :class="page === n.id ? 'bg-[#1f6f54] text-white font-semibold' : 'bg-[#f4f6f4]'"
+        >
+          {{ n.ic }} {{ n.name }}
+        </button>
+      </div>
+
+      <!-- 主内容视图 -->
+      <main class="flex-1 p-4 md:p-6 min-w-0">
+        <OverviewView
+          v-if="page === 'overview'"
+          :data="boot"
+          @navigate="(p) => (page = p)"
+          @jump-kp="jumpKp"
+          @open-upload="uploadOpen = true"
+          @switch-student="switchStudent"
+        />
+        <HandbookView
+          v-else-if="page === 'handbook'"
+          :curriculum-key="curStudent.curriculum_key"
+          :student-id="curStudent.id"
+          :initial-kp="targetKp"
+          @zoom-img="(u) => (zoomUrl = u)"
+          @go-practice-kp="goPracticeKp"
+          @changed="loadBoot()"
+        />
+        <ModelsView
+          v-else-if="page === 'models'"
+          :curriculum-key="curStudent.curriculum_key"
+          @zoom-img="(u) => (zoomUrl = u)"
+        />
+        <PracticeView
+          v-else-if="page === 'practice'"
+          :curriculum-key="curStudent.curriculum_key"
+          :student-id="curStudent.id"
+          :initial-kp="practiceKp"
+          :initial-query="practiceQuery"
+          @zoom-img="(u) => (zoomUrl = u)"
+          @jump-kp="jumpKp"
+          @changed="loadBoot()"
+        />
+        <MistakesView
+          v-else-if="page === 'mistakes'"
+          ref="mistakesRef"
+          :student-id="curStudent.id"
+          @zoom-img="(u) => (zoomUrl = u)"
+          @jump-kp="jumpKp"
+          @open-upload="uploadOpen = true"
+          @changed="loadBoot()"
+        />
+        <SettingsView
+          v-else-if="page === 'settings'"
+          :students="boot?.students || []"
+          @changed="loadBoot()"
+        />
+      </main>
+    </div>
+
+    <!-- 全局图片灯箱 -->
+    <div
+      v-if="zoomUrl"
+      @click="zoomUrl = ''"
+      class="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4 cursor-zoom-out"
+    >
+      <img :src="zoomUrl" class="max-w-[96vw] max-h-[94vh] rounded-xl bg-white shadow-2xl" alt="高清放大" />
+    </div>
+
+    <!-- 拍照/传卷录错题弹窗 -->
+    <UploadModal
+      :open="uploadOpen"
+      :student-id="curStudent.id"
+      :ai-configured="!!boot?.ai_status?.configured"
+      @close="uploadOpen = false"
+      @done="onUploadDone"
+      @go-settings="page = 'settings'"
+    />
+  </div>
+</template>

@@ -1,0 +1,84 @@
+async function req(url, opts = {}) {
+  const res = await fetch(url, opts)
+  const text = await res.text()
+  let data = {}
+  try {
+    data = text ? JSON.parse(text) : {}
+  } catch {
+    data = { detail: text }
+  }
+  if (!res.ok) {
+    throw new Error(data.detail || data.message || `HTTP ${res.status}`)
+  }
+  return data
+}
+
+export const api = {
+  bootstrap: (studentId) =>
+    req(`/api/bootstrap${studentId ? `?student_id=${studentId}` : ''}`),
+  listKnowledge: (ck, studentId) =>
+    req(`/api/knowledge?curriculum_key=${encodeURIComponent(ck)}&student_id=${studentId}`),
+  getKnowledge: (kp, ck, studentId) =>
+    req(`/api/knowledge/${encodeURIComponent(kp)}?curriculum_key=${encodeURIComponent(ck)}&student_id=${studentId}`),
+  listModels: (ck) =>
+    req(`/api/models?curriculum_key=${encodeURIComponent(ck)}`),
+  searchQuestions: (params) => {
+    const qs = new URLSearchParams(params).toString()
+    return req(`/api/questions?${qs}`)
+  },
+  listMistakes: (studentId) =>
+    req(`/api/mistakes?student_id=${studentId}`),
+  getMistakePool: (mid, page = 1) =>
+    req(`/api/mistakes/${encodeURIComponent(mid)}/pool?page=${page}&page_size=6`),
+  saveAttempt: (payload) =>
+    req('/api/attempts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  addMistakeFromQuestion: (studentId, qid) =>
+    req('/api/mistakes/from-question', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ student_id: studentId, qid }),
+    }),
+  getAiSettings: () => req('/api/settings/ai'),
+  saveAiSettings: (payload) =>
+    req('/api/settings/ai', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  testAiSettings: (payload) =>
+    req('/api/settings/ai/test', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  fetchAiModels: (payload) =>
+    req('/api/settings/ai/models', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  updateStudent: (id, payload) =>
+    req(`/api/students/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  uploadPhotos: (formData) =>
+    req('/api/uploads', { method: 'POST', body: formData }),
+  getLanInfo: (studentId, port = 8000) =>
+    req(`/api/network/lan?student_id=${studentId}&port=${port}`),
+  getLatestUpload: (studentId, after = '') =>
+    req(`/api/uploads/latest?student_id=${studentId}&after=${encodeURIComponent(after)}`),
+  analyzeUpload: (uploadId) =>
+    req(`/api/uploads/${encodeURIComponent(uploadId)}/analyze`, { method: 'POST' }),
+  confirmUpload: (uploadId, payload) =>
+    req(`/api/uploads/${encodeURIComponent(uploadId)}/confirm`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+}

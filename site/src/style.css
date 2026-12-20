@@ -1,0 +1,47 @@
+@import "tailwindcss";
+
+:root {
+  --ink: #141f1a;
+  --muted: #5a6b62;
+  --brand: #1f6f54;
+  --brand-hover: #175741;
+  --paper: #fafaf7;
+  --line: #e4e8e3;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+section[id] {
+  scroll-margin-top: 76px;
+}
+
+body {
+  font-family: -apple-system, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+}
+
+.eyebrow {
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  letter-spacing: 0.02em;
+}
+
+.grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(20, 31, 26, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(20, 31, 26, 0.045) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+.math-font {
+  font-family: "Cambria Math", Georgia, "Times New Roman", serif;
+}
+
+.fade-up {
+  animation: fadeUp 0.25s ease-out;
+}
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}

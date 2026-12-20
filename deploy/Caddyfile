@@ -1,0 +1,8 @@
+# 将 k12.learnbox.cc 解析到你的云服务器公网 IP 后，Caddy 会自动申请并续期 HTTPS 证书
+k12.learnbox.cc {
+    encode gzip zstd
+    request_body {
+        max_size 50MB
+    }
+    reverse_proxy learnbox:8000
+}
