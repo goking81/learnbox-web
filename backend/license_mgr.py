@@ -150,6 +150,7 @@ def get_license_status() -> Dict[str, Any]:
         "code_masked": "",
         "tier": "free_trial",
         "scopes": [],
+        "has_pack_key": False,
         "max_devices": 2,
         "offline_until": "",
         "offline_days_left": 0,
@@ -202,6 +203,7 @@ def get_license_status() -> Dict[str, Any]:
             "code_masked": _mask_code(payload.get("code", "")),
             "tier": payload.get("tier", "grade_full"),
             "scopes": payload.get("scopes") or ["sh-hujiao-8a"],
+            "has_pack_key": bool(payload.get("pack_keys")),
             "max_devices": int(payload.get("max_devices") or 2),
             "offline_until": payload["offline_until"],
             "offline_days_left": days_left,
@@ -209,6 +211,26 @@ def get_license_status() -> Dict[str, Any]:
         }
     )
     return base_info
+
+
+def get_pack_key(curriculum_key: str = "sh-hujiao-8a") -> Optional[str]:
+    """仅从通过 Ed25519 验签的本地凭证载荷中读取 AES-256 资料包解密密钥（严禁下发给前端）。"""
+    if not LICENSE_FILE.exists():
+        return None
+    try:
+        saved = json.loads(LICENSE_FILE.read_text(encoding="utf-8"))
+        token = saved.get("token", "")
+        ok, payload, _ = verify_signed_token(token, get_device_id())
+        if not ok:
+            return None
+        pkeys = payload.get("pack_keys") or {}
+        if isinstance(pkeys, dict):
+            val = pkeys.get(curriculum_key)
+            if isinstance(val, str) and val.strip():
+                return val.strip()
+    except Exception:
+        return None
+    return None
 
 
 async def activate_license(code_or_token: str, server_url: Optional[str] = None) -> Dict[str, Any]:

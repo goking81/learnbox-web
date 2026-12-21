@@ -27,6 +27,7 @@ ROOT_DIR = Path(__file__).resolve().parent.parent.parent
 SECRETS_DIR = ROOT_DIR / "secrets"
 PRIV_PATH = SECRETS_DIR / "ed25519_private.pem"
 PUB_PATH = SECRETS_DIR / "ed25519_public.b64"
+PACK_KEYS_PATH = SECRETS_DIR / "pack_keys.json"
 
 # 去除易混淆字符 0/O/1/I/L
 ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
@@ -83,6 +84,31 @@ def cmd_mint(prefix: str, count: int, scope: str, max_devices: int) -> None:
         )
 
 
+def ensure_pack_key(scope: str = "sh-hujiao-8a") -> str:
+    """获取或生成指定学段的 AES-256-GCM 资料包内容密钥（仅存本地 secrets/pack_keys.json，绝不入库）。"""
+    SECRETS_DIR.mkdir(parents=True, exist_ok=True)
+    keys = {}
+    if PACK_KEYS_PATH.exists():
+        try:
+            keys = json.loads(PACK_KEYS_PATH.read_text(encoding="utf-8"))
+        except Exception:
+            keys = {}
+    if not keys.get(scope):
+        keys[scope] = base64.b64encode(secrets.token_bytes(32)).decode("ascii")
+        PACK_KEYS_PATH.write_text(json.dumps(keys, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return keys[scope]
+
+
+def load_pack_keys(scopes: List[str]) -> dict:
+    if not PACK_KEYS_PATH.exists():
+        return {}
+    try:
+        all_keys = json.loads(PACK_KEYS_PATH.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+    return {s: all_keys[s] for s in scopes if s in all_keys}
+
+
 def sign_token(
     code: str,
     device_id: str,
@@ -107,6 +133,9 @@ def sign_token(
         "issued_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "offline_until": offline_until.strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
+    pkeys = load_pack_keys(scopes)
+    if pkeys:
+        payload["pack_keys"] = pkeys
     raw = canonical_payload(payload)
     sig = priv.sign(raw)
     return f"LBX1.{_b64u(raw)}.{_b64u(sig)}"
@@ -132,9 +161,17 @@ def main() -> None:
     p_s.add_argument("--days", type=int, default=30)
     p_s.add_argument("--max-devices", type=int, default=2)
 
+    p_pk = sub.add_parser("packkey", help="生成或查看资料包 AES-256 内容加密密钥（存本地 secrets/pack_keys.json）")
+    p_pk.add_argument("--scope", default="sh-hujiao-8a")
+
     args = parser.parse_args()
     if args.cmd == "keygen":
         cmd_keygen(args.force)
+    elif args.cmd == "packkey":
+        k = ensure_pack_key(args.scope)
+        print(f"✅ 资料包内容密钥已就绪 ({args.scope}): {PACK_KEYS_PATH}")
+        print(f"   提示：可将 {PACK_KEYS_PATH} 整份 JSON 写入 Cloudflare Worker Secret: PACK_KEYS_JSON")
+        print(f"   SHA-prefix = {k[:8]}…")
     elif args.cmd == "mint":
         cmd_mint(args.prefix, args.count, args.scope, args.max_devices)
     elif args.cmd == "sign":

@@ -15,6 +15,8 @@ const detail = ref(null)
 const loading = ref(false)
 const filterText = ref('')
 const addedToast = ref('')
+const genItem = ref(null)
+const genBusy = ref(false)
 
 const grouped = computed(() => {
   const kw = filterText.value.trim().toLowerCase()
@@ -44,10 +46,25 @@ async function loadList() {
 async function loadDetail(kp) {
   loading.value = true
   currentKp.value = kp
+  genItem.value = null
   try {
     detail.value = await api.getKnowledge(kp, props.curriculumKey, props.studentId)
   } finally {
     loading.value = false
+  }
+}
+
+async function generateMore() {
+  if (!detail.value) return
+  genBusy.value = true
+  try {
+    const res = await api.generatePractice(detail.value.kp)
+    genItem.value = res.item || null
+  } catch (err) {
+    addedToast.value = err.message
+    setTimeout(() => (addedToast.value = ''), 3000)
+  } finally {
+    genBusy.value = false
   }
 }
 
@@ -250,6 +267,7 @@ onMounted(loadList)
           <div v-else-if="q.stem_txt" class="p-3 rounded-lg border border-[#dfe6e1] bg-white text-xs md:text-sm text-[#17261f] leading-relaxed math-text whitespace-pre-wrap">
             {{ q.stem_txt }}
           </div>
+          <div v-if="q.svg_code" class="py-1" v-html="q.svg_code"></div>
 
           <details class="text-xs">
             <summary class="cursor-pointer text-[#2563eb] font-semibold select-none">查看答案与分步解析</summary>
@@ -287,6 +305,33 @@ onMounted(loadList)
             >
               ✗ 记入错题本
             </button>
+          </div>
+        </div>
+
+        <!-- 本地参数化无限加练（代数计算类考点专属，零 API 费、100% 可解） -->
+        <div v-if="!detail.locked && detail.can_generate_more" class="p-3.5 rounded-xl border border-blue-200 bg-blue-50/40 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <div class="text-xs font-bold text-blue-900">⚡ 本地无限加练引擎</div>
+              <div class="text-[11px] text-[#607268]">逆向构造保干净解 · 零 API 费用</div>
+            </div>
+            <button
+              @click="generateMore"
+              :disabled="genBusy"
+              class="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold hover:opacity-95 disabled:opacity-50 cursor-pointer shrink-0"
+            >
+              {{ genBusy ? '出题中…' : (genItem ? '再换一道 ↻' : '现出一道新题 →') }}
+            </button>
+          </div>
+          <div v-if="genItem" class="p-3 rounded-lg bg-white border border-blue-100 space-y-2 text-xs">
+            <div class="text-[#17261f] leading-relaxed whitespace-pre-wrap">{{ genItem.stem_txt }}</div>
+            <details>
+              <summary class="cursor-pointer text-blue-700 font-semibold select-none">核对答案与八上零超纲步骤</summary>
+              <div class="mt-2 space-y-1.5">
+                <div class="px-2.5 py-1 rounded bg-emerald-50 text-emerald-800 font-semibold">答案：{{ genItem.answer_txt }}</div>
+                <div class="text-[#475569] leading-relaxed whitespace-pre-wrap">{{ genItem.analysis_txt }}</div>
+              </div>
+            </details>
           </div>
         </div>
 

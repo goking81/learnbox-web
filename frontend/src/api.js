@@ -93,4 +93,6 @@ export const api = {
   checkUpdate: () => req('/api/update/check'),
   importPack: (formData) =>
     req('/api/packs/import', { method: 'POST', body: formData }),
+  generatePractice: (kp) =>
+    req(`/api/practice/generate?kp=${encodeURIComponent(kp)}`),
 }

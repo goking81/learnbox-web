@@ -187,6 +187,7 @@ onMounted(() => {
         <div v-else-if="q.stem_txt" class="p-3.5 rounded-xl border border-[#e6ece8] bg-[#f9faf9] text-xs md:text-sm text-[#17261f] leading-relaxed math-text whitespace-pre-wrap">
           {{ q.stem_txt }}
         </div>
+        <div v-if="q.svg_code" class="py-1" v-html="q.svg_code"></div>
 
         <details class="text-xs">
           <summary class="cursor-pointer text-[#2563eb] font-semibold select-none">查看答案与分步解析</summary>

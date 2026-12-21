@@ -47,7 +47,8 @@ if (-not $SkipFrontend) {
     Write-Host '已跳过前端编译（使用现有 frontend/dist）' -ForegroundColor Yellow
 }
 
-Write-Host '=== [2/5] 生成版权合规学科资料包 & 应用图标 ===' -ForegroundColor Cyan
+Write-Host '=== [2/5] 生成 20 题 SymPy 验算样板、混合加密资料包 & 应用图标 ===' -ForegroundColor Cyan
+& $VenvPy (Join-Path $Root 'backend\tools\generate_sample_20.py')
 & $VenvPy (Join-Path $Root 'backend\tools\build_clean_pack.py')
 & $VenvPy (Join-Path $Root 'desktop\make_icon.py')
 
@@ -93,7 +94,9 @@ $pyiArgs = @(
     '--hidden-import', 'image_ops',
     '--hidden-import', 'llm_client',
     '--hidden-import', 'license_mgr',
+    '--hidden-import', 'pack_crypto',
     '--hidden-import', 'pack_manager',
+    '--hidden-import', 'math_engine',
     (Join-Path $Root 'desktop\desktop_main.py')
 )
 
@@ -138,7 +141,50 @@ Set-Content -Path (Join-Path $OutFolder '使用说明.txt') -Value $readme -Enco
 
 $ExePath = Join-Path $OutFolder "$AppName.exe"
 $TotalMB = [math]::Round(((Get-ChildItem -Recurse $OutFolder | Measure-Object -Property Length -Sum).Sum / 1MB), 1)
-Write-Host "✅ 打包完成：$ExePath （整包体积约 $TotalMB MB）" -ForegroundColor Green
+
+# 压缩便携 ZIP 并计算 SHA-256 信任校验单（便于 VirusTotal 扫描与三大杀软白名单申诉）
+$ZipPath = Join-Path $DistDir "$AppName-v1.1.0-win64.zip"
+if (Test-Path $ZipPath) { Remove-Item -Force $ZipPath }
+Compress-Archive -Path $OutFolder -DestinationPath $ZipPath -CompressionLevel Optimal
+$ZipMB = [math]::Round((Get-Item $ZipPath).Length / 1MB, 1)
+
+$ExeSha  = (Get-FileHash -Path $ExePath -Algorithm SHA256).Hash.ToLower()
+$ZipSha  = (Get-FileHash -Path $ZipPath -Algorithm SHA256).Hash.ToLower()
+$PackSha = (Get-FileHash -Path (Join-Path $OutPacks 'pack_sh_8a_math.db') -Algorithm SHA256).Hash.ToLower()
+
+$verifyTxt = @"
+学径 LearnBox · 发版透明度与杀软白名单校验单（v1.1.0）
+============================================================
+构建时间：$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')
+架构说明：PyInstaller --onedir 绿色便携壳 + AES-256-GCM 混合防破解资料包（0 第三方扫描图）
+
+【一、官网下载页可直接公示的 SHA-256 校验值】
+- 压缩包 (学径LearnBox-v1.1.0-win64.zip, $ZipMB MB):
+  $ZipSha
+- 主程序 (学径LearnBox.exe):
+  $ExeSha
+- 加密资料包 (packs/pack_sh_8a_math.db):
+  $PackSha
+
+【二、零成本上线前杀软信任 3 步实操清单】
+1. VirusTotal 全球 70+ 杀软引擎查杀（上传 学径LearnBox.exe）：
+   https://www.virustotal.com/gui/home/upload
+   -> 留存绿灯报告链接，直接贴到 k12.learnbox.cc 下载区！
+2. 国内三大主流防护免费误报/白名单申诉通道：
+   - Windows Defender (微软官方软件提交)：https://www.microsoft.com/en-us/wdsi/filesubmission
+   - 360 开放平台软件认证（免费）：https://open.soft.360.cn/
+   - 火绒安全误报反馈社区：https://bbs.huorong.cn/
+3. 工程保持策略：
+   后续仅更新题库/知识点时，只发布 packs/*.db 资料包热更，不重编 学径LearnBox.exe，
+   确保主程序 SHA-256 长期不变，一次过白名单后可持续复用。
+"@
+$VerifyPath = Join-Path $DistDir 'RELEASE_VERIFY.txt'
+Set-Content -Path $VerifyPath -Value $verifyTxt -Encoding UTF8
+
+Write-Host "✅ 打包完成：$ExePath （解压 $TotalMB MB / 压缩包 $ZipMB MB）" -ForegroundColor Green
+Write-Host "🔒 校验单已生成：$VerifyPath" -ForegroundColor Green
+Write-Host "   EXE SHA256 = $ExeSha" -ForegroundColor DarkGray
+Write-Host "   ZIP SHA256 = $ZipSha" -ForegroundColor DarkGray
 
 if (-not $SkipCheck) {
     Write-Host '=== [5/5] 真实 .exe 冒烟验收 (--headless-check) ===' -ForegroundColor Cyan

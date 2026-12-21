@@ -35,11 +35,14 @@ from license_mgr import (
     can_upload_mistake,
     deactivate_license,
     get_license_status,
+    get_pack_key,
     is_kp_unlocked,
     is_model_unlocked,
     try_silent_renew,
 )
 from llm_client import _normalize_base_url, analyze_exam_image, check_guard, fetch_models, test_connection
+from math_engine import SUPPORTED_ALGEBRA_KPS, generate_practice_question
+from pack_crypto import decrypt_field
 from pack_manager import (
     apply_pack_file,
     check_remote_updates,
@@ -109,10 +112,13 @@ def _ensure_cropped_question_urls(q_row: dict) -> Tuple[List[str], List[str]]:
     return (out_q or q_imgs), out_s
 
 
-def _format_question(row) -> Dict[str, Any]:
+def _format_question(row, pack_key: Optional[str] = None) -> Dict[str, Any]:
     d = dict(row)
     q_imgs, sol_imgs = _ensure_cropped_question_urls(d)
-    ans = d.get("answer_txt") or ""
+    stem = decrypt_field(d.get("stem_txt") or "", pack_key)
+    ans = decrypt_field(d.get("answer_txt") or "", pack_key)
+    analysis = decrypt_field(d.get("analysis_txt") or "", pack_key)
+    svg_code = decrypt_field(d.get("svg_code") or "", pack_key)
     return {
         "qid": d["qid"],
         "kp": d["kp"],
@@ -124,10 +130,11 @@ def _format_question(row) -> Dict[str, Any]:
         "num": d["num"],
         "q_images": q_imgs,
         "sol_images": sol_imgs,
-        "stem_txt": d.get("stem_txt") or "",
+        "stem_txt": stem,
+        "svg_code": svg_code,
         "answer_safe": ans if answer_text_safe(ans) else "",
         "answer_txt": ans,
-        "analysis_txt": d.get("analysis_txt") or "",
+        "analysis_txt": analysis,
     }
 
 
@@ -298,9 +305,10 @@ def get_knowledge_detail(kp: str, curriculum_key: str = "sh-hujiao-8a", student_
                 (student_id,),
             ).fetchall()
         }
+        pack_key = get_pack_key(curriculum_key) if lic["activated"] else None
         qs = []
         for qr in q_rows:
-            item = _format_question(qr)
+            item = _format_question(qr, pack_key)
             item["my_result"] = done_map.get(item["qid"], "")
             qs.append(item)
 
@@ -311,9 +319,12 @@ def get_knowledge_detail(kp: str, curriculum_key: str = "sh-hujiao-8a", student_
             ).fetchone()
         )
         d = dict(row)
+        for field in ("theory", "formulas", "pitfalls", "exam_freq", "ask_style", "solve_order", "mindset", "raw_fill"):
+            d[field] = decrypt_field(d.get(field) or "", pack_key)
         d["locked"] = False
         d["is_read"] = is_read
         d["examples"] = qs
+        d["can_generate_more"] = kp in SUPPORTED_ALGEBRA_KPS
         return d
 
 
@@ -321,6 +332,7 @@ def get_knowledge_detail(kp: str, curriculum_key: str = "sh-hujiao-8a", student_
 @app.get("/api/models")
 def list_models(curriculum_key: str = "sh-hujiao-8a"):
     lic = get_license_status()
+    pack_key = get_pack_key(curriculum_key) if lic["activated"] else None
     with db_session() as conn:
         rows = conn.execute(
             "SELECT * FROM yazhou_models WHERE curriculum_key=? AND subject='数学' ORDER BY sort_order",
@@ -331,7 +343,9 @@ def list_models(curriculum_key: str = "sh-hujiao-8a"):
         viz_unlocked_seen = 0
         for idx, r in enumerate(rows):
             d = dict(r)
-            viz = json.loads(d.pop("viz_json") or "null")
+            raw_viz = d.pop("viz_json") or ""
+            dec_viz = decrypt_field(raw_viz, pack_key) if raw_viz else ""
+            viz = json.loads(dec_viz) if dec_viz else None
             if lic["activated"]:
                 unlocked = True
             elif viz and viz_unlocked_seen < 2:
@@ -343,8 +357,12 @@ def list_models(curriculum_key: str = "sh-hujiao-8a"):
             if unlocked:
                 d["locked"] = False
                 d["viz"] = viz
-                d["examples"] = json.loads(d.pop("examples_json") or "[]")
-                d["solutions"] = json.loads(d.pop("solutions_json") or "{}")
+                for fld in ("cond", "infer", "chain", "like_txt", "tip", "start_txt"):
+                    d[fld] = decrypt_field(d.get(fld) or "", pack_key)
+                ex_raw = decrypt_field(d.pop("examples_json") or "[]", pack_key) or "[]"
+                sol_raw = decrypt_field(d.pop("solutions_json") or "{}", pack_key) or "{}"
+                d["examples"] = json.loads(ex_raw)
+                d["solutions"] = json.loads(sol_raw)
             else:
                 d.pop("examples_json", None)
                 d.pop("solutions_json", None)
@@ -411,9 +429,10 @@ def search_questions(
                 (student_id,),
             ).fetchall()
         }
+        pack_key = get_pack_key(curriculum_key) if lic["activated"] else None
         items = []
         for r in rows:
-            it = _format_question(r)
+            it = _format_question(r, pack_key)
             it["my_result"] = done_map.get(it["qid"], "")
             items.append(it)
 
@@ -476,11 +495,13 @@ def list_mistakes(student_id: int = 1):
         all_qids = set()
         for m in mis_rows:
             all_qids.update(json.loads(m.get("same_method_json") or "[]"))
+        lic = get_license_status()
+        pack_key = get_pack_key("sh-hujiao-8a") if lic["activated"] else None
         q_map: Dict[str, Dict[str, Any]] = {}
         if all_qids:
             ph = ",".join("?" for _ in all_qids)
             for qr in conn.execute(f"SELECT * FROM questions WHERE qid IN ({ph})", list(all_qids)).fetchall():
-                q_map[qr["qid"]] = _format_question(qr)
+                q_map[qr["qid"]] = _format_question(qr, pack_key)
 
         # 统计同考点备选题量
         kp_counts = {
@@ -982,6 +1003,18 @@ def confirm_upload(upload_id: str, body: ConfirmUploadIn):
             created_ids.append(mid)
         conn.execute("UPDATE uploads SET status='confirmed' WHERE id=?", (upload_id,))
     return {"ok": True, "exam_id": exam_id, "created_ids": created_ids}
+
+
+# ---------------- 4.5 本地代数参数化无限加练出题引擎 ----------------
+@app.get("/api/practice/generate")
+def api_generate_practice(kp: str = Query(..., description="如 20.7 / 21.2 / 21.5 / 21.6"), seed: Optional[int] = None):
+    lic = get_license_status()
+    if not is_kp_unlocked(kp, lic):
+        raise HTTPException(403, f"考点 {kp} 需激活完整版后解锁参数化无限加练")
+    if kp not in SUPPORTED_ALGEBRA_KPS:
+        raise HTTPException(400, f"考点 {kp} 暂不支持参数化生成，支持：{list(SUPPORTED_ALGEBRA_KPS.keys())}")
+    item = generate_practice_question(kp, seed=seed)
+    return {"ok": True, "item": item}
 
 
 # ---------------- 8.5 30 天离线授权 & 资料包热更新 API ----------------

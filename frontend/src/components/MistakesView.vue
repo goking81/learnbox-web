@@ -243,6 +243,7 @@ defineExpose({ reload: load })
               <div v-if="!ck.q_images?.length && ck.stem_txt" class="text-xs text-[#17261f] leading-relaxed whitespace-pre-wrap">
                 {{ ck.stem_txt }}
               </div>
+              <div v-if="ck.svg_code" class="py-1 max-w-[320px]" v-html="ck.svg_code"></div>
               <div class="h-16 border-b border-dotted border-[#cbd5e1]"></div>
             </div>
           </template>
@@ -435,6 +436,7 @@ defineExpose({ reload: load })
                 <div v-if="!q.q_images?.length && q.stem_txt" class="p-3 rounded-lg border border-[#e6ece8] bg-[#f9faf9] text-xs md:text-sm text-[#17261f] leading-relaxed whitespace-pre-wrap">
                   {{ q.stem_txt }}
                 </div>
+                <div v-if="q.svg_code" class="py-1" v-html="q.svg_code"></div>
                 <details class="text-xs">
                   <summary class="cursor-pointer text-[#2563eb] font-semibold select-none">看答案与分步解析</summary>
                   <div class="mt-2 space-y-2">

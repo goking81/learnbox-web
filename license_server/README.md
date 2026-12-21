@@ -15,6 +15,7 @@ npx wrangler d1 create learnbox-licenses
 # 把输出的 database_id 填进 wrangler.toml
 npx wrangler d1 execute learnbox-licenses --remote --file=./schema.sql
 npx wrangler secret put ED25519_PRIVATE_PEM   # 粘贴本地 secrets/ed25519_private.pem
+npx wrangler secret put PACK_KEYS_JSON        # 粘贴本地 secrets/pack_keys.json（混合加密 0.3s 秒解密钥）
 npx wrangler secret put ADMIN_TOKEN           # 自定义管理员口令
 npx wrangler deploy
 ```

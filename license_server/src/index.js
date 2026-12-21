@@ -37,10 +37,18 @@ function pemToPkcs8Bytes(pem) {
   return out
 }
 
+function sortDeep(val) {
+  if (Array.isArray(val)) return val.map(sortDeep)
+  if (val && typeof val === 'object') {
+    const out = {}
+    for (const k of Object.keys(val).sort()) out[k] = sortDeep(val[k])
+    return out
+  }
+  return val
+}
+
 function canonicalJson(obj) {
-  const sorted = {}
-  for (const k of Object.keys(obj).sort()) sorted[k] = obj[k]
-  return JSON.stringify(sorted)
+  return JSON.stringify(sortDeep(obj))
 }
 
 async function signLicensePayload(privatePem, payload) {
@@ -132,6 +140,19 @@ async function handleActivateOrRenew(request, env, isRenew = false) {
     max_devices: lic.max_devices || 2,
     issued_at: nowIso,
     offline_until: offlineUntil,
+  }
+  // 混合防破解：仅对已验证激活码下发其已购学段的 AES-256 资料包解密密钥（0.3 秒本地秒解）
+  if (env.PACK_KEYS_JSON) {
+    try {
+      const allPackKeys = JSON.parse(env.PACK_KEYS_JSON)
+      const grantedKeys = {}
+      for (const sc of scopes) {
+        if (allPackKeys[sc]) grantedKeys[sc] = allPackKeys[sc]
+      }
+      if (Object.keys(grantedKeys).length > 0) {
+        payload.pack_keys = grantedKeys
+      }
+    } catch {}
   }
   const token = await signLicensePayload(env.ED25519_PRIVATE_PEM, payload)
   return jsonResp({
