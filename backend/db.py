@@ -110,6 +110,7 @@ CREATE TABLE IF NOT EXISTS questions (
     analysis_txt TEXT NOT NULL DEFAULT '',
     answer_txt TEXT NOT NULL DEFAULT '',
     svg_code TEXT NOT NULL DEFAULT '',
+    rich_json TEXT NOT NULL DEFAULT '',
     q_images_json TEXT NOT NULL DEFAULT '[]',
     sol_images_json TEXT NOT NULL DEFAULT '[]',
     raw_images_json TEXT NOT NULL DEFAULT '[]'
@@ -209,6 +210,8 @@ def init_db():
         q_cols = {r["name"] for r in conn.execute("PRAGMA table_info(questions)").fetchall()}
         if "svg_code" not in q_cols:
             conn.execute("ALTER TABLE questions ADD COLUMN svg_code TEXT NOT NULL DEFAULT ''")
+        if "rich_json" not in q_cols:
+            conn.execute("ALTER TABLE questions ADD COLUMN rich_json TEXT NOT NULL DEFAULT ''")
         # 初始化默认家庭与双孩档案（大宝八上 + 二宝三上）
         fam = conn.execute("SELECT id FROM families LIMIT 1").fetchone()
         if not fam:

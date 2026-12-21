@@ -1,6 +1,8 @@
 <script setup>
 import { ref, watch, onMounted } from 'vue'
 import { api } from '../api'
+import { renderMathHtml } from '../utils/mathFmt'
+import QuestionOnionCard from './QuestionOnionCard.vue'
 
 const props = defineProps({
   curriculumKey: String,
@@ -184,17 +186,23 @@ onMounted(() => {
             alt="原卷真题"
           />
         </div>
-        <div v-else-if="q.stem_txt" class="p-3.5 rounded-xl border border-[#e6ece8] bg-[#f9faf9] text-xs md:text-sm text-[#17261f] leading-relaxed math-text whitespace-pre-wrap">
-          {{ q.stem_txt }}
-        </div>
+        <div
+          v-else-if="q.rich?.stem_tagged || q.stem_txt"
+          class="p-3.5 rounded-xl border border-[#e6ece8] bg-[#f9faf9] text-xs md:text-sm text-[#17261f] math-rich"
+          v-html="renderMathHtml(q.rich?.stem_tagged || q.stem_txt)"
+        ></div>
         <div v-if="q.svg_code" class="py-1" v-html="q.svg_code"></div>
 
-        <details class="text-xs">
+        <QuestionOnionCard
+          v-if="q.rich?.deductions?.length"
+          :rich="q.rich"
+          :answer-txt="q.answer_txt"
+          @jump-kp="(k) => emit('jump-kp', k)"
+        />
+        <details v-else class="text-xs">
           <summary class="cursor-pointer text-[#2563eb] font-semibold select-none">查看答案与分步解析</summary>
           <div class="mt-2 space-y-2">
-            <div v-if="q.answer_safe || q.answer_txt" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 font-semibold">
-              答案：{{ q.answer_safe || q.answer_txt }}
-            </div>
+            <div v-if="q.answer_safe || q.answer_txt" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 font-semibold math-rich" v-html="'答案：' + renderMathHtml(q.answer_safe || q.answer_txt)"></div>
             <img
               v-for="su in q.sol_images"
               :key="su"
@@ -204,9 +212,7 @@ onMounted(() => {
               class="w-full rounded-lg border border-[#e6ece8] bg-white cursor-zoom-in"
               alt="解析图"
             />
-            <div v-if="!q.sol_images.length && q.analysis_txt" class="p-2.5 rounded-lg bg-[#f9faf9] text-[#475569] leading-relaxed whitespace-pre-wrap">
-              {{ q.analysis_txt }}
-            </div>
+            <div v-if="!q.sol_images.length && q.analysis_txt" class="p-2.5 rounded-lg bg-[#f9faf9] text-[#475569] math-rich" v-html="renderMathHtml(q.analysis_txt)"></div>
           </div>
         </details>
 

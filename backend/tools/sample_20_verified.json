@@ -9,17 +9,132 @@
     "pos": "高频",
     "num": 21,
     "source_tag": "上海八上期末高频题型 · 30°角与斜边中线联动",
-    "stem_txt": "如图，在 Rt△ABC 中，∠ACB = 90°，∠A = 30°，BC = 4，点 D 是斜边 AB 的中点，过点 D 作 DE ⊥ AC 于点 E，连接 CD。求线段 CD 和 DE 的长。",
+    "stem_tagged": "如图，在 Rt△ABC 中，[c1:∠ACB = 90°，∠A = 30°，BC = 4]，[c2:点 D 是斜边 AB 的中点]，[c3:过点 D 作 DE ⊥ AC 于点 E]，连接 CD。求线段 CD 和 DE 的长。",
     "svg_code": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 380 240\" class=\"w-full max-w-[380px] h-auto block mx-auto\" role=\"img\"><rect width=\"380\" height=\"240\" rx=\"12\" fill=\"#fbfdfb\" stroke=\"#e4ece7\"/><polygon points=\"41.0,206.0 339.0,206.0 41.0,34.0\" fill=\"#f0f7f4\" stroke=\"#17261f\" stroke-width=\"2.0\" stroke-linejoin=\"round\"/><line x1=\"41.0\" y1=\"206.0\" x2=\"190.0\" y2=\"120.0\" stroke=\"#1f6f54\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-dasharray=\"6,4\"/><line x1=\"190.0\" y1=\"120.0\" x2=\"190.0\" y2=\"206.0\" stroke=\"#2563eb\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-dasharray=\"6,4\"/><polyline points=\"52.0,206.0 52.0,195.0 41.0,195.0\" fill=\"none\" stroke=\"#1f6f54\" stroke-width=\"1.5\"/><polyline points=\"201.0,206.0 201.0,195.0 190.0,195.0\" fill=\"none\" stroke=\"#2563eb\" stroke-width=\"1.5\"/><circle cx=\"41.0\" cy=\"206.0\" r=\"3.2\" fill=\"#17261f\"/><text x=\"29.0\" y=\"220.0\" font-size=\"13\" font-weight=\"700\" fill=\"#17261f\" text-anchor=\"middle\" font-family=\"Georgia, serif\">C</text><circle cx=\"41.0\" cy=\"34.0\" r=\"3.2\" fill=\"#17261f\"/><text x=\"29.0\" y=\"28.0\" font-size=\"13\" font-weight=\"700\" fill=\"#17261f\" text-anchor=\"middle\" font-family=\"Georgia, serif\">B</text><circle cx=\"339.0\" cy=\"206.0\" r=\"3.2\" fill=\"#17261f\"/><text x=\"351.0\" y=\"220.0\" font-size=\"13\" font-weight=\"700\" fill=\"#17261f\" text-anchor=\"middle\" font-family=\"Georgia, serif\">A</text><circle cx=\"190.0\" cy=\"120.0\" r=\"3.2\" fill=\"#1f6f54\"/><text x=\"200.0\" y=\"112.0\" font-size=\"13\" font-weight=\"700\" fill=\"#1f6f54\" text-anchor=\"middle\" font-family=\"Georgia, serif\">D</text><circle cx=\"190.0\" cy=\"206.0\" r=\"3.2\" fill=\"#2563eb\"/><text x=\"190.0\" y=\"222.0\" font-size=\"13\" font-weight=\"700\" fill=\"#2563eb\" text-anchor=\"middle\" font-family=\"Georgia, serif\">E</text><text x=\"27.0\" y=\"124.0\" font-size=\"12\" font-weight=\"700\" fill=\"#1f6f54\" text-anchor=\"middle\" font-family=\"system-ui, sans-serif\">4</text><text x=\"260\" y=\"198\" font-size=\"11\" fill=\"#b91c1c\" font-family=\"system-ui, sans-serif\">∠A = 30°</text></svg>",
     "answer_txt": "CD = 4，DE = 2",
-    "steps": [
-      "① 由 30° 角直角三角形性质：在 Rt△ABC 中，∠ACB = 90°，∠A = 30°，30° 角所对直角边等于斜边一半，故 AB = 2BC = 8；",
-      "② 由直角三角形斜边中线性质：点 D 是斜边 AB 中点，故 CD = AD = AB/2 = 4；",
-      "③ 在 Rt△ADE 中再次使用 30° 角性质：DE ⊥ AC，∠A = 30°，故 DE = AD/2 = 4/2 = 2。"
+    "conditions": [
+      {
+        "id": 1,
+        "text": "Rt△ABC 中 ∠ACB = 90°，∠A = 30°，对边 BC = 4"
+      },
+      {
+        "id": 2,
+        "text": "点 D 是斜边 AB 的中点"
+      },
+      {
+        "id": 3,
+        "text": "DE ⊥ AC 于点 E（造出一个带 30° 角的小直角三角形 △ADE）"
+      }
     ],
-    "pitfalls": "遇到「直角 + 30° + 斜边中点」三大信号，务必优先把斜边 AB 和斜边中线 CD 先算出来，再转入小直角三角形。",
-    "sympy_check": "AB=2*BC=8; CD=AD=AB/2=4; DE=AD/2=2; AC²+BC²-AB²=0",
-    "analysis_txt": "① 由 30° 角直角三角形性质：在 Rt△ABC 中，∠ACB = 90°，∠A = 30°，30° 角所对直角边等于斜边一半，故 AB = 2BC = 8；\n② 由直角三角形斜边中线性质：点 D 是斜边 AB 中点，故 CD = AD = AB/2 = 4；\n③ 在 Rt△ADE 中再次使用 30° 角性质：DE ⊥ AC，∠A = 30°，故 DE = AD/2 = 4/2 = 2。\n【易错提醒】遇到「直角 + 30° + 斜边中点」三大信号，务必优先把斜边 AB 和斜边中线 CD 先算出来，再转入小直角三角形。"
+    "deductions": [
+      {
+        "stage": "第 1 层 · 条件直推大斜边",
+        "from_tags": [
+          "条件1"
+        ],
+        "action": "在 Rt△ABC 中，30° 角所对的直角边等于斜边的一半",
+        "yields": "推出新条件 A：AB = 2BC = 2×4 = 8",
+        "kp": "22.1",
+        "kp_name": "直角三角形性质（30°角性质）"
+      },
+      {
+        "stage": "第 2 层 · 推出条件 + 中点再推中线",
+        "from_tags": [
+          "新条件A",
+          "条件2"
+        ],
+        "action": "点 D 是斜边 AB 中点，直角三角形斜边上的中线等于斜边的一半",
+        "yields": "推出新条件 B：CD = AD = \\frac{AB}{2} = \\frac{8}{2} = 4",
+        "kp": "22.1",
+        "kp_name": "直角三角形斜边中线性质"
+      },
+      {
+        "stage": "第 3 层 · 推出的 AD 转进小直角三角形收尾",
+        "from_tags": [
+          "新条件B",
+          "条件1",
+          "条件3"
+        ],
+        "action": "在 Rt△ADE 中，∠AED = 90°，∠A = 30°，再次用 30° 角对边等于斜边一半",
+        "yields": "DE = \\frac{AD}{2} = \\frac{4}{2} = 2",
+        "kp": "22.1",
+        "kp_name": "直角三角形性质（30°角性质）"
+      }
+    ],
+    "key_point": "「30° 角性质」连用两次，中间靠「斜边中线」把大三角形的斜边 AB 桥接成小三角形的斜边 AD。",
+    "pitfalls": "容易只盯着 CD = 4 算完就卡住，忘了斜边中线同时带来 AD = BD = CD = 4，白白丢了小 Rt△ADE 的斜边！",
+    "scholar_tips": "这题就像玩接力赛：看到「直角 + 30° + 边4」，第一秒直接喊出大斜边是 8；看到中点 D，第二秒把 8 砍一半得 CD = AD = 4；接着小直角三角形里又有 30°，把 4 再砍一半得 DE = 2。连砍两刀，全程口算！",
+    "sympy_check": "AB = 2BC = 8；CD = AD = \\frac{AB}{2} = 4；DE = \\frac{AD}{2} = 2",
+    "kps_used": [
+      {
+        "kp": "22.1",
+        "name": "直角三角形性质（锐角互余·斜边中线）"
+      }
+    ],
+    "stem_txt": "如图，在 Rt△ABC 中，∠ACB = 90°，∠A = 30°，BC = 4，点 D 是斜边 AB 的中点，过点 D 作 DE ⊥ AC 于点 E，连接 CD。求线段 CD 和 DE 的长。",
+    "analysis_txt": "【第 1 层 · 条件直推大斜边】在 Rt△ABC 中，30° 角所对的直角边等于斜边的一半 ⇒ 推出新条件 A：AB = 2BC = 2×4 = 8\n【第 2 层 · 推出条件 + 中点再推中线】点 D 是斜边 AB 中点，直角三角形斜边上的中线等于斜边的一半 ⇒ 推出新条件 B：CD = AD = \\frac{AB}{2} = \\frac{8}{2} = 4\n【第 3 层 · 推出的 AD 转进小直角三角形收尾】在 Rt△ADE 中，∠AED = 90°，∠A = 30°，再次用 30° 角对边等于斜边一半 ⇒ DE = \\frac{AD}{2} = \\frac{4}{2} = 2\n【破题关键】「30° 角性质」连用两次，中间靠「斜边中线」把大三角形的斜边 AB 桥接成小三角形的斜边 AD。\n【易错提醒】容易只盯着 CD = 4 算完就卡住，忘了斜边中线同时带来 AD = BD = CD = 4，白白丢了小 Rt△ADE 的斜边！\n【学霸 Tips】这题就像玩接力赛：看到「直角 + 30° + 边4」，第一秒直接喊出大斜边是 8；看到中点 D，第二秒把 8 砍一半得 CD = AD = 4；接着小直角三角形里又有 30°，把 4 再砍一半得 DE = 2。连砍两刀，全程口算！",
+    "rich_obj": {
+      "stem_tagged": "如图，在 Rt△ABC 中，[c1:∠ACB = 90°，∠A = 30°，BC = 4]，[c2:点 D 是斜边 AB 的中点]，[c3:过点 D 作 DE ⊥ AC 于点 E]，连接 CD。求线段 CD 和 DE 的长。",
+      "conditions": [
+        {
+          "id": 1,
+          "text": "Rt△ABC 中 ∠ACB = 90°，∠A = 30°，对边 BC = 4"
+        },
+        {
+          "id": 2,
+          "text": "点 D 是斜边 AB 的中点"
+        },
+        {
+          "id": 3,
+          "text": "DE ⊥ AC 于点 E（造出一个带 30° 角的小直角三角形 △ADE）"
+        }
+      ],
+      "deductions": [
+        {
+          "stage": "第 1 层 · 条件直推大斜边",
+          "from_tags": [
+            "条件1"
+          ],
+          "action": "在 Rt△ABC 中，30° 角所对的直角边等于斜边的一半",
+          "yields": "推出新条件 A：AB = 2BC = 2×4 = 8",
+          "kp": "22.1",
+          "kp_name": "直角三角形性质（30°角性质）"
+        },
+        {
+          "stage": "第 2 层 · 推出条件 + 中点再推中线",
+          "from_tags": [
+            "新条件A",
+            "条件2"
+          ],
+          "action": "点 D 是斜边 AB 中点，直角三角形斜边上的中线等于斜边的一半",
+          "yields": "推出新条件 B：CD = AD = \\frac{AB}{2} = \\frac{8}{2} = 4",
+          "kp": "22.1",
+          "kp_name": "直角三角形斜边中线性质"
+        },
+        {
+          "stage": "第 3 层 · 推出的 AD 转进小直角三角形收尾",
+          "from_tags": [
+            "新条件B",
+            "条件1",
+            "条件3"
+          ],
+          "action": "在 Rt△ADE 中，∠AED = 90°，∠A = 30°，再次用 30° 角对边等于斜边一半",
+          "yields": "DE = \\frac{AD}{2} = \\frac{4}{2} = 2",
+          "kp": "22.1",
+          "kp_name": "直角三角形性质（30°角性质）"
+        }
+      ],
+      "kps_used": [
+        {
+          "kp": "22.1",
+          "name": "直角三角形性质（锐角互余·斜边中线）"
+        }
+      ],
+      "key_point": "「30° 角性质」连用两次，中间靠「斜边中线」把大三角形的斜边 AB 桥接成小三角形的斜边 AD。",
+      "pitfalls": "容易只盯着 CD = 4 算完就卡住，忘了斜边中线同时带来 AD = BD = CD = 4，白白丢了小 Rt△ADE 的斜边！",
+      "scholar_tips": "这题就像玩接力赛：看到「直角 + 30° + 边4」，第一秒直接喊出大斜边是 8；看到中点 D，第二秒把 8 砍一半得 CD = AD = 4；接着小直角三角形里又有 30°，把 4 再砍一半得 DE = 2。连砍两刀，全程口算！",
+      "sympy_check": "AB = 2BC = 8；CD = AD = \\frac{AB}{2} = 4；DE = \\frac{AD}{2} = 2"
+    }
   },
   {
     "qid": "Q_REC_221_02",
@@ -31,17 +146,150 @@
     "pos": "压轴预热",
     "num": 23,
     "source_tag": "上海八上期末必考模型 · 双直角共斜边连中线",
-    "stem_txt": "如图，在四边形 ABDC 中，∠ABC = ∠ADC = 90°，点 E、F 分别是 AC、BD 的中点。\n（1）求证：EF ⊥ BD；\n（2）若 AC = 10，BD = 6，求线段 EF 的长。",
+    "stem_tagged": "如图，在四边形 ABDC 中，[c1:∠ABC = ∠ADC = 90°]，[c2:点 E、F 分别是 AC、BD 的中点]。\n（1）求证：EF ⊥ BD；\n（2）若 [c3:AC = 10，BD = 6]，求线段 EF 的长。",
     "svg_code": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 380 240\" class=\"w-full max-w-[380px] h-auto block mx-auto\" role=\"img\"><rect width=\"380\" height=\"240\" rx=\"12\" fill=\"#fbfdfb\" stroke=\"#e4ece7\"/><polygon points=\"34.0,182.4 96.4,57.6 283.6,57.6 346.0,182.4\" fill=\"#f2f8f5\" stroke=\"#17261f\" stroke-width=\"2.0\" stroke-linejoin=\"round\"/><line x1=\"34.0\" y1=\"182.4\" x2=\"283.6\" y2=\"57.6\" stroke=\"#64748b\" stroke-width=\"1.4\" stroke-linecap=\"round\"/><line x1=\"96.4\" y1=\"57.6\" x2=\"346.0\" y2=\"182.4\" stroke=\"#64748b\" stroke-width=\"1.4\" stroke-linecap=\"round\"/><line x1=\"190.0\" y1=\"182.4\" x2=\"96.4\" y2=\"57.6\" stroke=\"#1f6f54\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-dasharray=\"6,4\"/><line x1=\"190.0\" y1=\"182.4\" x2=\"283.6\" y2=\"57.6\" stroke=\"#1f6f54\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-dasharray=\"6,4\"/><line x1=\"190.0\" y1=\"182.4\" x2=\"190.0\" y2=\"57.6\" stroke=\"#b91c1c\" stroke-width=\"2.0\" stroke-linecap=\"round\"/><polyline points=\"91.5,67.4 101.3,72.4 106.2,62.5\" fill=\"none\" stroke=\"#1f6f54\" stroke-width=\"1.5\"/><polyline points=\"273.8,62.5 278.7,72.4 288.5,67.4\" fill=\"none\" stroke=\"#1f6f54\" stroke-width=\"1.5\"/><polyline points=\"201.0,57.6 201.0,68.6 190.0,68.6\" fill=\"none\" stroke=\"#b91c1c\" stroke-width=\"1.5\"/><circle cx=\"34.0\" cy=\"182.4\" r=\"3.2\" fill=\"#17261f\"/><text x=\"22.0\" y=\"194.4\" font-size=\"13\" font-weight=\"700\" fill=\"#17261f\" text-anchor=\"middle\" font-family=\"Georgia, serif\">A</text><circle cx=\"346.0\" cy=\"182.4\" r=\"3.2\" fill=\"#17261f\"/><text x=\"358.0\" y=\"194.4\" font-size=\"13\" font-weight=\"700\" fill=\"#17261f\" text-anchor=\"middle\" font-family=\"Georgia, serif\">C</text><circle cx=\"190.0\" cy=\"182.4\" r=\"3.2\" fill=\"#1f6f54\"/><text x=\"190.0\" y=\"198.4\" font-size=\"13\" font-weight=\"700\" fill=\"#1f6f54\" text-anchor=\"middle\" font-family=\"Georgia, serif\">E</text><circle cx=\"96.4\" cy=\"57.6\" r=\"3.2\" fill=\"#17261f\"/><text x=\"86.4\" y=\"47.6\" font-size=\"13\" font-weight=\"700\" fill=\"#17261f\" text-anchor=\"middle\" font-family=\"Georgia, serif\">B</text><circle cx=\"283.6\" cy=\"57.6\" r=\"3.2\" fill=\"#17261f\"/><text x=\"293.6\" y=\"47.6\" font-size=\"13\" font-weight=\"700\" fill=\"#17261f\" text-anchor=\"middle\" font-family=\"Georgia, serif\">D</text><circle cx=\"190.0\" cy=\"57.6\" r=\"3.2\" fill=\"#b91c1c\"/><text x=\"200.0\" y=\"49.6\" font-size=\"13\" font-weight=\"700\" fill=\"#b91c1c\" text-anchor=\"middle\" font-family=\"Georgia, serif\">F</text><text x=\"190.0\" y=\"208.4\" font-size=\"12\" font-weight=\"700\" fill=\"#1f6f54\" text-anchor=\"middle\" font-family=\"system-ui, sans-serif\">AC = 10</text><text x=\"158.0\" y=\"47.6\" font-size=\"12\" font-weight=\"700\" fill=\"#2563eb\" text-anchor=\"middle\" font-family=\"system-ui, sans-serif\">BD = 6</text></svg>",
     "answer_txt": "（1）证略；（2）EF = 4",
-    "steps": [
-      "① 下笔第一步（构造等腰）：连接 EB、ED。因为 ∠ABC = 90°，E 是斜边 AC 中点，所以 EB = AC/2 = 5；同理在 Rt△ADC 中，ED = AC/2 = 5；",
-      "② 证垂直：因为 EB = ED，所以 △EBD 是等腰三角形；又 F 是底边 BD 中点，由等腰三角形“三线合一”得 EF ⊥ BD；",
-      "③ 勾股求长：BF = BD/2 = 3，在 Rt△EFB 中，EF = √(EB² - BF²) = √(5² - 3²) = 4。"
+    "conditions": [
+      {
+        "id": 1,
+        "text": "∠ABC = ∠ADC = 90°（两个直角三角形 Rt△ABC 与 Rt△ADC 共用同一条斜边 AC！）"
+      },
+      {
+        "id": 2,
+        "text": "E 是公共斜边 AC 的中点，F 是线段 BD 的中点"
+      },
+      {
+        "id": 3,
+        "text": "AC = 10，BD = 6"
+      }
     ],
-    "pitfalls": "见到「两个直角共一条斜边 + 斜边中点」，千万别去证全等，立刻连两条斜边中线把问题转成等腰三角形“三线合一”！",
-    "sympy_check": "BA·BC=0; DA·DC=0; EB=ED=5; BF=3; EF=√(5²-3²)=4",
-    "analysis_txt": "① 下笔第一步（构造等腰）：连接 EB、ED。因为 ∠ABC = 90°，E 是斜边 AC 中点，所以 EB = AC/2 = 5；同理在 Rt△ADC 中，ED = AC/2 = 5；\n② 证垂直：因为 EB = ED，所以 △EBD 是等腰三角形；又 F 是底边 BD 中点，由等腰三角形“三线合一”得 EF ⊥ BD；\n③ 勾股求长：BF = BD/2 = 3，在 Rt△EFB 中，EF = √(EB² - BF²) = √(5² - 3²) = 4。\n【易错提醒】见到「两个直角共一条斜边 + 斜边中点」，千万别去证全等，立刻连两条斜边中线把问题转成等腰三角形“三线合一”！"
+    "deductions": [
+      {
+        "stage": "第 1 层 · 共斜边中点生出两条等长中线",
+        "from_tags": [
+          "条件1",
+          "条件2",
+          "条件3"
+        ],
+        "action": "连接 EB、ED。分别在 Rt△ABC 和 Rt△ADC 中使用斜边中线等于斜边一半",
+        "yields": "推出新条件 A：EB = \\frac{AC}{2} = 5，ED = \\frac{AC}{2} = 5 ⇒ EB = ED",
+        "kp": "22.1",
+        "kp_name": "直角三角形斜边中线性质"
+      },
+      {
+        "stage": "第 2 层 · 等腰 + 底边中点推出垂直",
+        "from_tags": [
+          "新条件A",
+          "条件2"
+        ],
+        "action": "由 EB = ED 知 △EBD 是等腰三角形，又 F 是底边 BD 中点，用等腰“三线合一”",
+        "yields": "推出新条件 B：EF ⊥ BD，且 BF = \\frac{BD}{2} = \\frac{6}{2} = 3（第 1 问证毕）",
+        "kp": "22.8",
+        "kp_name": "等腰三角形三线合一"
+      },
+      {
+        "stage": "第 3 层 · 垂直 + 两边进直角三角形勾股求 EF",
+        "from_tags": [
+          "新条件A",
+          "新条件B"
+        ],
+        "action": "在 Rt△EFB 中，斜边 EB = 5，直角边 BF = 3，用勾股定理",
+        "yields": "EF = \\sqrt{EB^2 - BF^2} = \\sqrt{5^2 - 3^2} = 4",
+        "kp": "22.3",
+        "kp_name": "勾股定理"
+      }
+    ],
+    "key_point": "连出 EB、ED 两条辅助线是全场唯一开关——把毫不相干的两个直角，瞬间搭成一个等腰三角形 △EBD！",
+    "pitfalls": "很多同学一看四边形就硬去证全等三角形，白费 10 分钟根本证不出来；记住：双直角共斜边 + 中点，永远优先连两条斜边中线。",
+    "scholar_tips": "这题是上海八上几何的“送分母题”！你别被乱七八糟的四边形吓住，看到两个直角共用底边 AC、底下还有个中点 E，脑子里条件反射连 EB 和 ED——两根线一连，长度都是 AC 的一半等于 5，立马变等腰三角形，三线合一直接垂直，旁边 3-4-5 勾股秒出 4！",
+    "sympy_check": "BA·BC = 0；DA·DC = 0；EB = ED = 5；BF = 3；EF = \\sqrt{5^2 - 3^2} = 4",
+    "kps_used": [
+      {
+        "kp": "22.1",
+        "name": "直角三角形性质（锐角互余·斜边中线）"
+      },
+      {
+        "kp": "22.8",
+        "name": "等腰·等边三角形"
+      },
+      {
+        "kp": "22.3",
+        "name": "勾股定理"
+      }
+    ],
+    "stem_txt": "如图，在四边形 ABDC 中，∠ABC = ∠ADC = 90°，点 E、F 分别是 AC、BD 的中点。\n（1）求证：EF ⊥ BD；\n（2）若 AC = 10，BD = 6，求线段 EF 的长。",
+    "analysis_txt": "【第 1 层 · 共斜边中点生出两条等长中线】连接 EB、ED。分别在 Rt△ABC 和 Rt△ADC 中使用斜边中线等于斜边一半 ⇒ 推出新条件 A：EB = \\frac{AC}{2} = 5，ED = \\frac{AC}{2} = 5 ⇒ EB = ED\n【第 2 层 · 等腰 + 底边中点推出垂直】由 EB = ED 知 △EBD 是等腰三角形，又 F 是底边 BD 中点，用等腰“三线合一” ⇒ 推出新条件 B：EF ⊥ BD，且 BF = \\frac{BD}{2} = \\frac{6}{2} = 3（第 1 问证毕）\n【第 3 层 · 垂直 + 两边进直角三角形勾股求 EF】在 Rt△EFB 中，斜边 EB = 5，直角边 BF = 3，用勾股定理 ⇒ EF = \\sqrt{EB^2 - BF^2} = \\sqrt{5^2 - 3^2} = 4\n【破题关键】连出 EB、ED 两条辅助线是全场唯一开关——把毫不相干的两个直角，瞬间搭成一个等腰三角形 △EBD！\n【易错提醒】很多同学一看四边形就硬去证全等三角形，白费 10 分钟根本证不出来；记住：双直角共斜边 + 中点，永远优先连两条斜边中线。\n【学霸 Tips】这题是上海八上几何的“送分母题”！你别被乱七八糟的四边形吓住，看到两个直角共用底边 AC、底下还有个中点 E，脑子里条件反射连 EB 和 ED——两根线一连，长度都是 AC 的一半等于 5，立马变等腰三角形，三线合一直接垂直，旁边 3-4-5 勾股秒出 4！",
+    "rich_obj": {
+      "stem_tagged": "如图，在四边形 ABDC 中，[c1:∠ABC = ∠ADC = 90°]，[c2:点 E、F 分别是 AC、BD 的中点]。\n（1）求证：EF ⊥ BD；\n（2）若 [c3:AC = 10，BD = 6]，求线段 EF 的长。",
+      "conditions": [
+        {
+          "id": 1,
+          "text": "∠ABC = ∠ADC = 90°（两个直角三角形 Rt△ABC 与 Rt△ADC 共用同一条斜边 AC！）"
+        },
+        {
+          "id": 2,
+          "text": "E 是公共斜边 AC 的中点，F 是线段 BD 的中点"
+        },
+        {
+          "id": 3,
+          "text": "AC = 10，BD = 6"
+        }
+      ],
+      "deductions": [
+        {
+          "stage": "第 1 层 · 共斜边中点生出两条等长中线",
+          "from_tags": [
+            "条件1",
+            "条件2",
+            "条件3"
+          ],
+          "action": "连接 EB、ED。分别在 Rt△ABC 和 Rt△ADC 中使用斜边中线等于斜边一半",
+          "yields": "推出新条件 A：EB = \\frac{AC}{2} = 5，ED = \\frac{AC}{2} = 5 ⇒ EB = ED",
+          "kp": "22.1",
+          "kp_name": "直角三角形斜边中线性质"
+        },
+        {
+          "stage": "第 2 层 · 等腰 + 底边中点推出垂直",
+          "from_tags": [
+            "新条件A",
+            "条件2"
+          ],
+          "action": "由 EB = ED 知 △EBD 是等腰三角形，又 F 是底边 BD 中点，用等腰“三线合一”",
+          "yields": "推出新条件 B：EF ⊥ BD，且 BF = \\frac{BD}{2} = \\frac{6}{2} = 3（第 1 问证毕）",
+          "kp": "22.8",
+          "kp_name": "等腰三角形三线合一"
+        },
+        {
+          "stage": "第 3 层 · 垂直 + 两边进直角三角形勾股求 EF",
+          "from_tags": [
+            "新条件A",
+            "新条件B"
+          ],
+          "action": "在 Rt△EFB 中，斜边 EB = 5，直角边 BF = 3，用勾股定理",
+          "yields": "EF = \\sqrt{EB^2 - BF^2} = \\sqrt{5^2 - 3^2} = 4",
+          "kp": "22.3",
+          "kp_name": "勾股定理"
+        }
+      ],
+      "kps_used": [
+        {
+          "kp": "22.1",
+          "name": "直角三角形性质（锐角互余·斜边中线）"
+        },
+        {
+          "kp": "22.8",
+          "name": "等腰·等边三角形"
+        },
+        {
+          "kp": "22.3",
+          "name": "勾股定理"
+        }
+      ],
+      "key_point": "连出 EB、ED 两条辅助线是全场唯一开关——把毫不相干的两个直角，瞬间搭成一个等腰三角形 △EBD！",
+      "pitfalls": "很多同学一看四边形就硬去证全等三角形，白费 10 分钟根本证不出来；记住：双直角共斜边 + 中点，永远优先连两条斜边中线。",
+      "scholar_tips": "这题是上海八上几何的“送分母题”！你别被乱七八糟的四边形吓住，看到两个直角共用底边 AC、底下还有个中点 E，脑子里条件反射连 EB 和 ED——两根线一连，长度都是 AC 的一半等于 5，立马变等腰三角形，三线合一直接垂直，旁边 3-4-5 勾股秒出 4！",
+      "sympy_check": "BA·BC = 0；DA·DC = 0；EB = ED = 5；BF = 3；EF = \\sqrt{5^2 - 3^2} = 4"
+    }
   },
   {
     "qid": "Q_REC_223_01",
@@ -52,19 +300,135 @@
     "section": "填空题",
     "pos": "高频易错",
     "num": 15,
-    "source_tag": "上海八上期末高频易错 · 无图高在形内/形外双解",
-    "stem_txt": "在 △ABC 中，AB = 15，AC = 13，BC 边上的高 AD = 12，则底边 BC 的长为 ______。（参考双情形示意图）",
+    "source_tag": "上海八上期末高频易错 · 无图高在形内与形外双解",
+    "stem_tagged": "[c1:在 △ABC 中（题目未指定锐角或钝角）]，[c2:AB = 15，AC = 13]，[c3:BC 边上的高 AD = 12]，则底边 BC 的长为 ______。",
     "svg_code": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 380 240\" class=\"w-full max-w-[380px] h-auto block mx-auto\" role=\"img\"><rect width=\"380\" height=\"240\" rx=\"12\" fill=\"#fbfdfb\" stroke=\"#e4ece7\"/><polygon points=\"218.7,34.0 89.7,206.0 290.3,206.0\" fill=\"#eef7f2\" stroke=\"#17261f\" stroke-width=\"2.0\" stroke-linejoin=\"round\"/><line x1=\"218.7\" y1=\"34.0\" x2=\"147.0\" y2=\"206.0\" stroke=\"#b91c1c\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-dasharray=\"6,4\"/><line x1=\"218.7\" y1=\"34.0\" x2=\"218.7\" y2=\"206.0\" stroke=\"#2563eb\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-dasharray=\"6,4\"/><polyline points=\"229.7,206.0 229.7,195.0 218.7,195.0\" fill=\"none\" stroke=\"#2563eb\" stroke-width=\"1.5\"/><circle cx=\"218.7\" cy=\"34.0\" r=\"3.2\" fill=\"#17261f\"/><text x=\"218.7\" y=\"24.0\" font-size=\"13\" font-weight=\"700\" fill=\"#17261f\" text-anchor=\"middle\" font-family=\"Georgia, serif\">A</text><circle cx=\"89.7\" cy=\"206.0\" r=\"3.2\" fill=\"#17261f\"/><text x=\"77.7\" y=\"220.0\" font-size=\"13\" font-weight=\"700\" fill=\"#17261f\" text-anchor=\"middle\" font-family=\"Georgia, serif\">B</text><circle cx=\"218.7\" cy=\"206.0\" r=\"3.2\" fill=\"#2563eb\"/><text x=\"218.7\" y=\"222.0\" font-size=\"13\" font-weight=\"700\" fill=\"#2563eb\" text-anchor=\"middle\" font-family=\"Georgia, serif\">D</text><circle cx=\"290.3\" cy=\"206.0\" r=\"3.2\" fill=\"#1f6f54\"/><text x=\"312.3\" y=\"220.0\" font-size=\"13\" font-weight=\"700\" fill=\"#1f6f54\" text-anchor=\"middle\" font-family=\"Georgia, serif\">C₁(锐角)</text><circle cx=\"147.0\" cy=\"206.0\" r=\"3.2\" fill=\"#b91c1c\"/><text x=\"141.0\" y=\"222.0\" font-size=\"13\" font-weight=\"700\" fill=\"#b91c1c\" text-anchor=\"middle\" font-family=\"Georgia, serif\">C₂(钝角)</text><text x=\"140.2\" y=\"118.0\" font-size=\"12\" font-weight=\"700\" fill=\"#1f6f54\" text-anchor=\"middle\" font-family=\"system-ui, sans-serif\">15</text><text x=\"268.5\" y=\"118.0\" font-size=\"12\" font-weight=\"700\" fill=\"#1f6f54\" text-anchor=\"middle\" font-family=\"system-ui, sans-serif\">13</text><text x=\"234.7\" y=\"124.0\" font-size=\"12\" font-weight=\"700\" fill=\"#2563eb\" text-anchor=\"middle\" font-family=\"system-ui, sans-serif\">高12</text></svg>",
     "answer_txt": "14 或 4",
-    "steps": [
-      "① 在 Rt△ABD 中，由勾股定理得 BD = √(AB² - AD²) = √(15² - 12²) = 9；",
-      "② 在 Rt△ACD 中，由勾股定理得 CD = √(AC² - AD²) = √(13² - 12²) = 5；",
-      "③ 分类讨论垂足 D 的位置：当高 AD 在 △ABC 内部（∠C 为锐角）时，BC = BD + CD = 9 + 5 = 14；当高 AD 在 △ABC 外部（∠C 为钝角）时，BC = BD - CD = 9 - 5 = 4；",
-      "④ 三边检验：15、13、14 与 15、13、4 均满足两边之和大于第三边，故两解均成立。"
+    "conditions": [
+      {
+        "id": 1,
+        "text": "无固定图形且未说明 △ABC 是锐角还是钝角三角形（必须分类讨论高 AD 的位置！）"
+      },
+      {
+        "id": 2,
+        "text": "两边斜长 AB = 15，AC = 13"
+      },
+      {
+        "id": 3,
+        "text": "BC 边上的高 AD = 12（产生两个共用高 AD 的直角三角形）"
+      }
     ],
-    "pitfalls": "无图几何题只要出现「边上的高」，必须立刻画锐角（高在内部相加）和钝角（高在外部相减）两张草图，漏解直接全扣！",
-    "sympy_check": "BD=√(15²-12²)=9; CD=√(13²-12²)=5; BC∈{14,4}; 三边不等式均成立",
-    "analysis_txt": "① 在 Rt△ABD 中，由勾股定理得 BD = √(AB² - AD²) = √(15² - 12²) = 9；\n② 在 Rt△ACD 中，由勾股定理得 CD = √(AC² - AD²) = √(13² - 12²) = 5；\n③ 分类讨论垂足 D 的位置：当高 AD 在 △ABC 内部（∠C 为锐角）时，BC = BD + CD = 9 + 5 = 14；当高 AD 在 △ABC 外部（∠C 为钝角）时，BC = BD - CD = 9 - 5 = 4；\n④ 三边检验：15、13、14 与 15、13、4 均满足两边之和大于第三边，故两解均成立。\n【易错提醒】无图几何题只要出现「边上的高」，必须立刻画锐角（高在内部相加）和钝角（高在外部相减）两张草图，漏解直接全扣！"
+    "deductions": [
+      {
+        "stage": "第 1 层 · 在左直角三角形算 BD",
+        "from_tags": [
+          "条件2",
+          "条件3"
+        ],
+        "action": "在 Rt△ABD 中，斜边 AB = 15，直角边 AD = 12，用勾股定理",
+        "yields": "推出新条件 A：BD = \\sqrt{15^2 - 12^2} = \\sqrt{81} = 9",
+        "kp": "22.3",
+        "kp_name": "勾股定理"
+      },
+      {
+        "stage": "第 2 层 · 在右直角三角形算 CD",
+        "from_tags": [
+          "条件2",
+          "条件3"
+        ],
+        "action": "在 Rt△ACD 中，斜边 AC = 13，直角边 AD = 12，用勾股定理",
+        "yields": "推出新条件 B：CD = \\sqrt{13^2 - 12^2} = \\sqrt{25} = 5",
+        "kp": "22.3",
+        "kp_name": "勾股定理"
+      },
+      {
+        "stage": "第 3 层 · 结合无图条件分类汇合 + 三边检验",
+        "from_tags": [
+          "条件1",
+          "新条件A",
+          "新条件B"
+        ],
+        "action": "高在形内（D 在线段 BC 上）两段相加；高在形外（D 在 BC 延长线上）两段相减，再验三边不等式",
+        "yields": "BC = 9 + 5 = 14 或 BC = 9 - 5 = 4（两组边 15,13,14 与 15,13,4 均能围成三角形）",
+        "kp": "22.3",
+        "kp_name": "勾股定理（分类讨论）"
+      }
+    ],
+    "key_point": "先各自用勾股算出两段投影 9 和 5，再根据点 C 在垂足 D 的右侧（锐角）还是左侧（钝角）分别相加、相减。",
+    "pitfalls": "90% 同学画个常规锐角三角形算出 14 就交卷了！记住：无图出现「边上的高」，漏掉钝角“高在外部”直接整题 0 分！",
+    "scholar_tips": "填空题没给图、又提到了「边上的高」，脑子里立刻拉响红色警报：大概率有两个答案！像把一根长度 13 的竹竿以 A 为圆心甩到高 AD 左边和右边，甩到右边拼出 9+5=14，甩到左边折回去剩 9-5=4，两秒检查都不漏解！",
+    "sympy_check": "BD = \\sqrt{15^2 - 12^2} = 9；CD = \\sqrt{13^2 - 12^2} = 5；BC ∈ {14, 4}",
+    "kps_used": [
+      {
+        "kp": "22.3",
+        "name": "勾股定理"
+      }
+    ],
+    "stem_txt": "在 △ABC 中（题目未指定锐角或钝角），AB = 15，AC = 13，BC 边上的高 AD = 12，则底边 BC 的长为 ______。",
+    "analysis_txt": "【第 1 层 · 在左直角三角形算 BD】在 Rt△ABD 中，斜边 AB = 15，直角边 AD = 12，用勾股定理 ⇒ 推出新条件 A：BD = \\sqrt{15^2 - 12^2} = \\sqrt{81} = 9\n【第 2 层 · 在右直角三角形算 CD】在 Rt△ACD 中，斜边 AC = 13，直角边 AD = 12，用勾股定理 ⇒ 推出新条件 B：CD = \\sqrt{13^2 - 12^2} = \\sqrt{25} = 5\n【第 3 层 · 结合无图条件分类汇合 + 三边检验】高在形内（D 在线段 BC 上）两段相加；高在形外（D 在 BC 延长线上）两段相减，再验三边不等式 ⇒ BC = 9 + 5 = 14 或 BC = 9 - 5 = 4（两组边 15,13,14 与 15,13,4 均能围成三角形）\n【破题关键】先各自用勾股算出两段投影 9 和 5，再根据点 C 在垂足 D 的右侧（锐角）还是左侧（钝角）分别相加、相减。\n【易错提醒】90% 同学画个常规锐角三角形算出 14 就交卷了！记住：无图出现「边上的高」，漏掉钝角“高在外部”直接整题 0 分！\n【学霸 Tips】填空题没给图、又提到了「边上的高」，脑子里立刻拉响红色警报：大概率有两个答案！像把一根长度 13 的竹竿以 A 为圆心甩到高 AD 左边和右边，甩到右边拼出 9+5=14，甩到左边折回去剩 9-5=4，两秒检查都不漏解！",
+    "rich_obj": {
+      "stem_tagged": "[c1:在 △ABC 中（题目未指定锐角或钝角）]，[c2:AB = 15，AC = 13]，[c3:BC 边上的高 AD = 12]，则底边 BC 的长为 ______。",
+      "conditions": [
+        {
+          "id": 1,
+          "text": "无固定图形且未说明 △ABC 是锐角还是钝角三角形（必须分类讨论高 AD 的位置！）"
+        },
+        {
+          "id": 2,
+          "text": "两边斜长 AB = 15，AC = 13"
+        },
+        {
+          "id": 3,
+          "text": "BC 边上的高 AD = 12（产生两个共用高 AD 的直角三角形）"
+        }
+      ],
+      "deductions": [
+        {
+          "stage": "第 1 层 · 在左直角三角形算 BD",
+          "from_tags": [
+            "条件2",
+            "条件3"
+          ],
+          "action": "在 Rt△ABD 中，斜边 AB = 15，直角边 AD = 12，用勾股定理",
+          "yields": "推出新条件 A：BD = \\sqrt{15^2 - 12^2} = \\sqrt{81} = 9",
+          "kp": "22.3",
+          "kp_name": "勾股定理"
+        },
+        {
+          "stage": "第 2 层 · 在右直角三角形算 CD",
+          "from_tags": [
+            "条件2",
+            "条件3"
+          ],
+          "action": "在 Rt△ACD 中，斜边 AC = 13，直角边 AD = 12，用勾股定理",
+          "yields": "推出新条件 B：CD = \\sqrt{13^2 - 12^2} = \\sqrt{25} = 5",
+          "kp": "22.3",
+          "kp_name": "勾股定理"
+        },
+        {
+          "stage": "第 3 层 · 结合无图条件分类汇合 + 三边检验",
+          "from_tags": [
+            "条件1",
+            "新条件A",
+            "新条件B"
+          ],
+          "action": "高在形内（D 在线段 BC 上）两段相加；高在形外（D 在 BC 延长线上）两段相减，再验三边不等式",
+          "yields": "BC = 9 + 5 = 14 或 BC = 9 - 5 = 4（两组边 15,13,14 与 15,13,4 均能围成三角形）",
+          "kp": "22.3",
+          "kp_name": "勾股定理（分类讨论）"
+        }
+      ],
+      "kps_used": [
+        {
+          "kp": "22.3",
+          "name": "勾股定理"
+        }
+      ],
+      "key_point": "先各自用勾股算出两段投影 9 和 5，再根据点 C 在垂足 D 的右侧（锐角）还是左侧（钝角）分别相加、相减。",
+      "pitfalls": "90% 同学画个常规锐角三角形算出 14 就交卷了！记住：无图出现「边上的高」，漏掉钝角“高在外部”直接整题 0 分！",
+      "scholar_tips": "填空题没给图、又提到了「边上的高」，脑子里立刻拉响红色警报：大概率有两个答案！像把一根长度 13 的竹竿以 A 为圆心甩到高 AD 左边和右边，甩到右边拼出 9+5=14，甩到左边折回去剩 9-5=4，两秒检查都不漏解！",
+      "sympy_check": "BD = \\sqrt{15^2 - 12^2} = 9；CD = \\sqrt{13^2 - 12^2} = 5；BC ∈ {14, 4}"
+    }
   },
   {
     "qid": "Q_REC_223_02",
@@ -76,18 +440,134 @@
     "pos": "高频",
     "num": 20,
     "source_tag": "上海八上期末经典应用 · 梯子滑动不变斜边",
-    "stem_txt": "如图，一架长 17 m 的梯子 AB 斜靠在竖直墙面 OA 上，此时梯脚 B 距离墙脚 O 为 8 m。若梯顶 A 沿墙面竖直向下滑动 7 m 到达 A' 处，求梯脚 B 沿水平地面向外滑动的距离 BB'。",
+    "stem_tagged": "如图，一架 [c1:长 17 m 的梯子 AB] 斜靠在竖直墙面 OA 上，此时 [c2:梯脚 B 距离墙脚 O 为 8 m]。若 [c3:梯顶 A 沿墙面竖直向下滑动 7 m 到达 A' 处]，求梯脚 B 向外滑动的距离 BB'。",
     "svg_code": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 380 240\" class=\"w-full max-w-[380px] h-auto block mx-auto\" role=\"img\"><rect width=\"380\" height=\"240\" rx=\"12\" fill=\"#fbfdfb\" stroke=\"#e4ece7\"/><line x1=\"104.0\" y1=\"206.0\" x2=\"104.0\" y2=\"34.0\" stroke=\"#334155\" stroke-width=\"2.6\" stroke-linecap=\"round\"/><line x1=\"104.0\" y1=\"206.0\" x2=\"276.0\" y2=\"206.0\" stroke=\"#334155\" stroke-width=\"2.6\" stroke-linecap=\"round\"/><line x1=\"104.0\" y1=\"34.0\" x2=\"195.7\" y2=\"206.0\" stroke=\"#1f6f54\" stroke-width=\"2.2\" stroke-linecap=\"round\"/><line x1=\"104.0\" y1=\"114.3\" x2=\"276.0\" y2=\"206.0\" stroke=\"#b91c1c\" stroke-width=\"2.0\" stroke-linecap=\"round\" stroke-dasharray=\"6,4\"/><polyline points=\"115.0,206.0 115.0,195.0 104.0,195.0\" fill=\"none\" stroke=\"#1f6f54\" stroke-width=\"1.5\"/><circle cx=\"104.0\" cy=\"206.0\" r=\"3.2\" fill=\"#17261f\"/><text x=\"92.0\" y=\"220.0\" font-size=\"13\" font-weight=\"700\" fill=\"#17261f\" text-anchor=\"middle\" font-family=\"Georgia, serif\">O</text><circle cx=\"104.0\" cy=\"34.0\" r=\"3.2\" fill=\"#17261f\"/><text x=\"92.0\" y=\"38.0\" font-size=\"13\" font-weight=\"700\" fill=\"#17261f\" text-anchor=\"middle\" font-family=\"Georgia, serif\">A</text><circle cx=\"104.0\" cy=\"114.3\" r=\"3.2\" fill=\"#b91c1c\"/><text x=\"90.0\" y=\"118.3\" font-size=\"13\" font-weight=\"700\" fill=\"#b91c1c\" text-anchor=\"middle\" font-family=\"Georgia, serif\">A'</text><circle cx=\"195.7\" cy=\"206.0\" r=\"3.2\" fill=\"#1f6f54\"/><text x=\"195.7\" y=\"222.0\" font-size=\"13\" font-weight=\"700\" fill=\"#1f6f54\" text-anchor=\"middle\" font-family=\"Georgia, serif\">B</text><circle cx=\"276.0\" cy=\"206.0\" r=\"3.2\" fill=\"#b91c1c\"/><text x=\"284.0\" y=\"222.0\" font-size=\"13\" font-weight=\"700\" fill=\"#b91c1c\" text-anchor=\"middle\" font-family=\"Georgia, serif\">B'</text><text x=\"167.8\" y=\"114.0\" font-size=\"12\" font-weight=\"700\" fill=\"#1f6f54\" text-anchor=\"middle\" font-family=\"system-ui, sans-serif\">梯长17</text><text x=\"149.8\" y=\"221.0\" font-size=\"12\" font-weight=\"700\" fill=\"#1f6f54\" text-anchor=\"middle\" font-family=\"system-ui, sans-serif\">8</text><text x=\"80.0\" y=\"78.2\" font-size=\"12\" font-weight=\"700\" fill=\"#b91c1c\" text-anchor=\"middle\" font-family=\"system-ui, sans-serif\">下滑7</text></svg>",
     "answer_txt": "7 m",
-    "steps": [
-      "① 抓不变量：滑动前后梯子长度不变，即 A'B' = AB = 17 m；",
-      "② 求初始高度 OA：在 Rt△AOB 中，OA = √(AB² - OB²) = √(17² - 8²) = 15 m；",
-      "③ 求滑动后高度与水平距：OA' = 15 - 7 = 8 m，在 Rt△A'OB' 中，OB' = √(A'B'² - OA'²) = √(17² - 8²) = 15 m；",
-      "④ 求向外滑动距离：BB' = OB' - OB = 15 - 8 = 7 m。"
+    "conditions": [
+      {
+        "id": 1,
+        "text": "梯子长 17 m（隐含核心不变量：滑动后新斜边 A'B' = AB = 17 m！）"
+      },
+      {
+        "id": 2,
+        "text": "初始水平距离 OB = 8 m，墙面与地面垂直 ∠AOB = 90°"
+      },
+      {
+        "id": 3,
+        "text": "梯顶竖直下滑 AA' = 7 m"
+      }
     ],
-    "pitfalls": "别凭感觉以为“上面滑多少、下面不一定滑多少”就直接蒙，一定要列两个直角三角形分别用勾股定理求解。",
-    "sympy_check": "OA=√(17²-8²)=15; OA'=8; OB'=√(17²-8²)=15; BB'=7",
-    "analysis_txt": "① 抓不变量：滑动前后梯子长度不变，即 A'B' = AB = 17 m；\n② 求初始高度 OA：在 Rt△AOB 中，OA = √(AB² - OB²) = √(17² - 8²) = 15 m；\n③ 求滑动后高度与水平距：OA' = 15 - 7 = 8 m，在 Rt△A'OB' 中，OB' = √(A'B'² - OA'²) = √(17² - 8²) = 15 m；\n④ 求向外滑动距离：BB' = OB' - OB = 15 - 8 = 7 m。\n【易错提醒】别凭感觉以为“上面滑多少、下面不一定滑多少”就直接蒙，一定要列两个直角三角形分别用勾股定理求解。"
+    "deductions": [
+      {
+        "stage": "第 1 层 · 在滑动前直角三角形求原高度 OA",
+        "from_tags": [
+          "条件1",
+          "条件2"
+        ],
+        "action": "在 Rt△AOB 中，用勾股定理求竖直边 OA",
+        "yields": "推出新条件 A：OA = \\sqrt{17^2 - 8^2} = \\sqrt{225} = 15 m",
+        "kp": "22.3",
+        "kp_name": "勾股定理"
+      },
+      {
+        "stage": "第 2 层 · 推出高度减下滑距离得新高度 OA'",
+        "from_tags": [
+          "新条件A",
+          "条件3"
+        ],
+        "action": "梯顶下滑 7 m，剩余竖直高度为原高度减去 7 m",
+        "yields": "推出新条件 B：OA' = 15 - 7 = 8 m",
+        "kp": "22.3",
+        "kp_name": "勾股定理"
+      },
+      {
+        "stage": "第 3 层 · 抓住斜边不变，在新直角三角形求 OB' 与差值",
+        "from_tags": [
+          "条件1",
+          "新条件B",
+          "条件2"
+        ],
+        "action": "在 Rt△A'OB' 中，A'B' = 17 m，OA' = 8 m，先求 OB' 再减原 OB",
+        "yields": "OB' = \\sqrt{17^2 - 8^2} = 15 m ⇒ BB' = 15 - 8 = 7 m",
+        "kp": "22.3",
+        "kp_name": "勾股定理"
+      }
+    ],
+    "key_point": "抓准「梯子滑来滑去长度永远是 17」这一隐含不变量，列一前一后两个勾股直角三角形。",
+    "pitfalls": "粗心同学算出 OB' = 15 就直接写答 15 m，忘了题目问的是「向外滑动了多少（BB' = OB' - OB）」！",
+    "scholar_tips": "记住常用勾股数「8-15-17」能省一半算力！滑动前底下是 8、竖着就是 15；竖着滑掉 7 变成 8，那底下直接对称变成 15，滑出去 15 - 8 = 7 米。最后一定回头看一眼问的是 OB' 还是 BB'！",
+    "sympy_check": "OA = \\sqrt{17^2 - 8^2} = 15；OA' = 8；OB' = \\sqrt{17^2 - 8^2} = 15；BB' = 7",
+    "kps_used": [
+      {
+        "kp": "22.3",
+        "name": "勾股定理"
+      }
+    ],
+    "stem_txt": "如图，一架 长 17 m 的梯子 AB 斜靠在竖直墙面 OA 上，此时 梯脚 B 距离墙脚 O 为 8 m。若 梯顶 A 沿墙面竖直向下滑动 7 m 到达 A' 处，求梯脚 B 向外滑动的距离 BB'。",
+    "analysis_txt": "【第 1 层 · 在滑动前直角三角形求原高度 OA】在 Rt△AOB 中，用勾股定理求竖直边 OA ⇒ 推出新条件 A：OA = \\sqrt{17^2 - 8^2} = \\sqrt{225} = 15 m\n【第 2 层 · 推出高度减下滑距离得新高度 OA'】梯顶下滑 7 m，剩余竖直高度为原高度减去 7 m ⇒ 推出新条件 B：OA' = 15 - 7 = 8 m\n【第 3 层 · 抓住斜边不变，在新直角三角形求 OB' 与差值】在 Rt△A'OB' 中，A'B' = 17 m，OA' = 8 m，先求 OB' 再减原 OB ⇒ OB' = \\sqrt{17^2 - 8^2} = 15 m ⇒ BB' = 15 - 8 = 7 m\n【破题关键】抓准「梯子滑来滑去长度永远是 17」这一隐含不变量，列一前一后两个勾股直角三角形。\n【易错提醒】粗心同学算出 OB' = 15 就直接写答 15 m，忘了题目问的是「向外滑动了多少（BB' = OB' - OB）」！\n【学霸 Tips】记住常用勾股数「8-15-17」能省一半算力！滑动前底下是 8、竖着就是 15；竖着滑掉 7 变成 8，那底下直接对称变成 15，滑出去 15 - 8 = 7 米。最后一定回头看一眼问的是 OB' 还是 BB'！",
+    "rich_obj": {
+      "stem_tagged": "如图，一架 [c1:长 17 m 的梯子 AB] 斜靠在竖直墙面 OA 上，此时 [c2:梯脚 B 距离墙脚 O 为 8 m]。若 [c3:梯顶 A 沿墙面竖直向下滑动 7 m 到达 A' 处]，求梯脚 B 向外滑动的距离 BB'。",
+      "conditions": [
+        {
+          "id": 1,
+          "text": "梯子长 17 m（隐含核心不变量：滑动后新斜边 A'B' = AB = 17 m！）"
+        },
+        {
+          "id": 2,
+          "text": "初始水平距离 OB = 8 m，墙面与地面垂直 ∠AOB = 90°"
+        },
+        {
+          "id": 3,
+          "text": "梯顶竖直下滑 AA' = 7 m"
+        }
+      ],
+      "deductions": [
+        {
+          "stage": "第 1 层 · 在滑动前直角三角形求原高度 OA",
+          "from_tags": [
+            "条件1",
+            "条件2"
+          ],
+          "action": "在 Rt△AOB 中，用勾股定理求竖直边 OA",
+          "yields": "推出新条件 A：OA = \\sqrt{17^2 - 8^2} = \\sqrt{225} = 15 m",
+          "kp": "22.3",
+          "kp_name": "勾股定理"
+        },
+        {
+          "stage": "第 2 层 · 推出高度减下滑距离得新高度 OA'",
+          "from_tags": [
+            "新条件A",
+            "条件3"
+          ],
+          "action": "梯顶下滑 7 m，剩余竖直高度为原高度减去 7 m",
+          "yields": "推出新条件 B：OA' = 15 - 7 = 8 m",
+          "kp": "22.3",
+          "kp_name": "勾股定理"
+        },
+        {
+          "stage": "第 3 层 · 抓住斜边不变，在新直角三角形求 OB' 与差值",
+          "from_tags": [
+            "条件1",
+            "新条件B",
+            "条件2"
+          ],
+          "action": "在 Rt△A'OB' 中，A'B' = 17 m，OA' = 8 m，先求 OB' 再减原 OB",
+          "yields": "OB' = \\sqrt{17^2 - 8^2} = 15 m ⇒ BB' = 15 - 8 = 7 m",
+          "kp": "22.3",
+          "kp_name": "勾股定理"
+        }
+      ],
+      "kps_used": [
+        {
+          "kp": "22.3",
+          "name": "勾股定理"
+        }
+      ],
+      "key_point": "抓准「梯子滑来滑去长度永远是 17」这一隐含不变量，列一前一后两个勾股直角三角形。",
+      "pitfalls": "粗心同学算出 OB' = 15 就直接写答 15 m，忘了题目问的是「向外滑动了多少（BB' = OB' - OB）」！",
+      "scholar_tips": "记住常用勾股数「8-15-17」能省一半算力！滑动前底下是 8、竖着就是 15；竖着滑掉 7 变成 8，那底下直接对称变成 15，滑出去 15 - 8 = 7 米。最后一定回头看一眼问的是 OB' 还是 BB'！",
+      "sympy_check": "OA = \\sqrt{17^2 - 8^2} = 15；OA' = 8；OB' = \\sqrt{17^2 - 8^2} = 15；BB' = 7"
+    }
   },
   {
     "qid": "Q_REC_223_03",
@@ -98,18 +578,137 @@
     "section": "解答题",
     "pos": "必考基础",
     "num": 21,
-    "source_tag": "上海八上期末必会技能 · 等面积法求斜边高（零相似）",
-    "stem_txt": "如图，在 Rt△ABC 中，∠ACB = 90°，AC = 6，BC = 8，过点 C 作 CD ⊥ AB 于点 D。求斜边 AB、高 CD 及线段 AD 的长。",
+    "source_tag": "上海八上期末必会技能 · 等面积法求斜边高（零超纲）",
+    "stem_tagged": "如图，在 Rt△ABC 中，[c1:∠ACB = 90°]，[c2:AC = 6，BC = 8]，[c3:过点 C 作 CD ⊥ AB 于点 D]。求斜边 AB、高 CD 及线段 AD 的长。",
     "svg_code": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 380 240\" class=\"w-full max-w-[380px] h-auto block mx-auto\" role=\"img\"><rect width=\"380\" height=\"240\" rx=\"12\" fill=\"#fbfdfb\" stroke=\"#e4ece7\"/><polygon points=\"125.5,206.0 254.5,206.0 125.5,34.0\" fill=\"#f0f7f4\" stroke=\"#17261f\" stroke-width=\"2.0\" stroke-linejoin=\"round\"/><line x1=\"125.5\" y1=\"206.0\" x2=\"208.1\" y2=\"144.1\" stroke=\"#b91c1c\" stroke-width=\"2.0\" stroke-linecap=\"round\" stroke-dasharray=\"6,4\"/><polyline points=\"136.5,206.0 136.5,195.0 125.5,195.0\" fill=\"none\" stroke=\"#1f6f54\" stroke-width=\"1.5\"/><polyline points=\"199.3,150.7 205.9,159.5 214.7,152.9\" fill=\"none\" stroke=\"#b91c1c\" stroke-width=\"1.5\"/><circle cx=\"125.5\" cy=\"206.0\" r=\"3.2\" fill=\"#17261f\"/><text x=\"113.5\" y=\"220.0\" font-size=\"13\" font-weight=\"700\" fill=\"#17261f\" text-anchor=\"middle\" font-family=\"Georgia, serif\">C</text><circle cx=\"254.5\" cy=\"206.0\" r=\"3.2\" fill=\"#17261f\"/><text x=\"266.5\" y=\"220.0\" font-size=\"13\" font-weight=\"700\" fill=\"#17261f\" text-anchor=\"middle\" font-family=\"Georgia, serif\">A</text><circle cx=\"125.5\" cy=\"34.0\" r=\"3.2\" fill=\"#17261f\"/><text x=\"113.5\" y=\"28.0\" font-size=\"13\" font-weight=\"700\" fill=\"#17261f\" text-anchor=\"middle\" font-family=\"Georgia, serif\">B</text><circle cx=\"208.1\" cy=\"144.1\" r=\"3.2\" fill=\"#b91c1c\"/><text x=\"220.1\" y=\"138.1\" font-size=\"13\" font-weight=\"700\" fill=\"#b91c1c\" text-anchor=\"middle\" font-family=\"Georgia, serif\">D</text><text x=\"190.0\" y=\"222.0\" font-size=\"12\" font-weight=\"700\" fill=\"#1f6f54\" text-anchor=\"middle\" font-family=\"system-ui, sans-serif\">6</text><text x=\"111.5\" y=\"124.0\" font-size=\"12\" font-weight=\"700\" fill=\"#1f6f54\" text-anchor=\"middle\" font-family=\"system-ui, sans-serif\">8</text><text x=\"160.8\" y=\"165.1\" font-size=\"12\" font-weight=\"700\" fill=\"#b91c1c\" text-anchor=\"middle\" font-family=\"system-ui, sans-serif\">h=?</text></svg>",
-    "answer_txt": "AB = 10，CD = 24/5（4.8），AD = 18/5（3.6）",
-    "steps": [
-      "① 勾股定理求斜边：AB = √(AC² + BC²) = √(6² + 8²) = 10；",
-      "② 等面积法求斜边上的高 CD（八上核心神器）：S△ABC = (1/2)·AC·BC = (1/2)·AB·CD，得 CD = (6 × 8) / 10 = 24/5；",
-      "③ 在 Rt△ACD 中用勾股求 AD：AD = √(AC² - CD²) = √(36 - 576/25) = √(324/25) = 18/5。"
+    "answer_txt": "AB = 10，CD = \\frac{24}{5}，AD = \\frac{18}{5}",
+    "conditions": [
+      {
+        "id": 1,
+        "text": "∠ACB = 90°（直角三角形）"
+      },
+      {
+        "id": 2,
+        "text": "两条直角边 AC = 6，BC = 8"
+      },
+      {
+        "id": 3,
+        "text": "CD 是斜边 AB 上的高（把大直角三角形分成两个小直角三角形）"
+      }
     ],
-    "pitfalls": "八上尚未学射影定理，求斜边上的高请条件反射用「两直角边之积 ÷ 斜边」（等面积法），再回小直角三角形用勾股求分段长。",
-    "sympy_check": "AB=10; CD=24/5; AD=18/5; CD·AB=0 (严格垂直)",
-    "analysis_txt": "① 勾股定理求斜边：AB = √(AC² + BC²) = √(6² + 8²) = 10；\n② 等面积法求斜边上的高 CD（八上核心神器）：S△ABC = (1/2)·AC·BC = (1/2)·AB·CD，得 CD = (6 × 8) / 10 = 24/5；\n③ 在 Rt△ACD 中用勾股求 AD：AD = √(AC² - CD²) = √(36 - 576/25) = √(324/25) = 18/5。\n【易错提醒】八上尚未学射影定理，求斜边上的高请条件反射用「两直角边之积 ÷ 斜边」（等面积法），再回小直角三角形用勾股求分段长。"
+    "deductions": [
+      {
+        "stage": "第 1 层 · 两直角边直推斜边 AB",
+        "from_tags": [
+          "条件1",
+          "条件2"
+        ],
+        "action": "在 Rt△ABC 中用勾股定理",
+        "yields": "推出新条件 A：AB = \\sqrt{6^2 + 8^2} = 10",
+        "kp": "22.3",
+        "kp_name": "勾股定理"
+      },
+      {
+        "stage": "第 2 层 · 等面积法推出斜边上的高 CD",
+        "from_tags": [
+          "条件2",
+          "条件3",
+          "新条件A"
+        ],
+        "action": "同一个三角形面积用两种底×高表达：\\frac{1}{2}·AC·BC = \\frac{1}{2}·AB·CD",
+        "yields": "推出新条件 B：CD = \\frac{AC·BC}{AB} = \\frac{6×8}{10} = \\frac{24}{5}",
+        "kp": "22.3",
+        "kp_name": "勾股定理与等面积法"
+      },
+      {
+        "stage": "第 3 层 · 推出的高 CD 回小直角三角形算 AD",
+        "from_tags": [
+          "条件2",
+          "条件3",
+          "新条件B"
+        ],
+        "action": "在 Rt△ACD 中，斜边 AC = 6，直角边 CD = \\frac{24}{5}，用勾股定理",
+        "yields": "AD = \\sqrt{6^2 - (\\frac{24}{5})^2} = \\sqrt{36 - \\frac{576}{25}} = \\sqrt{\\frac{324}{25}} = \\frac{18}{5}",
+        "kp": "22.3",
+        "kp_name": "勾股定理"
+      }
+    ],
+    "key_point": "「求直角三角形斜边上的高 = 两直角边相乘 ÷ 斜边」，是八上不用任何九年级知识就能秒杀所有高线题的底层绝技。",
+    "pitfalls": "最后一步算 \\sqrt{6^2 - (\\frac{24}{5})^2} 时，通分容易算错；可以把公因数 \\frac{6}{5} 提出来：\\frac{6}{5}\\sqrt{5^2 - 4^2} = \\frac{18}{5}，既快又零失误！",
+    "scholar_tips": "学霸背到肌肉记忆的一个公式：斜边高 h = \\frac{ab}{c}，6×8÷10 直接得 \\frac{24}{5}！而且求 AD 时别傻傻通分算 576，你看斜边 6 = 5×\\frac{6}{5}，高 \\frac{24}{5} = 4×\\frac{6}{5}，直接 3-4-5 比例秒出 3×\\frac{6}{5} = \\frac{18}{5}，连草稿纸都不用！",
+    "sympy_check": "AB = 10；CD = \\frac{24}{5}；AD = \\frac{18}{5}；CD·AB = 0",
+    "kps_used": [
+      {
+        "kp": "22.3",
+        "name": "勾股定理"
+      }
+    ],
+    "stem_txt": "如图，在 Rt△ABC 中，∠ACB = 90°，AC = 6，BC = 8，过点 C 作 CD ⊥ AB 于点 D。求斜边 AB、高 CD 及线段 AD 的长。",
+    "analysis_txt": "【第 1 层 · 两直角边直推斜边 AB】在 Rt△ABC 中用勾股定理 ⇒ 推出新条件 A：AB = \\sqrt{6^2 + 8^2} = 10\n【第 2 层 · 等面积法推出斜边上的高 CD】同一个三角形面积用两种底×高表达：\\frac{1}{2}·AC·BC = \\frac{1}{2}·AB·CD ⇒ 推出新条件 B：CD = \\frac{AC·BC}{AB} = \\frac{6×8}{10} = \\frac{24}{5}\n【第 3 层 · 推出的高 CD 回小直角三角形算 AD】在 Rt△ACD 中，斜边 AC = 6，直角边 CD = \\frac{24}{5}，用勾股定理 ⇒ AD = \\sqrt{6^2 - (\\frac{24}{5})^2} = \\sqrt{36 - \\frac{576}{25}} = \\sqrt{\\frac{324}{25}} = \\frac{18}{5}\n【破题关键】「求直角三角形斜边上的高 = 两直角边相乘 ÷ 斜边」，是八上不用任何九年级知识就能秒杀所有高线题的底层绝技。\n【易错提醒】最后一步算 \\sqrt{6^2 - (\\frac{24}{5})^2} 时，通分容易算错；可以把公因数 \\frac{6}{5} 提出来：\\frac{6}{5}\\sqrt{5^2 - 4^2} = \\frac{18}{5}，既快又零失误！\n【学霸 Tips】学霸背到肌肉记忆的一个公式：斜边高 h = \\frac{ab}{c}，6×8÷10 直接得 \\frac{24}{5}！而且求 AD 时别傻傻通分算 576，你看斜边 6 = 5×\\frac{6}{5}，高 \\frac{24}{5} = 4×\\frac{6}{5}，直接 3-4-5 比例秒出 3×\\frac{6}{5} = \\frac{18}{5}，连草稿纸都不用！",
+    "rich_obj": {
+      "stem_tagged": "如图，在 Rt△ABC 中，[c1:∠ACB = 90°]，[c2:AC = 6，BC = 8]，[c3:过点 C 作 CD ⊥ AB 于点 D]。求斜边 AB、高 CD 及线段 AD 的长。",
+      "conditions": [
+        {
+          "id": 1,
+          "text": "∠ACB = 90°（直角三角形）"
+        },
+        {
+          "id": 2,
+          "text": "两条直角边 AC = 6，BC = 8"
+        },
+        {
+          "id": 3,
+          "text": "CD 是斜边 AB 上的高（把大直角三角形分成两个小直角三角形）"
+        }
+      ],
+      "deductions": [
+        {
+          "stage": "第 1 层 · 两直角边直推斜边 AB",
+          "from_tags": [
+            "条件1",
+            "条件2"
+          ],
+          "action": "在 Rt△ABC 中用勾股定理",
+          "yields": "推出新条件 A：AB = \\sqrt{6^2 + 8^2} = 10",
+          "kp": "22.3",
+          "kp_name": "勾股定理"
+        },
+        {
+          "stage": "第 2 层 · 等面积法推出斜边上的高 CD",
+          "from_tags": [
+            "条件2",
+            "条件3",
+            "新条件A"
+          ],
+          "action": "同一个三角形面积用两种底×高表达：\\frac{1}{2}·AC·BC = \\frac{1}{2}·AB·CD",
+          "yields": "推出新条件 B：CD = \\frac{AC·BC}{AB} = \\frac{6×8}{10} = \\frac{24}{5}",
+          "kp": "22.3",
+          "kp_name": "勾股定理与等面积法"
+        },
+        {
+          "stage": "第 3 层 · 推出的高 CD 回小直角三角形算 AD",
+          "from_tags": [
+            "条件2",
+            "条件3",
+            "新条件B"
+          ],
+          "action": "在 Rt△ACD 中，斜边 AC = 6，直角边 CD = \\frac{24}{5}，用勾股定理",
+          "yields": "AD = \\sqrt{6^2 - (\\frac{24}{5})^2} = \\sqrt{36 - \\frac{576}{25}} = \\sqrt{\\frac{324}{25}} = \\frac{18}{5}",
+          "kp": "22.3",
+          "kp_name": "勾股定理"
+        }
+      ],
+      "kps_used": [
+        {
+          "kp": "22.3",
+          "name": "勾股定理"
+        }
+      ],
+      "key_point": "「求直角三角形斜边上的高 = 两直角边相乘 ÷ 斜边」，是八上不用任何九年级知识就能秒杀所有高线题的底层绝技。",
+      "pitfalls": "最后一步算 \\sqrt{6^2 - (\\frac{24}{5})^2} 时，通分容易算错；可以把公因数 \\frac{6}{5} 提出来：\\frac{6}{5}\\sqrt{5^2 - 4^2} = \\frac{18}{5}，既快又零失误！",
+      "scholar_tips": "学霸背到肌肉记忆的一个公式：斜边高 h = \\frac{ab}{c}，6×8÷10 直接得 \\frac{24}{5}！而且求 AD 时别傻傻通分算 576，你看斜边 6 = 5×\\frac{6}{5}，高 \\frac{24}{5} = 4×\\frac{6}{5}，直接 3-4-5 比例秒出 3×\\frac{6}{5} = \\frac{18}{5}，连草稿纸都不用！",
+      "sympy_check": "AB = 10；CD = \\frac{24}{5}；AD = \\frac{18}{5}；CD·AB = 0"
+    }
   },
   {
     "qid": "Q_REC_224_01",
@@ -121,17 +720,132 @@
     "pos": "高频",
     "num": 22,
     "source_tag": "上海八上期末必考 · 连对角线证垂直求不规则四边形面积",
-    "stem_txt": "如图，在四边形 ABCD 中，∠B = 90°，AB = 3，BC = 4，CD = 12，AD = 13。求证：AC ⊥ CD，并求四边形 ABCD 的面积。",
+    "stem_tagged": "如图，在四边形 ABCD 中，[c1:∠B = 90°，AB = 3，BC = 4]，[c2:CD = 12，AD = 13]。求证：AC ⊥ CD，并求四边形 ABCD 的面积。",
     "svg_code": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 380 240\" class=\"w-full max-w-[380px] h-auto block mx-auto\" role=\"img\"><rect width=\"380\" height=\"240\" rx=\"12\" fill=\"#fbfdfb\" stroke=\"#e4ece7\"/><polygon points=\"89.7,206.0 89.7,152.2 290.3,34.0 161.3,206.0\" fill=\"#f0f7f4\" stroke=\"#17261f\" stroke-width=\"2.0\" stroke-linejoin=\"round\"/><line x1=\"89.7\" y1=\"152.2\" x2=\"161.3\" y2=\"206.0\" stroke=\"#1f6f54\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-dasharray=\"6,4\"/><polyline points=\"100.7,206.0 100.7,195.0 89.7,195.0\" fill=\"none\" stroke=\"#1f6f54\" stroke-width=\"1.5\"/><polyline points=\"152.5,199.4 159.1,190.6 167.9,197.2\" fill=\"none\" stroke=\"#b91c1c\" stroke-width=\"1.5\"/><circle cx=\"89.7\" cy=\"206.0\" r=\"3.2\" fill=\"#17261f\"/><text x=\"77.7\" y=\"220.0\" font-size=\"13\" font-weight=\"700\" fill=\"#17261f\" text-anchor=\"middle\" font-family=\"Georgia, serif\">B</text><circle cx=\"89.7\" cy=\"152.2\" r=\"3.2\" fill=\"#17261f\"/><text x=\"77.7\" y=\"148.2\" font-size=\"13\" font-weight=\"700\" fill=\"#17261f\" text-anchor=\"middle\" font-family=\"Georgia, serif\">A</text><circle cx=\"161.3\" cy=\"206.0\" r=\"3.2\" fill=\"#17261f\"/><text x=\"171.3\" y=\"220.0\" font-size=\"13\" font-weight=\"700\" fill=\"#17261f\" text-anchor=\"middle\" font-family=\"Georgia, serif\">C</text><circle cx=\"290.3\" cy=\"34.0\" r=\"3.2\" fill=\"#17261f\"/><text x=\"300.3\" y=\"28.0\" font-size=\"13\" font-weight=\"700\" fill=\"#17261f\" text-anchor=\"middle\" font-family=\"Georgia, serif\">D</text><text x=\"77.7\" y=\"183.1\" font-size=\"12\" font-weight=\"700\" fill=\"#1f6f54\" text-anchor=\"middle\" font-family=\"system-ui, sans-serif\">3</text><text x=\"125.5\" y=\"221.0\" font-size=\"12\" font-weight=\"700\" fill=\"#1f6f54\" text-anchor=\"middle\" font-family=\"system-ui, sans-serif\">4</text><text x=\"241.8\" y=\"126.0\" font-size=\"12\" font-weight=\"700\" fill=\"#1f6f54\" text-anchor=\"middle\" font-family=\"system-ui, sans-serif\">12</text><text x=\"176.0\" y=\"87.1\" font-size=\"12\" font-weight=\"700\" fill=\"#1f6f54\" text-anchor=\"middle\" font-family=\"system-ui, sans-serif\">13</text></svg>",
     "answer_txt": "面积为 36",
-    "steps": [
-      "① 连接对角线 AC：在 Rt△ABC 中，∠B = 90°，由勾股定理得 AC = √(AB² + BC²) = √(3² + 4²) = 5；",
-      "② 用勾股定理逆定理证直角：在 △ACD 中，AC² + CD² = 5² + 12² = 25 + 144 = 169 = 13² = AD²，所以 ∠ACD = 90°，即 AC ⊥ CD；",
-      "③ 分割求面积：S(四边形 ABCD) = S△ABC + S△ACD = (1/2)×3×4 + (1/2)×5×12 = 6 + 30 = 36。"
+    "conditions": [
+      {
+        "id": 1,
+        "text": "∠B = 90°，夹直角的两边 AB = 3，BC = 4（可立即封口构造 Rt△ABC）"
+      },
+      {
+        "id": 2,
+        "text": "另外两边 CD = 12，AD = 13（暗藏 5-12-13 勾股数组线索！）"
+      }
     ],
-    "pitfalls": "写勾股逆定理步骤时，切忌写成「因为 AC²+CD²=AD² 所以它是直角三角形」就跳步，要写明「算两短边平方和、算最长边平方、两者相等 ⇒ 对应角 = 90°」。",
-    "sympy_check": "AC=5; 5²+12²=13² (∠ACD=90°); Area=6+30=36",
-    "analysis_txt": "① 连接对角线 AC：在 Rt△ABC 中，∠B = 90°，由勾股定理得 AC = √(AB² + BC²) = √(3² + 4²) = 5；\n② 用勾股定理逆定理证直角：在 △ACD 中，AC² + CD² = 5² + 12² = 25 + 144 = 169 = 13² = AD²，所以 ∠ACD = 90°，即 AC ⊥ CD；\n③ 分割求面积：S(四边形 ABCD) = S△ABC + S△ACD = (1/2)×3×4 + (1/2)×5×12 = 6 + 30 = 36。\n【易错提醒】写勾股逆定理步骤时，切忌写成「因为 AC²+CD²=AD² 所以它是直角三角形」就跳步，要写明「算两短边平方和、算最长边平方、两者相等 ⇒ 对应角 = 90°」。"
+    "deductions": [
+      {
+        "stage": "第 1 层 · 连对角线 AC 封闭直角三角形",
+        "from_tags": [
+          "条件1"
+        ],
+        "action": "连接 AC，在 Rt△ABC 中用勾股定理求对角线 AC",
+        "yields": "推出新条件 A：AC = \\sqrt{3^2 + 4^2} = 5",
+        "kp": "22.3",
+        "kp_name": "勾股定理"
+      },
+      {
+        "stage": "第 2 层 · 推出 AC=5 与 12、13 汇合，逆定理证直角",
+        "from_tags": [
+          "新条件A",
+          "条件2"
+        ],
+        "action": "在 △ACD 中分别算两短边平方和与最长边平方：AC^2 + CD^2 = 5^2 + 12^2 = 169，AD^2 = 13^2 = 169",
+        "yields": "推出新条件 B：AC^2 + CD^2 = AD^2 ⇒ ∠ACD = 90°（即 AC ⊥ CD）",
+        "kp": "22.4",
+        "kp_name": "勾股定理逆定理"
+      },
+      {
+        "stage": "第 3 层 · 拆成两个直角三角形求和算面积",
+        "from_tags": [
+          "条件1",
+          "新条件A",
+          "新条件B"
+        ],
+        "action": "S(四边形 ABCD) = S_{△ABC} + S_{△ACD} = \\frac{1}{2}×3×4 + \\frac{1}{2}×5×12",
+        "yields": "总面积 = 6 + 30 = 36",
+        "kp": "22.4",
+        "kp_name": "勾股定理逆定理"
+      }
+    ],
+    "key_point": "「见直角先封口」——连接 AC 把不规则四边形切成左右两块，左边正用勾股出 5，右边逆用勾股出直角！",
+    "pitfalls": "写勾股逆定理规范格式切忌直接写「∵ 5^2 + 12^2 = 13^2 ∴ 垂直」，必须分别算出两边平方和 = 169、最长边平方 = 169，再写两者相等得 ∠ACD = 90°。",
+    "scholar_tips": "不规则四边形没有面积公式，出题人给你 3、4、12、13 这四个数简直是在明示！看到 ∠B=90° 和 3、4，第一刀切出 AC=5；右边立马凑成 5-12-13 又是一个直角，两块直角三角形面积一加，6 + 30 = 36 轻松收工。",
+    "sympy_check": "AC = 5；5^2 + 12^2 = 13^2 ⇒ ∠ACD = 90°；S = 6 + 30 = 36",
+    "kps_used": [
+      {
+        "kp": "22.3",
+        "name": "勾股定理"
+      },
+      {
+        "kp": "22.4",
+        "name": "勾股定理逆定理·勾股数"
+      }
+    ],
+    "stem_txt": "如图，在四边形 ABCD 中，∠B = 90°，AB = 3，BC = 4，CD = 12，AD = 13。求证：AC ⊥ CD，并求四边形 ABCD 的面积。",
+    "analysis_txt": "【第 1 层 · 连对角线 AC 封闭直角三角形】连接 AC，在 Rt△ABC 中用勾股定理求对角线 AC ⇒ 推出新条件 A：AC = \\sqrt{3^2 + 4^2} = 5\n【第 2 层 · 推出 AC=5 与 12、13 汇合，逆定理证直角】在 △ACD 中分别算两短边平方和与最长边平方：AC^2 + CD^2 = 5^2 + 12^2 = 169，AD^2 = 13^2 = 169 ⇒ 推出新条件 B：AC^2 + CD^2 = AD^2 ⇒ ∠ACD = 90°（即 AC ⊥ CD）\n【第 3 层 · 拆成两个直角三角形求和算面积】S(四边形 ABCD) = S_{△ABC} + S_{△ACD} = \\frac{1}{2}×3×4 + \\frac{1}{2}×5×12 ⇒ 总面积 = 6 + 30 = 36\n【破题关键】「见直角先封口」——连接 AC 把不规则四边形切成左右两块，左边正用勾股出 5，右边逆用勾股出直角！\n【易错提醒】写勾股逆定理规范格式切忌直接写「∵ 5^2 + 12^2 = 13^2 ∴ 垂直」，必须分别算出两边平方和 = 169、最长边平方 = 169，再写两者相等得 ∠ACD = 90°。\n【学霸 Tips】不规则四边形没有面积公式，出题人给你 3、4、12、13 这四个数简直是在明示！看到 ∠B=90° 和 3、4，第一刀切出 AC=5；右边立马凑成 5-12-13 又是一个直角，两块直角三角形面积一加，6 + 30 = 36 轻松收工。",
+    "rich_obj": {
+      "stem_tagged": "如图，在四边形 ABCD 中，[c1:∠B = 90°，AB = 3，BC = 4]，[c2:CD = 12，AD = 13]。求证：AC ⊥ CD，并求四边形 ABCD 的面积。",
+      "conditions": [
+        {
+          "id": 1,
+          "text": "∠B = 90°，夹直角的两边 AB = 3，BC = 4（可立即封口构造 Rt△ABC）"
+        },
+        {
+          "id": 2,
+          "text": "另外两边 CD = 12，AD = 13（暗藏 5-12-13 勾股数组线索！）"
+        }
+      ],
+      "deductions": [
+        {
+          "stage": "第 1 层 · 连对角线 AC 封闭直角三角形",
+          "from_tags": [
+            "条件1"
+          ],
+          "action": "连接 AC，在 Rt△ABC 中用勾股定理求对角线 AC",
+          "yields": "推出新条件 A：AC = \\sqrt{3^2 + 4^2} = 5",
+          "kp": "22.3",
+          "kp_name": "勾股定理"
+        },
+        {
+          "stage": "第 2 层 · 推出 AC=5 与 12、13 汇合，逆定理证直角",
+          "from_tags": [
+            "新条件A",
+            "条件2"
+          ],
+          "action": "在 △ACD 中分别算两短边平方和与最长边平方：AC^2 + CD^2 = 5^2 + 12^2 = 169，AD^2 = 13^2 = 169",
+          "yields": "推出新条件 B：AC^2 + CD^2 = AD^2 ⇒ ∠ACD = 90°（即 AC ⊥ CD）",
+          "kp": "22.4",
+          "kp_name": "勾股定理逆定理"
+        },
+        {
+          "stage": "第 3 层 · 拆成两个直角三角形求和算面积",
+          "from_tags": [
+            "条件1",
+            "新条件A",
+            "新条件B"
+          ],
+          "action": "S(四边形 ABCD) = S_{△ABC} + S_{△ACD} = \\frac{1}{2}×3×4 + \\frac{1}{2}×5×12",
+          "yields": "总面积 = 6 + 30 = 36",
+          "kp": "22.4",
+          "kp_name": "勾股定理逆定理"
+        }
+      ],
+      "kps_used": [
+        {
+          "kp": "22.3",
+          "name": "勾股定理"
+        },
+        {
+          "kp": "22.4",
+          "name": "勾股定理逆定理·勾股数"
+        }
+      ],
+      "key_point": "「见直角先封口」——连接 AC 把不规则四边形切成左右两块，左边正用勾股出 5，右边逆用勾股出直角！",
+      "pitfalls": "写勾股逆定理规范格式切忌直接写「∵ 5^2 + 12^2 = 13^2 ∴ 垂直」，必须分别算出两边平方和 = 169、最长边平方 = 169，再写两者相等得 ∠ACD = 90°。",
+      "scholar_tips": "不规则四边形没有面积公式，出题人给你 3、4、12、13 这四个数简直是在明示！看到 ∠B=90° 和 3、4，第一刀切出 AC=5；右边立马凑成 5-12-13 又是一个直角，两块直角三角形面积一加，6 + 30 = 36 轻松收工。",
+      "sympy_check": "AC = 5；5^2 + 12^2 = 13^2 ⇒ ∠ACD = 90°；S = 6 + 30 = 36"
+    }
   },
   {
     "qid": "Q_REC_225_01",
@@ -143,18 +857,138 @@
     "pos": "必考",
     "num": 24,
     "source_tag": "上海八上期末必考 · 角平分线向斜边作垂线转勾股",
-    "stem_txt": "如图，在 Rt△ABC 中，∠C = 90°，AC = 6，BC = 8，AD 平分 ∠BAC 交 BC 于点 D，过点 D 作 DE ⊥ AB 于点 E。求 CD 的长及 △BDE 的周长。",
+    "stem_tagged": "如图，在 Rt△ABC 中，[c1:∠C = 90°，AC = 6，BC = 8]，[c2:AD 平分 ∠BAC 交 BC 于点 D]，[c3:过点 D 作 DE ⊥ AB 于点 E]。求 CD 的长及 △BDE 的周长。",
     "svg_code": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 380 240\" class=\"w-full max-w-[380px] h-auto block mx-auto\" role=\"img\"><rect width=\"380\" height=\"240\" rx=\"12\" fill=\"#fbfdfb\" stroke=\"#e4ece7\"/><polygon points=\"125.5,206.0 254.5,206.0 125.5,34.0\" fill=\"#f0f7f4\" stroke=\"#17261f\" stroke-width=\"2.0\" stroke-linejoin=\"round\"/><line x1=\"254.5\" y1=\"206.0\" x2=\"125.5\" y2=\"141.5\" stroke=\"#1f6f54\" stroke-width=\"2.0\" stroke-linecap=\"round\"/><line x1=\"125.5\" y1=\"141.5\" x2=\"177.1\" y2=\"102.8\" stroke=\"#b91c1c\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-dasharray=\"6,4\"/><polyline points=\"136.5,206.0 136.5,195.0 125.5,195.0\" fill=\"none\" stroke=\"#1f6f54\" stroke-width=\"1.5\"/><polyline points=\"168.3,109.4 161.7,100.6 170.5,94.0\" fill=\"none\" stroke=\"#b91c1c\" stroke-width=\"1.5\"/><circle cx=\"125.5\" cy=\"206.0\" r=\"3.2\" fill=\"#17261f\"/><text x=\"113.5\" y=\"220.0\" font-size=\"13\" font-weight=\"700\" fill=\"#17261f\" text-anchor=\"middle\" font-family=\"Georgia, serif\">C</text><circle cx=\"254.5\" cy=\"206.0\" r=\"3.2\" fill=\"#17261f\"/><text x=\"266.5\" y=\"220.0\" font-size=\"13\" font-weight=\"700\" fill=\"#17261f\" text-anchor=\"middle\" font-family=\"Georgia, serif\">A</text><circle cx=\"125.5\" cy=\"34.0\" r=\"3.2\" fill=\"#17261f\"/><text x=\"113.5\" y=\"28.0\" font-size=\"13\" font-weight=\"700\" fill=\"#17261f\" text-anchor=\"middle\" font-family=\"Georgia, serif\">B</text><circle cx=\"125.5\" cy=\"141.5\" r=\"3.2\" fill=\"#1f6f54\"/><text x=\"111.5\" y=\"145.5\" font-size=\"13\" font-weight=\"700\" fill=\"#1f6f54\" text-anchor=\"middle\" font-family=\"Georgia, serif\">D</text><circle cx=\"177.1\" cy=\"102.8\" r=\"3.2\" fill=\"#b91c1c\"/><text x=\"191.1\" y=\"98.8\" font-size=\"13\" font-weight=\"700\" fill=\"#b91c1c\" text-anchor=\"middle\" font-family=\"Georgia, serif\">E</text><text x=\"190.0\" y=\"222.0\" font-size=\"12\" font-weight=\"700\" fill=\"#1f6f54\" text-anchor=\"middle\" font-family=\"system-ui, sans-serif\">6</text><text x=\"101.5\" y=\"124.0\" font-size=\"12\" font-weight=\"700\" fill=\"#1f6f54\" text-anchor=\"middle\" font-family=\"system-ui, sans-serif\">8</text><text x=\"262\" y=\"198\" font-size=\"11\" fill=\"#1f6f54\" font-family=\"system-ui, sans-serif\">AD 平分 ∠BAC</text></svg>",
     "answer_txt": "CD = 3，△BDE 的周长为 12",
-    "steps": [
-      "① 求斜边：在 Rt△ABC 中，AB = √(6² + 8²) = 10；",
-      "② 角平分线性质 + HL（斜边、直角边）证全等：由 AD 平分 ∠BAC 且 DC ⊥ AC、DE ⊥ AB，得 DC = DE；又 AD = AD，由 HL 证得 Rt△ACD ≌ Rt△AED，故 AE = AC = 6，进而 BE = AB - AE = 4；",
-      "③ 巧妙等量代换求周长：△BDE 周长 = BD + DE + BE = (BD + DC) + BE = BC + BE = 8 + 4 = 12；",
-      "④ 设元列勾股方程求 CD：设 CD = DE = x，则 BD = 8 - x，在 Rt△BDE 中 x² + 4² = (8 - x)² ⇒ 16x = 48 ⇒ CD = 3。"
+    "conditions": [
+      {
+        "id": 1,
+        "text": "Rt△ABC 中 ∠C = 90°，AC = 6，BC = 8"
+      },
+      {
+        "id": 2,
+        "text": "AD 平分 ∠BAC（点 D 在角平分线上）"
+      },
+      {
+        "id": 3,
+        "text": "DE ⊥ AB 于 E，且已有 DC ⊥ AC（角平分线到两边“双垂”已凑齐！）"
+      }
     ],
-    "pitfalls": "求 △BDE 周长不需要先算出 CD 和 BD，用 DE = DC 把折线 BD + DE 瞬间拉直成整条 BC = 8，是上海卷最爱考的等量转化。",
-    "sympy_check": "AB=10; x²+4²=(8-x)² => x=3; BD=5; 周长=3+4+5=12",
-    "analysis_txt": "① 求斜边：在 Rt△ABC 中，AB = √(6² + 8²) = 10；\n② 角平分线性质 + HL（斜边、直角边）证全等：由 AD 平分 ∠BAC 且 DC ⊥ AC、DE ⊥ AB，得 DC = DE；又 AD = AD，由 HL 证得 Rt△ACD ≌ Rt△AED，故 AE = AC = 6，进而 BE = AB - AE = 4；\n③ 巧妙等量代换求周长：△BDE 周长 = BD + DE + BE = (BD + DC) + BE = BC + BE = 8 + 4 = 12；\n④ 设元列勾股方程求 CD：设 CD = DE = x，则 BD = 8 - x，在 Rt△BDE 中 x² + 4² = (8 - x)² ⇒ 16x = 48 ⇒ CD = 3。\n【易错提醒】求 △BDE 周长不需要先算出 CD 和 BD，用 DE = DC 把折线 BD + DE 瞬间拉直成整条 BC = 8，是上海卷最爱考的等量转化。"
+    "deductions": [
+      {
+        "stage": "第 1 层 · 先算整条斜边 AB",
+        "from_tags": [
+          "条件1"
+        ],
+        "action": "在 Rt△ABC 中由勾股定理求 AB",
+        "yields": "推出新条件 A：AB = \\sqrt{6^2 + 8^2} = 10",
+        "kp": "22.3",
+        "kp_name": "勾股定理"
+      },
+      {
+        "stage": "第 2 层 · 角平分线双垂推出等边与 HL 全等",
+        "from_tags": [
+          "条件2",
+          "条件3"
+        ],
+        "action": "角平分线上的点到角两边距离相等得 DC = DE；再配公共斜边 AD = AD 用 HL 证 Rt△ACD ≌ Rt△AED",
+        "yields": "推出新条件 B：DE = DC，AE = AC = 6 ⇒ BE = AB - AE = 10 - 6 = 4",
+        "kp": "22.5",
+        "kp_name": "角平分线性质 + HL 全等"
+      },
+      {
+        "stage": "第 3 层 · 等量替换拉直周长 + 勾股方程求 CD",
+        "from_tags": [
+          "条件1",
+          "新条件B"
+        ],
+        "action": "把 DE 换成 DC 得周长 = (BD + DC) + BE = BC + BE；再设 CD = DE = x，在 Rt△BDE 列勾股方程",
+        "yields": "△BDE 周长 = 8 + 4 = 12；x^2 + 4^2 = (8 - x)^2 ⇒ 16x = 48 ⇒ CD = 3",
+        "kp": "22.3",
+        "kp_name": "勾股定理方程"
+      }
+    ],
+    "key_point": "把 △ACD 沿角平分线 AD 翻折到斜边上就重合为 △AED——瞬间获得 DE = CD 和 AE = AC = 6 两把钥匙！",
+    "pitfalls": "求周长时不必死算每条边，用 DE = CD 把折线 BD + DE 合并成整条已知边 BC = 8，既防算错又省时间。",
+    "scholar_tips": "见到「角平分线 + 两边垂线」，本质就是沿角平分线对称翻折！所以 AC=6 直接贴到斜边变成 AE=6，斜边剩 BE=4；下面小三角形的三条边里，DE 和 CD 一样长，把 DE 掰回 BC 边上正好凑满 BC=8，周长直接 8+4=12，再在直角边 4 的小三角形里设 x 列勾股，一眼看出 3-4-5 得 CD=3！",
+    "sympy_check": "AB = 10；x^2 + 4^2 = (8 - x)^2 ⇒ CD = 3；周长 = 3 + 4 + 5 = 12",
+    "kps_used": [
+      {
+        "kp": "22.3",
+        "name": "勾股定理"
+      },
+      {
+        "kp": "22.5",
+        "name": "角平分线性质与判定·内心"
+      }
+    ],
+    "stem_txt": "如图，在 Rt△ABC 中，∠C = 90°，AC = 6，BC = 8，AD 平分 ∠BAC 交 BC 于点 D，过点 D 作 DE ⊥ AB 于点 E。求 CD 的长及 △BDE 的周长。",
+    "analysis_txt": "【第 1 层 · 先算整条斜边 AB】在 Rt△ABC 中由勾股定理求 AB ⇒ 推出新条件 A：AB = \\sqrt{6^2 + 8^2} = 10\n【第 2 层 · 角平分线双垂推出等边与 HL 全等】角平分线上的点到角两边距离相等得 DC = DE；再配公共斜边 AD = AD 用 HL 证 Rt△ACD ≌ Rt△AED ⇒ 推出新条件 B：DE = DC，AE = AC = 6 ⇒ BE = AB - AE = 10 - 6 = 4\n【第 3 层 · 等量替换拉直周长 + 勾股方程求 CD】把 DE 换成 DC 得周长 = (BD + DC) + BE = BC + BE；再设 CD = DE = x，在 Rt△BDE 列勾股方程 ⇒ △BDE 周长 = 8 + 4 = 12；x^2 + 4^2 = (8 - x)^2 ⇒ 16x = 48 ⇒ CD = 3\n【破题关键】把 △ACD 沿角平分线 AD 翻折到斜边上就重合为 △AED——瞬间获得 DE = CD 和 AE = AC = 6 两把钥匙！\n【易错提醒】求周长时不必死算每条边，用 DE = CD 把折线 BD + DE 合并成整条已知边 BC = 8，既防算错又省时间。\n【学霸 Tips】见到「角平分线 + 两边垂线」，本质就是沿角平分线对称翻折！所以 AC=6 直接贴到斜边变成 AE=6，斜边剩 BE=4；下面小三角形的三条边里，DE 和 CD 一样长，把 DE 掰回 BC 边上正好凑满 BC=8，周长直接 8+4=12，再在直角边 4 的小三角形里设 x 列勾股，一眼看出 3-4-5 得 CD=3！",
+    "rich_obj": {
+      "stem_tagged": "如图，在 Rt△ABC 中，[c1:∠C = 90°，AC = 6，BC = 8]，[c2:AD 平分 ∠BAC 交 BC 于点 D]，[c3:过点 D 作 DE ⊥ AB 于点 E]。求 CD 的长及 △BDE 的周长。",
+      "conditions": [
+        {
+          "id": 1,
+          "text": "Rt△ABC 中 ∠C = 90°，AC = 6，BC = 8"
+        },
+        {
+          "id": 2,
+          "text": "AD 平分 ∠BAC（点 D 在角平分线上）"
+        },
+        {
+          "id": 3,
+          "text": "DE ⊥ AB 于 E，且已有 DC ⊥ AC（角平分线到两边“双垂”已凑齐！）"
+        }
+      ],
+      "deductions": [
+        {
+          "stage": "第 1 层 · 先算整条斜边 AB",
+          "from_tags": [
+            "条件1"
+          ],
+          "action": "在 Rt△ABC 中由勾股定理求 AB",
+          "yields": "推出新条件 A：AB = \\sqrt{6^2 + 8^2} = 10",
+          "kp": "22.3",
+          "kp_name": "勾股定理"
+        },
+        {
+          "stage": "第 2 层 · 角平分线双垂推出等边与 HL 全等",
+          "from_tags": [
+            "条件2",
+            "条件3"
+          ],
+          "action": "角平分线上的点到角两边距离相等得 DC = DE；再配公共斜边 AD = AD 用 HL 证 Rt△ACD ≌ Rt△AED",
+          "yields": "推出新条件 B：DE = DC，AE = AC = 6 ⇒ BE = AB - AE = 10 - 6 = 4",
+          "kp": "22.5",
+          "kp_name": "角平分线性质 + HL 全等"
+        },
+        {
+          "stage": "第 3 层 · 等量替换拉直周长 + 勾股方程求 CD",
+          "from_tags": [
+            "条件1",
+            "新条件B"
+          ],
+          "action": "把 DE 换成 DC 得周长 = (BD + DC) + BE = BC + BE；再设 CD = DE = x，在 Rt△BDE 列勾股方程",
+          "yields": "△BDE 周长 = 8 + 4 = 12；x^2 + 4^2 = (8 - x)^2 ⇒ 16x = 48 ⇒ CD = 3",
+          "kp": "22.3",
+          "kp_name": "勾股定理方程"
+        }
+      ],
+      "kps_used": [
+        {
+          "kp": "22.3",
+          "name": "勾股定理"
+        },
+        {
+          "kp": "22.5",
+          "name": "角平分线性质与判定·内心"
+        }
+      ],
+      "key_point": "把 △ACD 沿角平分线 AD 翻折到斜边上就重合为 △AED——瞬间获得 DE = CD 和 AE = AC = 6 两把钥匙！",
+      "pitfalls": "求周长时不必死算每条边，用 DE = CD 把折线 BD + DE 合并成整条已知边 BC = 8，既防算错又省时间。",
+      "scholar_tips": "见到「角平分线 + 两边垂线」，本质就是沿角平分线对称翻折！所以 AC=6 直接贴到斜边变成 AE=6，斜边剩 BE=4；下面小三角形的三条边里，DE 和 CD 一样长，把 DE 掰回 BC 边上正好凑满 BC=8，周长直接 8+4=12，再在直角边 4 的小三角形里设 x 列勾股，一眼看出 3-4-5 得 CD=3！",
+      "sympy_check": "AB = 10；x^2 + 4^2 = (8 - x)^2 ⇒ CD = 3；周长 = 3 + 4 + 5 = 12"
+    }
   },
   {
     "qid": "Q_REC_226_01",
@@ -166,18 +1000,148 @@
     "pos": "压轴",
     "num": 25,
     "source_tag": "上海八上期末经典压轴 · 角平分线 + 垂直平分线 + HL（斜边、直角边）",
-    "stem_txt": "如图，∠BAC 的平分线与 BC 的垂直平分线相交于点 D，过点 D 分别作 DE ⊥ AB 于 E，DF ⊥ AC 交 AC 的延长线于 F。\n（1）求证：BE = CF；\n（2）若 AB = 10，AC = 4，求 AE 和 BE 的长。",
+    "stem_tagged": "如图，[c1:∠BAC 的平分线] 与 [c2:BC 的垂直平分线] 相交于点 D，[c3:过 D 作 DE ⊥ AB 于 E，DF ⊥ AC 交 AC 延长线于 F]。\n（1）求证：BE = CF；\n（2）若 [c4:AB = 10，AC = 4]，求 AE 和 BE 的长。",
     "svg_code": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 380 240\" class=\"w-full max-w-[380px] h-auto block mx-auto\" role=\"img\"><rect width=\"380\" height=\"240\" rx=\"12\" fill=\"#fbfdfb\" stroke=\"#e4ece7\"/><line x1=\"34.0\" y1=\"185.5\" x2=\"346.0\" y2=\"185.5\" stroke=\"#17261f\" stroke-width=\"2.0\" stroke-linecap=\"round\"/><line x1=\"34.0\" y1=\"185.5\" x2=\"208.7\" y2=\"54.5\" stroke=\"#17261f\" stroke-width=\"2.0\" stroke-linecap=\"round\"/><line x1=\"346.0\" y1=\"185.5\" x2=\"133.8\" y2=\"110.6\" stroke=\"#64748b\" stroke-width=\"1.4\" stroke-linecap=\"round\"/><line x1=\"34.0\" y1=\"185.5\" x2=\"252.4\" y2=\"112.7\" stroke=\"#1f6f54\" stroke-width=\"1.8\" stroke-linecap=\"round\"/><line x1=\"252.4\" y1=\"112.7\" x2=\"252.4\" y2=\"185.5\" stroke=\"#2563eb\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-dasharray=\"6,4\"/><line x1=\"252.4\" y1=\"112.7\" x2=\"208.7\" y2=\"54.5\" stroke=\"#2563eb\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-dasharray=\"6,4\"/><line x1=\"252.4\" y1=\"112.7\" x2=\"346.0\" y2=\"185.5\" stroke=\"#b91c1c\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-dasharray=\"6,4\"/><line x1=\"252.4\" y1=\"112.7\" x2=\"133.8\" y2=\"110.6\" stroke=\"#b91c1c\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-dasharray=\"6,4\"/><polyline points=\"241.4,185.5 241.4,174.5 252.4,174.5\" fill=\"none\" stroke=\"#2563eb\" stroke-width=\"1.5\"/><polyline points=\"199.9,61.1 206.5,69.9 215.3,63.3\" fill=\"none\" stroke=\"#2563eb\" stroke-width=\"1.5\"/><circle cx=\"34.0\" cy=\"185.5\" r=\"3.2\" fill=\"#17261f\"/><text x=\"24.0\" y=\"199.5\" font-size=\"13\" font-weight=\"700\" fill=\"#17261f\" text-anchor=\"middle\" font-family=\"Georgia, serif\">A</text><circle cx=\"252.4\" cy=\"185.5\" r=\"3.2\" fill=\"#2563eb\"/><text x=\"252.4\" y=\"201.5\" font-size=\"13\" font-weight=\"700\" fill=\"#2563eb\" text-anchor=\"middle\" font-family=\"Georgia, serif\">E</text><circle cx=\"346.0\" cy=\"185.5\" r=\"3.2\" fill=\"#17261f\"/><text x=\"358.0\" y=\"199.5\" font-size=\"13\" font-weight=\"700\" fill=\"#17261f\" text-anchor=\"middle\" font-family=\"Georgia, serif\">B</text><circle cx=\"133.8\" cy=\"110.6\" r=\"3.2\" fill=\"#17261f\"/><text x=\"121.8\" y=\"102.6\" font-size=\"13\" font-weight=\"700\" fill=\"#17261f\" text-anchor=\"middle\" font-family=\"Georgia, serif\">C</text><circle cx=\"208.7\" cy=\"54.5\" r=\"3.2\" fill=\"#2563eb\"/><text x=\"208.7\" y=\"44.5\" font-size=\"13\" font-weight=\"700\" fill=\"#2563eb\" text-anchor=\"middle\" font-family=\"Georgia, serif\">F</text><circle cx=\"252.4\" cy=\"112.7\" r=\"3.2\" fill=\"#1f6f54\"/><text x=\"264.4\" y=\"106.7\" font-size=\"13\" font-weight=\"700\" fill=\"#1f6f54\" text-anchor=\"middle\" font-family=\"Georgia, serif\">D</text></svg>",
     "answer_txt": "（1）证略；（2）AE = 7，BE = 3",
-    "steps": [
-      "① 下笔第一步（联结等腰两翼）：连接 DB、DC。由点 D 在 BC 的垂直平分线上，得 DB = DC；",
-      "② 由点 D 在 ∠BAC 的平分线上且 DE ⊥ AB、DF ⊥ AC，得 DE = DF；",
-      "③ HL（斜边、直角边）证全等：在 Rt△DEB 与 Rt△DFC 中，斜边 DB = DC，直角边 DE = DF，故 Rt△DEB ≌ Rt△DFC（HL），从而 BE = CF；",
-      "④ 设元列一次方程：同理易证 Rt△ADE ≌ Rt△ADF（HL），得 AE = AF。设 BE = CF = x，则 10 - x = 4 + x ⇒ x = 3，故 BE = 3，AE = 7。"
+    "conditions": [
+      {
+        "id": 1,
+        "text": "点 D 在 ∠BAC 的平分线上"
+      },
+      {
+        "id": 2,
+        "text": "点 D 在线段 BC 的垂直平分线上（到 B、C 两端距离相等！）"
+      },
+      {
+        "id": 3,
+        "text": "DE ⊥ AB，DF ⊥ AC（形成 Rt△DEB、Rt△DFC 与 Rt△ADE、Rt△ADF）"
+      },
+      {
+        "id": 4,
+        "text": "AB = 10，AC = 4"
+      }
     ],
-    "pitfalls": "遇到「角平分线交垂直平分线」，固定口诀：向两边作双垂（得 DE = DF）+ 连两端点（得 DB = DC）→ 必出 HL（斜边、直角边）全等！",
-    "sympy_check": "DE=DF=7/3; DB=DC=√(130)/3; 10-x=4+x => BE=CF=3, AE=7",
-    "analysis_txt": "① 下笔第一步（联结等腰两翼）：连接 DB、DC。由点 D 在 BC 的垂直平分线上，得 DB = DC；\n② 由点 D 在 ∠BAC 的平分线上且 DE ⊥ AB、DF ⊥ AC，得 DE = DF；\n③ HL（斜边、直角边）证全等：在 Rt△DEB 与 Rt△DFC 中，斜边 DB = DC，直角边 DE = DF，故 Rt△DEB ≌ Rt△DFC（HL），从而 BE = CF；\n④ 设元列一次方程：同理易证 Rt△ADE ≌ Rt△ADF（HL），得 AE = AF。设 BE = CF = x，则 10 - x = 4 + x ⇒ x = 3，故 BE = 3，AE = 7。\n【易错提醒】遇到「角平分线交垂直平分线」，固定口诀：向两边作双垂（得 DE = DF）+ 连两端点（得 DB = DC）→ 必出 HL（斜边、直角边）全等！"
+    "deductions": [
+      {
+        "stage": "第 1 层 · 翻译双线性质，凑齐 HL 两条件",
+        "from_tags": [
+          "条件1",
+          "条件2",
+          "条件3"
+        ],
+        "action": "连接 DB、DC。垂直平分线给斜边 DB = DC；角平分线双垂给直角边 DE = DF",
+        "yields": "推出新条件 A：在 Rt△DEB 与 Rt△DFC 中，斜边 DB = DC 且直角边 DE = DF",
+        "kp": "22.7",
+        "kp_name": "垂直平分线 + 角平分线性质"
+      },
+      {
+        "stage": "第 2 层 · 用 HL（斜边、直角边）证全等得 BE = CF",
+        "from_tags": [
+          "新条件A"
+        ],
+        "action": "由 HL（斜边、直角边）判定 Rt△DEB ≌ Rt△DFC；同理公共斜边 AD + DE = DF 证 Rt△ADE ≌ Rt△ADF",
+        "yields": "推出新条件 B：BE = CF 且 AE = AF（第 1 问证毕）",
+        "kp": "22.6",
+        "kp_name": "全等三角形-HL（斜边、直角边）"
+      },
+      {
+        "stage": "第 3 层 · 借助 AE = AF 列一次方程秒解边长",
+        "from_tags": [
+          "新条件B",
+          "条件4"
+        ],
+        "action": "设 BE = CF = x，由图知 AE = AB - BE = 10 - x，AF = AC + CF = 4 + x，令两者相等",
+        "yields": "10 - x = 4 + x ⇒ 2x = 6 ⇒ BE = 3，AE = 10 - 3 = 7",
+        "kp": "22.6",
+        "kp_name": "全等三角形-HL（斜边、直角边）"
+      }
+    ],
+    "key_point": "连 DB、DC 凑出斜边相等，再配角平分线给的直角边相等，一套「HL（斜边、直角边）」直接连破两对全等！",
+    "pitfalls": "只看图上现成的线段找不到全等三角形，必须主动连出 DB、DC；另外第（2）问注意 F 在 AC 延长线上，所以 AF = AC + CF，别写成减号！",
+    "scholar_tips": "只要题目同时出现「角平分线 + 垂直平分线交于点 D」，闭眼背八字真言：「向两边作双垂、连两端出 HL」！一连完 DB=DC、DE=DF，外头两小直角三角形 HL 全等，里头两大直角三角形也 HL 全等。最后求边长更有神仙秒杀公式：AE = \\frac{AB+AC}{2} = 7，BE = \\frac{AB-AC}{2} = 3，验算一秒搞定！",
+    "sympy_check": "DE = DF = \\frac{7}{3}；DB = DC = \\frac{\\sqrt{130}}{3}；10 - x = 4 + x ⇒ BE = 3，AE = 7",
+    "kps_used": [
+      {
+        "kp": "22.7",
+        "name": "垂直平分线与线段垂直"
+      },
+      {
+        "kp": "22.6",
+        "name": "全等三角形·HL"
+      }
+    ],
+    "stem_txt": "如图，∠BAC 的平分线 与 BC 的垂直平分线 相交于点 D，过 D 作 DE ⊥ AB 于 E，DF ⊥ AC 交 AC 延长线于 F。\n（1）求证：BE = CF；\n（2）若 AB = 10，AC = 4，求 AE 和 BE 的长。",
+    "analysis_txt": "【第 1 层 · 翻译双线性质，凑齐 HL 两条件】连接 DB、DC。垂直平分线给斜边 DB = DC；角平分线双垂给直角边 DE = DF ⇒ 推出新条件 A：在 Rt△DEB 与 Rt△DFC 中，斜边 DB = DC 且直角边 DE = DF\n【第 2 层 · 用 HL（斜边、直角边）证全等得 BE = CF】由 HL（斜边、直角边）判定 Rt△DEB ≌ Rt△DFC；同理公共斜边 AD + DE = DF 证 Rt△ADE ≌ Rt△ADF ⇒ 推出新条件 B：BE = CF 且 AE = AF（第 1 问证毕）\n【第 3 层 · 借助 AE = AF 列一次方程秒解边长】设 BE = CF = x，由图知 AE = AB - BE = 10 - x，AF = AC + CF = 4 + x，令两者相等 ⇒ 10 - x = 4 + x ⇒ 2x = 6 ⇒ BE = 3，AE = 10 - 3 = 7\n【破题关键】连 DB、DC 凑出斜边相等，再配角平分线给的直角边相等，一套「HL（斜边、直角边）」直接连破两对全等！\n【易错提醒】只看图上现成的线段找不到全等三角形，必须主动连出 DB、DC；另外第（2）问注意 F 在 AC 延长线上，所以 AF = AC + CF，别写成减号！\n【学霸 Tips】只要题目同时出现「角平分线 + 垂直平分线交于点 D」，闭眼背八字真言：「向两边作双垂、连两端出 HL」！一连完 DB=DC、DE=DF，外头两小直角三角形 HL 全等，里头两大直角三角形也 HL 全等。最后求边长更有神仙秒杀公式：AE = \\frac{AB+AC}{2} = 7，BE = \\frac{AB-AC}{2} = 3，验算一秒搞定！",
+    "rich_obj": {
+      "stem_tagged": "如图，[c1:∠BAC 的平分线] 与 [c2:BC 的垂直平分线] 相交于点 D，[c3:过 D 作 DE ⊥ AB 于 E，DF ⊥ AC 交 AC 延长线于 F]。\n（1）求证：BE = CF；\n（2）若 [c4:AB = 10，AC = 4]，求 AE 和 BE 的长。",
+      "conditions": [
+        {
+          "id": 1,
+          "text": "点 D 在 ∠BAC 的平分线上"
+        },
+        {
+          "id": 2,
+          "text": "点 D 在线段 BC 的垂直平分线上（到 B、C 两端距离相等！）"
+        },
+        {
+          "id": 3,
+          "text": "DE ⊥ AB，DF ⊥ AC（形成 Rt△DEB、Rt△DFC 与 Rt△ADE、Rt△ADF）"
+        },
+        {
+          "id": 4,
+          "text": "AB = 10，AC = 4"
+        }
+      ],
+      "deductions": [
+        {
+          "stage": "第 1 层 · 翻译双线性质，凑齐 HL 两条件",
+          "from_tags": [
+            "条件1",
+            "条件2",
+            "条件3"
+          ],
+          "action": "连接 DB、DC。垂直平分线给斜边 DB = DC；角平分线双垂给直角边 DE = DF",
+          "yields": "推出新条件 A：在 Rt△DEB 与 Rt△DFC 中，斜边 DB = DC 且直角边 DE = DF",
+          "kp": "22.7",
+          "kp_name": "垂直平分线 + 角平分线性质"
+        },
+        {
+          "stage": "第 2 层 · 用 HL（斜边、直角边）证全等得 BE = CF",
+          "from_tags": [
+            "新条件A"
+          ],
+          "action": "由 HL（斜边、直角边）判定 Rt△DEB ≌ Rt△DFC；同理公共斜边 AD + DE = DF 证 Rt△ADE ≌ Rt△ADF",
+          "yields": "推出新条件 B：BE = CF 且 AE = AF（第 1 问证毕）",
+          "kp": "22.6",
+          "kp_name": "全等三角形-HL（斜边、直角边）"
+        },
+        {
+          "stage": "第 3 层 · 借助 AE = AF 列一次方程秒解边长",
+          "from_tags": [
+            "新条件B",
+            "条件4"
+          ],
+          "action": "设 BE = CF = x，由图知 AE = AB - BE = 10 - x，AF = AC + CF = 4 + x，令两者相等",
+          "yields": "10 - x = 4 + x ⇒ 2x = 6 ⇒ BE = 3，AE = 10 - 3 = 7",
+          "kp": "22.6",
+          "kp_name": "全等三角形-HL（斜边、直角边）"
+        }
+      ],
+      "kps_used": [
+        {
+          "kp": "22.7",
+          "name": "垂直平分线与线段垂直"
+        },
+        {
+          "kp": "22.6",
+          "name": "全等三角形·HL"
+        }
+      ],
+      "key_point": "连 DB、DC 凑出斜边相等，再配角平分线给的直角边相等，一套「HL（斜边、直角边）」直接连破两对全等！",
+      "pitfalls": "只看图上现成的线段找不到全等三角形，必须主动连出 DB、DC；另外第（2）问注意 F 在 AC 延长线上，所以 AF = AC + CF，别写成减号！",
+      "scholar_tips": "只要题目同时出现「角平分线 + 垂直平分线交于点 D」，闭眼背八字真言：「向两边作双垂、连两端出 HL」！一连完 DB=DC、DE=DF，外头两小直角三角形 HL 全等，里头两大直角三角形也 HL 全等。最后求边长更有神仙秒杀公式：AE = \\frac{AB+AC}{2} = 7，BE = \\frac{AB-AC}{2} = 3，验算一秒搞定！",
+      "sympy_check": "DE = DF = \\frac{7}{3}；DB = DC = \\frac{\\sqrt{130}}{3}；10 - x = 4 + x ⇒ BE = 3，AE = 7"
+    }
   },
   {
     "qid": "Q_REC_227_01",
@@ -189,18 +1153,138 @@
     "pos": "高频",
     "num": 22,
     "source_tag": "上海八上期末高频 · 垂直平分线转线段进直角三角形",
-    "stem_txt": "如图，在 Rt△ABC 中，∠C = 90°，AC = 6，BC = 8，斜边 AB 的垂直平分线 MN 交 AB 于点 M，交 BC 于点 N，连接 AN。求 CN 与 AN 的长。",
+    "stem_tagged": "如图，在 Rt△ABC 中，[c1:∠C = 90°，AC = 6，BC = 8]，[c2:斜边 AB 的垂直平分线 MN 交 AB 于 M，交 BC 于 N]，[c3:连接 AN]。求 CN 与 AN 的长。",
     "svg_code": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 380 240\" class=\"w-full max-w-[380px] h-auto block mx-auto\" role=\"img\"><rect width=\"380\" height=\"240\" rx=\"12\" fill=\"#fbfdfb\" stroke=\"#e4ece7\"/><polygon points=\"125.5,206.0 254.5,206.0 125.5,34.0\" fill=\"#f0f7f4\" stroke=\"#17261f\" stroke-width=\"2.0\" stroke-linejoin=\"round\"/><line x1=\"190.0\" y1=\"120.0\" x2=\"125.5\" y2=\"168.4\" stroke=\"#2563eb\" stroke-width=\"2.0\" stroke-linecap=\"round\"/><line x1=\"254.5\" y1=\"206.0\" x2=\"125.5\" y2=\"168.4\" stroke=\"#b91c1c\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-dasharray=\"6,4\"/><polyline points=\"136.5,206.0 136.5,195.0 125.5,195.0\" fill=\"none\" stroke=\"#1f6f54\" stroke-width=\"1.5\"/><polyline points=\"181.2,126.6 174.6,117.8 183.4,111.2\" fill=\"none\" stroke=\"#2563eb\" stroke-width=\"1.5\"/><circle cx=\"125.5\" cy=\"206.0\" r=\"3.2\" fill=\"#17261f\"/><text x=\"113.5\" y=\"220.0\" font-size=\"13\" font-weight=\"700\" fill=\"#17261f\" text-anchor=\"middle\" font-family=\"Georgia, serif\">C</text><circle cx=\"254.5\" cy=\"206.0\" r=\"3.2\" fill=\"#17261f\"/><text x=\"266.5\" y=\"220.0\" font-size=\"13\" font-weight=\"700\" fill=\"#17261f\" text-anchor=\"middle\" font-family=\"Georgia, serif\">A</text><circle cx=\"125.5\" cy=\"34.0\" r=\"3.2\" fill=\"#17261f\"/><text x=\"113.5\" y=\"28.0\" font-size=\"13\" font-weight=\"700\" fill=\"#17261f\" text-anchor=\"middle\" font-family=\"Georgia, serif\">B</text><circle cx=\"190.0\" cy=\"120.0\" r=\"3.2\" fill=\"#2563eb\"/><text x=\"204.0\" y=\"114.0\" font-size=\"13\" font-weight=\"700\" fill=\"#2563eb\" text-anchor=\"middle\" font-family=\"Georgia, serif\">M</text><circle cx=\"125.5\" cy=\"168.4\" r=\"3.2\" fill=\"#b91c1c\"/><text x=\"111.5\" y=\"172.4\" font-size=\"13\" font-weight=\"700\" fill=\"#b91c1c\" text-anchor=\"middle\" font-family=\"Georgia, serif\">N</text><text x=\"190.0\" y=\"222.0\" font-size=\"12\" font-weight=\"700\" fill=\"#1f6f54\" text-anchor=\"middle\" font-family=\"system-ui, sans-serif\">6</text><text x=\"97.5\" y=\"108.0\" font-size=\"12\" font-weight=\"700\" fill=\"#1f6f54\" text-anchor=\"middle\" font-family=\"system-ui, sans-serif\">BC = 8</text></svg>",
-    "answer_txt": "CN = 7/4，AN = 25/4",
-    "steps": [
-      "① 由垂直平分线性质：点 N 在 AB 的垂直平分线上，故 AN = BN；",
-      "② 设元转进 Rt△ACN：设 CN = x，则 AN = BN = BC - CN = 8 - x；",
-      "③ 列勾股方程：在 Rt△ACN 中，AC² + CN² = AN²，即 6² + x² = (8 - x)²；",
-      "④ 展开求解：36 + x² = 64 - 16x + x² ⇒ 16x = 28 ⇒ CN = 7/4，进而 AN = 8 - 7/4 = 25/4。"
+    "answer_txt": "CN = \\frac{7}{4}，AN = \\frac{25}{4}",
+    "conditions": [
+      {
+        "id": 1,
+        "text": "Rt△ABC 中 ∠C = 90°，AC = 6，BC = 8"
+      },
+      {
+        "id": 2,
+        "text": "点 N 落在斜边 AB 的垂直平分线 MN 上"
+      },
+      {
+        "id": 3,
+        "text": "连接 AN，把未知线段引入含直角 ∠C 的 Rt△ACN 中"
+      }
     ],
-    "pitfalls": "不要试图先求 MN 再绕远路！垂直平分线最直接的价值是把斜边外一点到两端距离转化成 AN = BN，一步带入含直角 C 的勾股方程。",
-    "sympy_check": "6²+x²=(8-x)² => CN=7/4, AN=25/4; MN·AB=0",
-    "analysis_txt": "① 由垂直平分线性质：点 N 在 AB 的垂直平分线上，故 AN = BN；\n② 设元转进 Rt△ACN：设 CN = x，则 AN = BN = BC - CN = 8 - x；\n③ 列勾股方程：在 Rt△ACN 中，AC² + CN² = AN²，即 6² + x² = (8 - x)²；\n④ 展开求解：36 + x² = 64 - 16x + x² ⇒ 16x = 28 ⇒ CN = 7/4，进而 AN = 8 - 7/4 = 25/4。\n【易错提醒】不要试图先求 MN 再绕远路！垂直平分线最直接的价值是把斜边外一点到两端距离转化成 AN = BN，一步带入含直角 C 的勾股方程。"
+    "deductions": [
+      {
+        "stage": "第 1 层 · 垂直平分线性质转线段相等",
+        "from_tags": [
+          "条件2",
+          "条件3"
+        ],
+        "action": "线段垂直平分线上的点到线段两个端点的距离相等",
+        "yields": "推出新条件 A：AN = BN",
+        "kp": "22.7",
+        "kp_name": "垂直平分线性质"
+      },
+      {
+        "stage": "第 2 层 · 设未知数把三边统一放进 Rt△ACN",
+        "from_tags": [
+          "条件1",
+          "新条件A"
+        ],
+        "action": "设 CN = x，则剩余段 BN = BC - CN = 8 - x，从而斜边 AN = 8 - x",
+        "yields": "推出新条件 B：Rt△ACN 三边为 AC = 6，CN = x，AN = 8 - x",
+        "kp": "22.7",
+        "kp_name": "垂直平分线性质"
+      },
+      {
+        "stage": "第 3 层 · 勾股方程消去二次项解出 CN 和 AN",
+        "from_tags": [
+          "新条件B"
+        ],
+        "action": "在 Rt△ACN 中列方程 6^2 + x^2 = (8 - x)^2 ⇒ 36 + x^2 = 64 - 16x + x^2",
+        "yields": "16x = 28 ⇒ CN = \\frac{7}{4}，AN = 8 - \\frac{7}{4} = \\frac{25}{4}",
+        "kp": "22.3",
+        "kp_name": "勾股定理方程"
+      }
+    ],
+    "key_point": "看到垂直平分线，别去研究那个垂直角 M，直接把焦点移到交点 N 上——用 AN = BN 把两条未知边压成同一个未知数 x！",
+    "pitfalls": "展开 (8 - x)^2 时注意两边 x^2 会自动抵消变成一次方程，别把 -16x 的负号漏掉。",
+    "scholar_tips": "做勾股方程题最怕设两个未知数。垂直平分线就是专门帮你“消元”的好帮手：看到中垂线交 BC 于 N，一秒连 AN，AN 和 BN 一样长！把 CN 设成 x，那 AN 就是 8-x，带进左下角直角三角形 6^2 + x^2 = (8-x)^2，二次项刚好打架抵消，直接出分数 \\frac{7}{4}！",
+    "sympy_check": "6^2 + x^2 = (8 - x)^2 ⇒ CN = \\frac{7}{4}，AN = \\frac{25}{4}；MN·AB = 0",
+    "kps_used": [
+      {
+        "kp": "22.7",
+        "name": "垂直平分线与线段垂直"
+      },
+      {
+        "kp": "22.3",
+        "name": "勾股定理"
+      }
+    ],
+    "stem_txt": "如图，在 Rt△ABC 中，∠C = 90°，AC = 6，BC = 8，斜边 AB 的垂直平分线 MN 交 AB 于 M，交 BC 于 N，连接 AN。求 CN 与 AN 的长。",
+    "analysis_txt": "【第 1 层 · 垂直平分线性质转线段相等】线段垂直平分线上的点到线段两个端点的距离相等 ⇒ 推出新条件 A：AN = BN\n【第 2 层 · 设未知数把三边统一放进 Rt△ACN】设 CN = x，则剩余段 BN = BC - CN = 8 - x，从而斜边 AN = 8 - x ⇒ 推出新条件 B：Rt△ACN 三边为 AC = 6，CN = x，AN = 8 - x\n【第 3 层 · 勾股方程消去二次项解出 CN 和 AN】在 Rt△ACN 中列方程 6^2 + x^2 = (8 - x)^2 ⇒ 36 + x^2 = 64 - 16x + x^2 ⇒ 16x = 28 ⇒ CN = \\frac{7}{4}，AN = 8 - \\frac{7}{4} = \\frac{25}{4}\n【破题关键】看到垂直平分线，别去研究那个垂直角 M，直接把焦点移到交点 N 上——用 AN = BN 把两条未知边压成同一个未知数 x！\n【易错提醒】展开 (8 - x)^2 时注意两边 x^2 会自动抵消变成一次方程，别把 -16x 的负号漏掉。\n【学霸 Tips】做勾股方程题最怕设两个未知数。垂直平分线就是专门帮你“消元”的好帮手：看到中垂线交 BC 于 N，一秒连 AN，AN 和 BN 一样长！把 CN 设成 x，那 AN 就是 8-x，带进左下角直角三角形 6^2 + x^2 = (8-x)^2，二次项刚好打架抵消，直接出分数 \\frac{7}{4}！",
+    "rich_obj": {
+      "stem_tagged": "如图，在 Rt△ABC 中，[c1:∠C = 90°，AC = 6，BC = 8]，[c2:斜边 AB 的垂直平分线 MN 交 AB 于 M，交 BC 于 N]，[c3:连接 AN]。求 CN 与 AN 的长。",
+      "conditions": [
+        {
+          "id": 1,
+          "text": "Rt△ABC 中 ∠C = 90°，AC = 6，BC = 8"
+        },
+        {
+          "id": 2,
+          "text": "点 N 落在斜边 AB 的垂直平分线 MN 上"
+        },
+        {
+          "id": 3,
+          "text": "连接 AN，把未知线段引入含直角 ∠C 的 Rt△ACN 中"
+        }
+      ],
+      "deductions": [
+        {
+          "stage": "第 1 层 · 垂直平分线性质转线段相等",
+          "from_tags": [
+            "条件2",
+            "条件3"
+          ],
+          "action": "线段垂直平分线上的点到线段两个端点的距离相等",
+          "yields": "推出新条件 A：AN = BN",
+          "kp": "22.7",
+          "kp_name": "垂直平分线性质"
+        },
+        {
+          "stage": "第 2 层 · 设未知数把三边统一放进 Rt△ACN",
+          "from_tags": [
+            "条件1",
+            "新条件A"
+          ],
+          "action": "设 CN = x，则剩余段 BN = BC - CN = 8 - x，从而斜边 AN = 8 - x",
+          "yields": "推出新条件 B：Rt△ACN 三边为 AC = 6，CN = x，AN = 8 - x",
+          "kp": "22.7",
+          "kp_name": "垂直平分线性质"
+        },
+        {
+          "stage": "第 3 层 · 勾股方程消去二次项解出 CN 和 AN",
+          "from_tags": [
+            "新条件B"
+          ],
+          "action": "在 Rt△ACN 中列方程 6^2 + x^2 = (8 - x)^2 ⇒ 36 + x^2 = 64 - 16x + x^2",
+          "yields": "16x = 28 ⇒ CN = \\frac{7}{4}，AN = 8 - \\frac{7}{4} = \\frac{25}{4}",
+          "kp": "22.3",
+          "kp_name": "勾股定理方程"
+        }
+      ],
+      "kps_used": [
+        {
+          "kp": "22.7",
+          "name": "垂直平分线与线段垂直"
+        },
+        {
+          "kp": "22.3",
+          "name": "勾股定理"
+        }
+      ],
+      "key_point": "看到垂直平分线，别去研究那个垂直角 M，直接把焦点移到交点 N 上——用 AN = BN 把两条未知边压成同一个未知数 x！",
+      "pitfalls": "展开 (8 - x)^2 时注意两边 x^2 会自动抵消变成一次方程，别把 -16x 的负号漏掉。",
+      "scholar_tips": "做勾股方程题最怕设两个未知数。垂直平分线就是专门帮你“消元”的好帮手：看到中垂线交 BC 于 N，一秒连 AN，AN 和 BN 一样长！把 CN 设成 x，那 AN 就是 8-x，带进左下角直角三角形 6^2 + x^2 = (8-x)^2，二次项刚好打架抵消，直接出分数 \\frac{7}{4}！",
+      "sympy_check": "6^2 + x^2 = (8 - x)^2 ⇒ CN = \\frac{7}{4}，AN = \\frac{25}{4}；MN·AB = 0"
+    }
   },
   {
     "qid": "Q_REC_228_01",
@@ -212,17 +1296,144 @@
     "pos": "必考",
     "num": 21,
     "source_tag": "上海八上期末必考 · 等腰三线合一 + 等面积法求腰上高",
-    "stem_txt": "如图，在等腰 △ABC 中，AB = AC = 5，底边 BC = 6，AD 是底边 BC 上的高，CE 是腰 AB 上的高。求 AD 和 CE 的长。",
+    "stem_tagged": "如图，在等腰 △ABC 中，[c1:AB = AC = 5，底边 BC = 6]，[c2:AD 是底边 BC 上的高]，[c3:CE 是腰 AB 上的高]。求 AD 和 CE 的长。",
     "svg_code": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 380 240\" class=\"w-full max-w-[380px] h-auto block mx-auto\" role=\"img\"><rect width=\"380\" height=\"240\" rx=\"12\" fill=\"#fbfdfb\" stroke=\"#e4ece7\"/><polygon points=\"190.0,34.0 61.0,206.0 319.0,206.0\" fill=\"#f0f7f4\" stroke=\"#17261f\" stroke-width=\"2.0\" stroke-linejoin=\"round\"/><line x1=\"190.0\" y1=\"34.0\" x2=\"190.0\" y2=\"206.0\" stroke=\"#1f6f54\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-dasharray=\"6,4\"/><line x1=\"319.0\" y1=\"206.0\" x2=\"153.9\" y2=\"82.2\" stroke=\"#b91c1c\" stroke-width=\"2.0\" stroke-linecap=\"round\" stroke-dasharray=\"6,4\"/><polyline points=\"201.0,206.0 201.0,195.0 190.0,195.0\" fill=\"none\" stroke=\"#1f6f54\" stroke-width=\"1.5\"/><polyline points=\"162.7,88.8 156.1,97.6 147.3,91.0\" fill=\"none\" stroke=\"#b91c1c\" stroke-width=\"1.5\"/><circle cx=\"190.0\" cy=\"34.0\" r=\"3.2\" fill=\"#17261f\"/><text x=\"190.0\" y=\"24.0\" font-size=\"13\" font-weight=\"700\" fill=\"#17261f\" text-anchor=\"middle\" font-family=\"Georgia, serif\">A</text><circle cx=\"61.0\" cy=\"206.0\" r=\"3.2\" fill=\"#17261f\"/><text x=\"49.0\" y=\"220.0\" font-size=\"13\" font-weight=\"700\" fill=\"#17261f\" text-anchor=\"middle\" font-family=\"Georgia, serif\">B</text><circle cx=\"319.0\" cy=\"206.0\" r=\"3.2\" fill=\"#17261f\"/><text x=\"331.0\" y=\"220.0\" font-size=\"13\" font-weight=\"700\" fill=\"#17261f\" text-anchor=\"middle\" font-family=\"Georgia, serif\">C</text><circle cx=\"190.0\" cy=\"206.0\" r=\"3.2\" fill=\"#1f6f54\"/><text x=\"190.0\" y=\"222.0\" font-size=\"13\" font-weight=\"700\" fill=\"#1f6f54\" text-anchor=\"middle\" font-family=\"Georgia, serif\">D</text><circle cx=\"153.9\" cy=\"82.2\" r=\"3.2\" fill=\"#b91c1c\"/><text x=\"139.9\" y=\"78.2\" font-size=\"13\" font-weight=\"700\" fill=\"#b91c1c\" text-anchor=\"middle\" font-family=\"Georgia, serif\">E</text><text x=\"107.5\" y=\"132.0\" font-size=\"12\" font-weight=\"700\" fill=\"#1f6f54\" text-anchor=\"middle\" font-family=\"system-ui, sans-serif\">5</text><text x=\"268.5\" y=\"116.0\" font-size=\"12\" font-weight=\"700\" fill=\"#1f6f54\" text-anchor=\"middle\" font-family=\"system-ui, sans-serif\">5</text><text x=\"190.0\" y=\"234.0\" font-size=\"12\" font-weight=\"700\" fill=\"#1f6f54\" text-anchor=\"middle\" font-family=\"system-ui, sans-serif\">底边 6</text></svg>",
-    "answer_txt": "AD = 4，CE = 24/5（4.8）",
-    "steps": [
-      "① 等腰“三线合一”：因为 AB = AC 且 AD ⊥ BC，所以 D 是 BC 中点，BD = BC/2 = 3；",
-      "② 勾股求底边上的高 AD：在 Rt△ABD 中，AD = √(AB² - BD²) = √(5² - 3²) = 4；",
-      "③ 等面积法求腰上的高 CE：S△ABC = (1/2)·BC·AD = (1/2)·AB·CE ⇒ CE = (6 × 4) / 5 = 24/5。"
+    "answer_txt": "AD = 4，CE = \\frac{24}{5}",
+    "conditions": [
+      {
+        "id": 1,
+        "text": "等腰三角形两腰 AB = AC = 5，底边 BC = 6"
+      },
+      {
+        "id": 2,
+        "text": "AD 是底边 BC 上的高（触发等腰“三线合一”）"
+      },
+      {
+        "id": 3,
+        "text": "CE 是腰 AB 上的高（与底高 AD 对应同一个三角形面积！）"
+      }
     ],
-    "pitfalls": "要求腰上的高，先求底边上的高拿到三角形面积，再除以腰长，这是八上几何计算最省力的固定套路。",
-    "sympy_check": "BD=3; AD=4; S=12; CE=24/5; CE·AB=0",
-    "analysis_txt": "① 等腰“三线合一”：因为 AB = AC 且 AD ⊥ BC，所以 D 是 BC 中点，BD = BC/2 = 3；\n② 勾股求底边上的高 AD：在 Rt△ABD 中，AD = √(AB² - BD²) = √(5² - 3²) = 4；\n③ 等面积法求腰上的高 CE：S△ABC = (1/2)·BC·AD = (1/2)·AB·CE ⇒ CE = (6 × 4) / 5 = 24/5。\n【易错提醒】要求腰上的高，先求底边上的高拿到三角形面积，再除以腰长，这是八上几何计算最省力的固定套路。"
+    "deductions": [
+      {
+        "stage": "第 1 层 · 等腰三线合一推出底边中点",
+        "from_tags": [
+          "条件1",
+          "条件2"
+        ],
+        "action": "等腰三角形底边上的高同时也是底边上的中线",
+        "yields": "推出新条件 A：BD = \\frac{BC}{2} = \\frac{6}{2} = 3",
+        "kp": "22.8",
+        "kp_name": "等腰三角形三线合一"
+      },
+      {
+        "stage": "第 2 层 · 推出 BD=3 后用勾股求底边高 AD",
+        "from_tags": [
+          "条件1",
+          "条件2",
+          "新条件A"
+        ],
+        "action": "在 Rt△ABD 中，斜边 AB = 5，直角边 BD = 3",
+        "yields": "推出新条件 B：AD = \\sqrt{5^2 - 3^2} = 4",
+        "kp": "22.3",
+        "kp_name": "勾股定理"
+      },
+      {
+        "stage": "第 3 层 · 面积桥梁推出腰上的高 CE",
+        "from_tags": [
+          "条件1",
+          "条件3",
+          "新条件B"
+        ],
+        "action": "由等面积法 \\frac{1}{2}·BC·AD = \\frac{1}{2}·AB·CE",
+        "yields": "CE = \\frac{BC·AD}{AB} = \\frac{6×4}{5} = \\frac{24}{5}",
+        "kp": "22.3",
+        "kp_name": "等面积法"
+      }
+    ],
+    "key_point": "腰上的高 CE 没法直接放进已知三边的直角三角形，必须先求底边高 AD 算出面积，再用「等面积法」反推 CE！",
+    "pitfalls": "记住“三线合一”只对**底边**上的高成立，对腰上的高 CE 并不成立，千万别误认为 E 是 AB 中点！",
+    "scholar_tips": "见到「求同一三角形不同边上的两条高」，别想别的，100% 考等面积法！底边 6 一劈两半变成 3，腰是 5，3-4-5 直接口算底高是 4；接着「底×底高 = 腰×腰高」，6×4 ÷ 5 直接出 \\frac{24}{5}，一分钟稳稳拿全分。",
+    "sympy_check": "BD = 3；AD = 4；S = 12；CE = \\frac{24}{5}；CE·AB = 0",
+    "kps_used": [
+      {
+        "kp": "22.8",
+        "name": "等腰·等边三角形"
+      },
+      {
+        "kp": "22.3",
+        "name": "勾股定理"
+      }
+    ],
+    "stem_txt": "如图，在等腰 △ABC 中，AB = AC = 5，底边 BC = 6，AD 是底边 BC 上的高，CE 是腰 AB 上的高。求 AD 和 CE 的长。",
+    "analysis_txt": "【第 1 层 · 等腰三线合一推出底边中点】等腰三角形底边上的高同时也是底边上的中线 ⇒ 推出新条件 A：BD = \\frac{BC}{2} = \\frac{6}{2} = 3\n【第 2 层 · 推出 BD=3 后用勾股求底边高 AD】在 Rt△ABD 中，斜边 AB = 5，直角边 BD = 3 ⇒ 推出新条件 B：AD = \\sqrt{5^2 - 3^2} = 4\n【第 3 层 · 面积桥梁推出腰上的高 CE】由等面积法 \\frac{1}{2}·BC·AD = \\frac{1}{2}·AB·CE ⇒ CE = \\frac{BC·AD}{AB} = \\frac{6×4}{5} = \\frac{24}{5}\n【破题关键】腰上的高 CE 没法直接放进已知三边的直角三角形，必须先求底边高 AD 算出面积，再用「等面积法」反推 CE！\n【易错提醒】记住“三线合一”只对**底边**上的高成立，对腰上的高 CE 并不成立，千万别误认为 E 是 AB 中点！\n【学霸 Tips】见到「求同一三角形不同边上的两条高」，别想别的，100% 考等面积法！底边 6 一劈两半变成 3，腰是 5，3-4-5 直接口算底高是 4；接着「底×底高 = 腰×腰高」，6×4 ÷ 5 直接出 \\frac{24}{5}，一分钟稳稳拿全分。",
+    "rich_obj": {
+      "stem_tagged": "如图，在等腰 △ABC 中，[c1:AB = AC = 5，底边 BC = 6]，[c2:AD 是底边 BC 上的高]，[c3:CE 是腰 AB 上的高]。求 AD 和 CE 的长。",
+      "conditions": [
+        {
+          "id": 1,
+          "text": "等腰三角形两腰 AB = AC = 5，底边 BC = 6"
+        },
+        {
+          "id": 2,
+          "text": "AD 是底边 BC 上的高（触发等腰“三线合一”）"
+        },
+        {
+          "id": 3,
+          "text": "CE 是腰 AB 上的高（与底高 AD 对应同一个三角形面积！）"
+        }
+      ],
+      "deductions": [
+        {
+          "stage": "第 1 层 · 等腰三线合一推出底边中点",
+          "from_tags": [
+            "条件1",
+            "条件2"
+          ],
+          "action": "等腰三角形底边上的高同时也是底边上的中线",
+          "yields": "推出新条件 A：BD = \\frac{BC}{2} = \\frac{6}{2} = 3",
+          "kp": "22.8",
+          "kp_name": "等腰三角形三线合一"
+        },
+        {
+          "stage": "第 2 层 · 推出 BD=3 后用勾股求底边高 AD",
+          "from_tags": [
+            "条件1",
+            "条件2",
+            "新条件A"
+          ],
+          "action": "在 Rt△ABD 中，斜边 AB = 5，直角边 BD = 3",
+          "yields": "推出新条件 B：AD = \\sqrt{5^2 - 3^2} = 4",
+          "kp": "22.3",
+          "kp_name": "勾股定理"
+        },
+        {
+          "stage": "第 3 层 · 面积桥梁推出腰上的高 CE",
+          "from_tags": [
+            "条件1",
+            "条件3",
+            "新条件B"
+          ],
+          "action": "由等面积法 \\frac{1}{2}·BC·AD = \\frac{1}{2}·AB·CE",
+          "yields": "CE = \\frac{BC·AD}{AB} = \\frac{6×4}{5} = \\frac{24}{5}",
+          "kp": "22.3",
+          "kp_name": "等面积法"
+        }
+      ],
+      "kps_used": [
+        {
+          "kp": "22.8",
+          "name": "等腰·等边三角形"
+        },
+        {
+          "kp": "22.3",
+          "name": "勾股定理"
+        }
+      ],
+      "key_point": "腰上的高 CE 没法直接放进已知三边的直角三角形，必须先求底边高 AD 算出面积，再用「等面积法」反推 CE！",
+      "pitfalls": "记住“三线合一”只对**底边**上的高成立，对腰上的高 CE 并不成立，千万别误认为 E 是 AB 中点！",
+      "scholar_tips": "见到「求同一三角形不同边上的两条高」，别想别的，100% 考等面积法！底边 6 一劈两半变成 3，腰是 5，3-4-5 直接口算底高是 4；接着「底×底高 = 腰×腰高」，6×4 ÷ 5 直接出 \\frac{24}{5}，一分钟稳稳拿全分。",
+      "sympy_check": "BD = 3；AD = 4；S = 12；CE = \\frac{24}{5}；CE·AB = 0"
+    }
   },
   {
     "qid": "Q_REC_229_01",
@@ -234,18 +1445,140 @@
     "pos": "压轴 #25",
     "num": 25,
     "source_tag": "上海八上期末高频压轴 · 矩形顶点重合折叠 + 勾股求折痕",
-    "stem_txt": "如图，矩形纸片 ABCD 中，AB = 6，BC = 8。将纸片沿折痕 EF 折叠（E 在 BC 上，F 在 AD 上），使顶点 B 恰好与顶点 D 重合，连接 ED。\n（1）求线段 BE 的长；\n（2）求折痕 EF 的长。",
+    "stem_tagged": "如图，矩形纸片 ABCD 中，[c1:AB = 6，BC = 8]。将纸片沿 [c2:折痕 EF 折叠（E 在 BC 上，F 在 AD 上）]，使 [c3:顶点 B 恰好与顶点 D 重合]，连接 ED。\n（1）求线段 BE 的长；\n（2）求折痕 EF 的长。",
     "svg_code": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 380 240\" class=\"w-full max-w-[380px] h-auto block mx-auto\" role=\"img\"><rect width=\"380\" height=\"240\" rx=\"12\" fill=\"#fbfdfb\" stroke=\"#e4ece7\"/><polygon points=\"75.3,206.0 304.7,206.0 304.7,34.0 75.3,34.0\" fill=\"#f8faf9\" stroke=\"#17261f\" stroke-width=\"2.0\" stroke-linejoin=\"round\"/><polygon points=\"125.5,34.0 254.5,206.0 304.7,206.0 304.7,34.0\" fill=\"#e8f3ee\" stroke=\"#1f6f54\" stroke-width=\"1.8\" stroke-linejoin=\"round\"/><line x1=\"254.5\" y1=\"206.0\" x2=\"304.7\" y2=\"34.0\" stroke=\"#1f6f54\" stroke-width=\"2.0\" stroke-linecap=\"round\"/><line x1=\"254.5\" y1=\"206.0\" x2=\"125.5\" y2=\"34.0\" stroke=\"#b91c1c\" stroke-width=\"2.2\" stroke-linecap=\"round\"/><line x1=\"75.3\" y1=\"206.0\" x2=\"304.7\" y2=\"34.0\" stroke=\"#94a3b8\" stroke-width=\"1.4\" stroke-linecap=\"round\" stroke-dasharray=\"6,4\"/><polyline points=\"304.7,195.0 293.7,195.0 293.7,206.0\" fill=\"none\" stroke=\"#1f6f54\" stroke-width=\"1.5\"/><circle cx=\"75.3\" cy=\"206.0\" r=\"3.2\" fill=\"#17261f\"/><text x=\"63.3\" y=\"220.0\" font-size=\"13\" font-weight=\"700\" fill=\"#17261f\" text-anchor=\"middle\" font-family=\"Georgia, serif\">B</text><circle cx=\"304.7\" cy=\"206.0\" r=\"3.2\" fill=\"#17261f\"/><text x=\"316.7\" y=\"220.0\" font-size=\"13\" font-weight=\"700\" fill=\"#17261f\" text-anchor=\"middle\" font-family=\"Georgia, serif\">C</text><circle cx=\"304.7\" cy=\"34.0\" r=\"3.2\" fill=\"#17261f\"/><text x=\"316.7\" y=\"28.0\" font-size=\"13\" font-weight=\"700\" fill=\"#17261f\" text-anchor=\"middle\" font-family=\"Georgia, serif\">D</text><circle cx=\"75.3\" cy=\"34.0\" r=\"3.2\" fill=\"#17261f\"/><text x=\"63.3\" y=\"28.0\" font-size=\"13\" font-weight=\"700\" fill=\"#17261f\" text-anchor=\"middle\" font-family=\"Georgia, serif\">A</text><circle cx=\"254.5\" cy=\"206.0\" r=\"3.2\" fill=\"#b91c1c\"/><text x=\"254.5\" y=\"222.0\" font-size=\"13\" font-weight=\"700\" fill=\"#b91c1c\" text-anchor=\"middle\" font-family=\"Georgia, serif\">E</text><circle cx=\"125.5\" cy=\"34.0\" r=\"3.2\" fill=\"#b91c1c\"/><text x=\"125.5\" y=\"24.0\" font-size=\"13\" font-weight=\"700\" fill=\"#b91c1c\" text-anchor=\"middle\" font-family=\"Georgia, serif\">F</text><text x=\"61.3\" y=\"124.0\" font-size=\"12\" font-weight=\"700\" fill=\"#1f6f54\" text-anchor=\"middle\" font-family=\"system-ui, sans-serif\">6</text><text x=\"180.0\" y=\"232.0\" font-size=\"12\" font-weight=\"700\" fill=\"#1f6f54\" text-anchor=\"middle\" font-family=\"system-ui, sans-serif\">BC = 8</text></svg>",
-    "answer_txt": "（1）BE = 25/4；（2）EF = 15/2（7.5）",
-    "steps": [
-      "① 折叠全等转化：由折叠知折痕 EF 垂直平分 BD，且 BE = DE；",
-      "② 设元列勾股方程：设 BE = DE = x，则 CE = 8 - x；在 Rt△DCE 中，CD² + CE² = DE²，即 6² + (8 - x)² = x² ⇒ 100 - 16x = 0 ⇒ BE = 25/4，CE = 7/4；",
-      "③ 对称求 AF：由折痕对称易证 △BOF ≌ △DOE（ASA），得 DF = BE = 25/4，AF = CE = 7/4；",
-      "④ 作高勾股求折痕 EF（零超纲！）：过 F 作 FG ⊥ BC 于 G，则 FG = AB = 6，BG = AF = 7/4 ⇒ EG = BE - BG = 25/4 - 7/4 = 9/2；在 Rt△FGE 中，EF = √((9/2)² + 6²) = √(225/4) = 15/2。"
+    "answer_txt": "（1）BE = \\frac{25}{4}；（2）EF = \\frac{15}{2}",
+    "conditions": [
+      {
+        "id": 1,
+        "text": "矩形 ABCD：∠C = 90°，CD = AB = 6，AD = BC = 8 且 AD ∥ BC"
+      },
+      {
+        "id": 2,
+        "text": "沿折痕 EF 折叠（折叠前后对应边相等、折痕垂直平分对应点连线）"
+      },
+      {
+        "id": 3,
+        "text": "顶点 B 与顶点 D 重合（说明 E 到 B、D 等距，即 BE = DE！）"
+      }
     ],
-    "pitfalls": "求折痕 EF 切忌超纲套用九年级图形比例法！正确八上做法是过点 F 向 BC 作垂线 FG，构造直角边为 6 和 9/2 的直角三角形直接勾股！",
-    "sympy_check": "6²+(8-x)²=x² => BE=25/4; EG=9/2; EF=√((9/2)²+6²)=15/2",
-    "analysis_txt": "① 折叠全等转化：由折叠知折痕 EF 垂直平分 BD，且 BE = DE；\n② 设元列勾股方程：设 BE = DE = x，则 CE = 8 - x；在 Rt△DCE 中，CD² + CE² = DE²，即 6² + (8 - x)² = x² ⇒ 100 - 16x = 0 ⇒ BE = 25/4，CE = 7/4；\n③ 对称求 AF：由折痕对称易证 △BOF ≌ △DOE（ASA），得 DF = BE = 25/4，AF = CE = 7/4；\n④ 作高勾股求折痕 EF（零超纲！）：过 F 作 FG ⊥ BC 于 G，则 FG = AB = 6，BG = AF = 7/4 ⇒ EG = BE - BG = 25/4 - 7/4 = 9/2；在 Rt△FGE 中，EF = √((9/2)² + 6²) = √(225/4) = 15/2。\n【易错提醒】求折痕 EF 切忌超纲套用九年级图形比例法！正确八上做法是过点 F 向 BC 作垂线 FG，构造直角边为 6 和 9/2 的直角三角形直接勾股！"
+    "deductions": [
+      {
+        "stage": "第 1 层 · 折叠性质转线段相等",
+        "from_tags": [
+          "条件2",
+          "条件3"
+        ],
+        "action": "因为 B 折到 D，折痕 EF 上的点 E、F 满足 BE = DE、BF = DF，且 EF 垂直平分 BD",
+        "yields": "推出新条件 A：BE = DE；且由平行线内错角+全等得 AF = CE",
+        "kp": "22.9",
+        "kp_name": "折叠（轴对称）性质"
+      },
+      {
+        "stage": "第 2 层 · 设元进右下角 Rt△DCE 列勾股方程",
+        "from_tags": [
+          "条件1",
+          "新条件A"
+        ],
+        "action": "设 BE = DE = x，则 CE = 8 - x；在 Rt△DCE 中列 6^2 + (8 - x)^2 = x^2",
+        "yields": "推出新条件 B：100 - 16x = 0 ⇒ BE = \\frac{25}{4}，CE = AF = 8 - \\frac{25}{4} = \\frac{7}{4}",
+        "kp": "22.3",
+        "kp_name": "勾股定理方程"
+      },
+      {
+        "stage": "第 3 层 · 作垂线构造直角三角形，零超纲求折痕 EF",
+        "from_tags": [
+          "条件1",
+          "新条件B"
+        ],
+        "action": "过 F 作 FG ⊥ BC 于 G，则 FG = AB = 6，BG = AF = \\frac{7}{4}，得 EG = BE - BG = \\frac{25}{4} - \\frac{7}{4} = \\frac{9}{2}",
+        "yields": "在 Rt△FGE 中，EF = \\sqrt{(\\frac{9}{2})^2 + 6^2} = \\sqrt{\\frac{81}{4} + 36} = \\sqrt{\\frac{225}{4}} = \\frac{15}{2}",
+        "kp": "22.3",
+        "kp_name": "勾股定理"
+      }
+    ],
+    "key_point": "第（1）问靠「折过去相等 BE = DE」列勾股；第（2）问求斜折痕 EF 的通用绝招是「从折痕一端 F 向对边作垂线」，把斜线塞进直角三角形直接勾股！",
+    "pitfalls": "求折痕 EF 切忌超纲套用九年级图形比例法！另外算水平差 EG 时，记住是 BE - AF = \\frac{25}{4} - \\frac{7}{4} = \\frac{9}{2}，不要用 BE 直接去勾股。",
+    "scholar_tips": "矩形对角顶点重合折叠，是上海八上压轴老熟人了！记住两板斧：第一板斧找右下角小直角三角形，把 BE 翻到 DE，6^2+(8-x)^2=x^2 闭眼出 \\frac{25}{4}；第二板斧求折痕 EF，从 F 竖直掉一根铅垂线下来，高度是矩形宽 6，底边是 \\frac{25}{4}-\\frac{7}{4}=\\frac{9}{2}，你看 \\frac{9}{2}:6 又是 3:4，斜边直接 5×\\frac{3}{2} = \\frac{15}{2}，根本不用开大数！",
+    "sympy_check": "6^2 + (8 - x)^2 = x^2 ⇒ BE = \\frac{25}{4}；EG = \\frac{9}{2}；EF = \\sqrt{(\\frac{9}{2})^2 + 6^2} = \\frac{15}{2}",
+    "kps_used": [
+      {
+        "kp": "22.9",
+        "name": "轨迹·尺规作图·折叠"
+      },
+      {
+        "kp": "22.3",
+        "name": "勾股定理"
+      }
+    ],
+    "stem_txt": "如图，矩形纸片 ABCD 中，AB = 6，BC = 8。将纸片沿 折痕 EF 折叠（E 在 BC 上，F 在 AD 上），使 顶点 B 恰好与顶点 D 重合，连接 ED。\n（1）求线段 BE 的长；\n（2）求折痕 EF 的长。",
+    "analysis_txt": "【第 1 层 · 折叠性质转线段相等】因为 B 折到 D，折痕 EF 上的点 E、F 满足 BE = DE、BF = DF，且 EF 垂直平分 BD ⇒ 推出新条件 A：BE = DE；且由平行线内错角+全等得 AF = CE\n【第 2 层 · 设元进右下角 Rt△DCE 列勾股方程】设 BE = DE = x，则 CE = 8 - x；在 Rt△DCE 中列 6^2 + (8 - x)^2 = x^2 ⇒ 推出新条件 B：100 - 16x = 0 ⇒ BE = \\frac{25}{4}，CE = AF = 8 - \\frac{25}{4} = \\frac{7}{4}\n【第 3 层 · 作垂线构造直角三角形，零超纲求折痕 EF】过 F 作 FG ⊥ BC 于 G，则 FG = AB = 6，BG = AF = \\frac{7}{4}，得 EG = BE - BG = \\frac{25}{4} - \\frac{7}{4} = \\frac{9}{2} ⇒ 在 Rt△FGE 中，EF = \\sqrt{(\\frac{9}{2})^2 + 6^2} = \\sqrt{\\frac{81}{4} + 36} = \\sqrt{\\frac{225}{4}} = \\frac{15}{2}\n【破题关键】第（1）问靠「折过去相等 BE = DE」列勾股；第（2）问求斜折痕 EF 的通用绝招是「从折痕一端 F 向对边作垂线」，把斜线塞进直角三角形直接勾股！\n【易错提醒】求折痕 EF 切忌超纲套用九年级图形比例法！另外算水平差 EG 时，记住是 BE - AF = \\frac{25}{4} - \\frac{7}{4} = \\frac{9}{2}，不要用 BE 直接去勾股。\n【学霸 Tips】矩形对角顶点重合折叠，是上海八上压轴老熟人了！记住两板斧：第一板斧找右下角小直角三角形，把 BE 翻到 DE，6^2+(8-x)^2=x^2 闭眼出 \\frac{25}{4}；第二板斧求折痕 EF，从 F 竖直掉一根铅垂线下来，高度是矩形宽 6，底边是 \\frac{25}{4}-\\frac{7}{4}=\\frac{9}{2}，你看 \\frac{9}{2}:6 又是 3:4，斜边直接 5×\\frac{3}{2} = \\frac{15}{2}，根本不用开大数！",
+    "rich_obj": {
+      "stem_tagged": "如图，矩形纸片 ABCD 中，[c1:AB = 6，BC = 8]。将纸片沿 [c2:折痕 EF 折叠（E 在 BC 上，F 在 AD 上）]，使 [c3:顶点 B 恰好与顶点 D 重合]，连接 ED。\n（1）求线段 BE 的长；\n（2）求折痕 EF 的长。",
+      "conditions": [
+        {
+          "id": 1,
+          "text": "矩形 ABCD：∠C = 90°，CD = AB = 6，AD = BC = 8 且 AD ∥ BC"
+        },
+        {
+          "id": 2,
+          "text": "沿折痕 EF 折叠（折叠前后对应边相等、折痕垂直平分对应点连线）"
+        },
+        {
+          "id": 3,
+          "text": "顶点 B 与顶点 D 重合（说明 E 到 B、D 等距，即 BE = DE！）"
+        }
+      ],
+      "deductions": [
+        {
+          "stage": "第 1 层 · 折叠性质转线段相等",
+          "from_tags": [
+            "条件2",
+            "条件3"
+          ],
+          "action": "因为 B 折到 D，折痕 EF 上的点 E、F 满足 BE = DE、BF = DF，且 EF 垂直平分 BD",
+          "yields": "推出新条件 A：BE = DE；且由平行线内错角+全等得 AF = CE",
+          "kp": "22.9",
+          "kp_name": "折叠（轴对称）性质"
+        },
+        {
+          "stage": "第 2 层 · 设元进右下角 Rt△DCE 列勾股方程",
+          "from_tags": [
+            "条件1",
+            "新条件A"
+          ],
+          "action": "设 BE = DE = x，则 CE = 8 - x；在 Rt△DCE 中列 6^2 + (8 - x)^2 = x^2",
+          "yields": "推出新条件 B：100 - 16x = 0 ⇒ BE = \\frac{25}{4}，CE = AF = 8 - \\frac{25}{4} = \\frac{7}{4}",
+          "kp": "22.3",
+          "kp_name": "勾股定理方程"
+        },
+        {
+          "stage": "第 3 层 · 作垂线构造直角三角形，零超纲求折痕 EF",
+          "from_tags": [
+            "条件1",
+            "新条件B"
+          ],
+          "action": "过 F 作 FG ⊥ BC 于 G，则 FG = AB = 6，BG = AF = \\frac{7}{4}，得 EG = BE - BG = \\frac{25}{4} - \\frac{7}{4} = \\frac{9}{2}",
+          "yields": "在 Rt△FGE 中，EF = \\sqrt{(\\frac{9}{2})^2 + 6^2} = \\sqrt{\\frac{81}{4} + 36} = \\sqrt{\\frac{225}{4}} = \\frac{15}{2}",
+          "kp": "22.3",
+          "kp_name": "勾股定理"
+        }
+      ],
+      "kps_used": [
+        {
+          "kp": "22.9",
+          "name": "轨迹·尺规作图·折叠"
+        },
+        {
+          "kp": "22.3",
+          "name": "勾股定理"
+        }
+      ],
+      "key_point": "第（1）问靠「折过去相等 BE = DE」列勾股；第（2）问求斜折痕 EF 的通用绝招是「从折痕一端 F 向对边作垂线」，把斜线塞进直角三角形直接勾股！",
+      "pitfalls": "求折痕 EF 切忌超纲套用九年级图形比例法！另外算水平差 EG 时，记住是 BE - AF = \\frac{25}{4} - \\frac{7}{4} = \\frac{9}{2}，不要用 BE 直接去勾股。",
+      "scholar_tips": "矩形对角顶点重合折叠，是上海八上压轴老熟人了！记住两板斧：第一板斧找右下角小直角三角形，把 BE 翻到 DE，6^2+(8-x)^2=x^2 闭眼出 \\frac{25}{4}；第二板斧求折痕 EF，从 F 竖直掉一根铅垂线下来，高度是矩形宽 6，底边是 \\frac{25}{4}-\\frac{7}{4}=\\frac{9}{2}，你看 \\frac{9}{2}:6 又是 3:4，斜边直接 5×\\frac{3}{2} = \\frac{15}{2}，根本不用开大数！",
+      "sympy_check": "6^2 + (8 - x)^2 = x^2 ⇒ BE = \\frac{25}{4}；EG = \\frac{9}{2}；EF = \\sqrt{(\\frac{9}{2})^2 + 6^2} = \\frac{15}{2}"
+    }
   },
   {
     "qid": "Q_REC_229_02",
@@ -257,33 +1590,203 @@
     "pos": "压轴 #26",
     "num": 26,
     "source_tag": "上海八上期末高频压轴 · 将军饮马最短路径 + 纯面积法（零超纲）",
-    "stem_txt": "如图，直线 l 同侧有 A、B 两点，AC ⊥ l 于 C，BD ⊥ l 于 D，已知 AC = 3，BD = 5，CD = 6。点 P 是直线 l 上一动点。\n（1）求 PA + PB 的最小值；\n（2）当 PA + PB 取最小值时，求线段 CP 的长。",
+    "stem_tagged": "如图，[c1:直线 l 同侧有 A、B 两点]，[c2:AC ⊥ l 于 C，BD ⊥ l 于 D，AC = 3，BD = 5，CD = 6]，[c3:点 P 是直线 l 上一动点]。\n（1）求 PA + PB 的最小值；\n（2）当 PA + PB 取最小值时，求线段 CP 的长。",
     "svg_code": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 380 240\" class=\"w-full max-w-[380px] h-auto block mx-auto\" role=\"img\"><rect width=\"380\" height=\"240\" rx=\"12\" fill=\"#fbfdfb\" stroke=\"#e4ece7\"/><line x1=\"125.5\" y1=\"141.5\" x2=\"254.5\" y2=\"141.5\" stroke=\"#334155\" stroke-width=\"2.2\" stroke-linecap=\"round\"/><line x1=\"125.5\" y1=\"77.0\" x2=\"125.5\" y2=\"141.5\" stroke=\"#17261f\" stroke-width=\"1.8\" stroke-linecap=\"round\"/><line x1=\"254.5\" y1=\"34.0\" x2=\"254.5\" y2=\"141.5\" stroke=\"#17261f\" stroke-width=\"1.8\" stroke-linecap=\"round\"/><line x1=\"125.5\" y1=\"77.0\" x2=\"173.9\" y2=\"141.5\" stroke=\"#1f6f54\" stroke-width=\"2.0\" stroke-linecap=\"round\"/><line x1=\"173.9\" y1=\"141.5\" x2=\"254.5\" y2=\"34.0\" stroke=\"#1f6f54\" stroke-width=\"2.0\" stroke-linecap=\"round\"/><line x1=\"125.5\" y1=\"141.5\" x2=\"125.5\" y2=\"206.0\" stroke=\"#94a3b8\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-dasharray=\"6,4\"/><line x1=\"125.5\" y1=\"206.0\" x2=\"254.5\" y2=\"34.0\" stroke=\"#b91c1c\" stroke-width=\"2.0\" stroke-linecap=\"round\" stroke-dasharray=\"6,4\"/><line x1=\"125.5\" y1=\"206.0\" x2=\"254.5\" y2=\"206.0\" stroke=\"#2563eb\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-dasharray=\"6,4\"/><line x1=\"254.5\" y1=\"141.5\" x2=\"254.5\" y2=\"206.0\" stroke=\"#2563eb\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-dasharray=\"6,4\"/><line x1=\"173.9\" y1=\"141.5\" x2=\"254.5\" y2=\"206.0\" stroke=\"#d97706\" stroke-width=\"1.4\" stroke-linecap=\"round\" stroke-dasharray=\"6,4\"/><polyline points=\"136.5,141.5 136.5,130.5 125.5,130.5\" fill=\"none\" stroke=\"#1f6f54\" stroke-width=\"1.5\"/><polyline points=\"243.5,141.5 243.5,130.5 254.5,130.5\" fill=\"none\" stroke=\"#1f6f54\" stroke-width=\"1.5\"/><polyline points=\"243.5,206.0 243.5,195.0 254.5,195.0\" fill=\"none\" stroke=\"#2563eb\" stroke-width=\"1.5\"/><circle cx=\"125.5\" cy=\"141.5\" r=\"3.2\" fill=\"#17261f\"/><text x=\"113.5\" y=\"145.5\" font-size=\"13\" font-weight=\"700\" fill=\"#17261f\" text-anchor=\"middle\" font-family=\"Georgia, serif\">C</text><circle cx=\"254.5\" cy=\"141.5\" r=\"3.2\" fill=\"#17261f\"/><text x=\"268.5\" y=\"145.5\" font-size=\"13\" font-weight=\"700\" fill=\"#17261f\" text-anchor=\"middle\" font-family=\"Georgia, serif\">D</text><circle cx=\"125.5\" cy=\"77.0\" r=\"3.2\" fill=\"#17261f\"/><text x=\"113.5\" y=\"73.0\" font-size=\"13\" font-weight=\"700\" fill=\"#17261f\" text-anchor=\"middle\" font-family=\"Georgia, serif\">A</text><circle cx=\"254.5\" cy=\"34.0\" r=\"3.2\" fill=\"#17261f\"/><text x=\"266.5\" y=\"30.0\" font-size=\"13\" font-weight=\"700\" fill=\"#17261f\" text-anchor=\"middle\" font-family=\"Georgia, serif\">B</text><circle cx=\"125.5\" cy=\"206.0\" r=\"3.2\" fill=\"#b91c1c\"/><text x=\"111.5\" y=\"212.0\" font-size=\"13\" font-weight=\"700\" fill=\"#b91c1c\" text-anchor=\"middle\" font-family=\"Georgia, serif\">A'</text><circle cx=\"254.5\" cy=\"206.0\" r=\"3.2\" fill=\"#2563eb\"/><text x=\"266.5\" y=\"212.0\" font-size=\"13\" font-weight=\"700\" fill=\"#2563eb\" text-anchor=\"middle\" font-family=\"Georgia, serif\">H</text><circle cx=\"173.9\" cy=\"141.5\" r=\"3.2\" fill=\"#b91c1c\"/><text x=\"177.9\" y=\"129.5\" font-size=\"13\" font-weight=\"700\" fill=\"#b91c1c\" text-anchor=\"middle\" font-family=\"Georgia, serif\">P</text><text x=\"113.5\" y=\"111.2\" font-size=\"12\" font-weight=\"700\" fill=\"#1f6f54\" text-anchor=\"middle\" font-family=\"system-ui, sans-serif\">3</text><text x=\"266.5\" y=\"89.8\" font-size=\"12\" font-weight=\"700\" fill=\"#1f6f54\" text-anchor=\"middle\" font-family=\"system-ui, sans-serif\">5</text><text x=\"208.0\" y=\"156.5\" font-size=\"12\" font-weight=\"700\" fill=\"#1f6f54\" text-anchor=\"middle\" font-family=\"system-ui, sans-serif\">CD = 6</text></svg>",
-    "answer_txt": "（1）最小值为 10；（2）CP = 9/4（2.25）",
-    "steps": [
-      "① 将军饮马轴对称：作点 A 关于直线 l 的对称点 A'，则 A'C = AC = 3 且 PA = PA'，故 PA + PB = PA' + PB ≥ A'B，当 A'、P、B 三点共线时取最小值 A'B；",
-      "② 构造直角三角形求 A'B：过 A' 作 A'H ⊥ BD 的延长线于 H，得矩形 CDHA'，故 A'H = CD = 6，DH = A'C = 3 ⇒ BH = BD + DH = 8；在 Rt△A'HB 中，A'B = √(6² + 8²) = 10；",
-      "③ 纯八上零超纲求 CP（面积法神器）：连接 PH，设 CP = x，则 PD = 6 - x。因为 S△A'HB = S△A'HP + S△BHP，且 △A'HP 以 A'H = 6 为底、高为 A'C = 3，△BHP 以 BH = 8 为底、高为 PD = 6 - x；",
-      "④ 列方程求解：(1/2)×6×8 = (1/2)×6×3 + (1/2)×8×(6 - x) ⇒ 24 = 9 + 4(6 - x) ⇒ 4x = 9 ⇒ CP = 9/4。"
+    "answer_txt": "（1）最小值为 10；（2）CP = \\frac{9}{4}",
+    "conditions": [
+      {
+        "id": 1,
+        "text": "定点 A、B 在动点所在直线 l 的「同一侧」（典型将军饮马模型信号！）"
+      },
+      {
+        "id": 2,
+        "text": "两条垂线段 AC = 3、BD = 5，水平间距 CD = 6"
+      },
+      {
+        "id": 3,
+        "text": "动点 P 在直线 l 上自由移动，求折线 PA + PB 的最小值及位置"
+      }
     ],
-    "pitfalls": "第（2）问切忌超纲使用九年级比例套路！连 PH 用「大直角三角形面积 = 两小三角形面积之和」一步出答案，堪称八上压轴降维打击。",
-    "sympy_check": "A'B=√(6²+8²)=10; 24=9+4(6-x) => CP=9/4; 验算 PA+PB=15/4+25/4=10",
-    "analysis_txt": "① 将军饮马轴对称：作点 A 关于直线 l 的对称点 A'，则 A'C = AC = 3 且 PA = PA'，故 PA + PB = PA' + PB ≥ A'B，当 A'、P、B 三点共线时取最小值 A'B；\n② 构造直角三角形求 A'B：过 A' 作 A'H ⊥ BD 的延长线于 H，得矩形 CDHA'，故 A'H = CD = 6，DH = A'C = 3 ⇒ BH = BD + DH = 8；在 Rt△A'HB 中，A'B = √(6² + 8²) = 10；\n③ 纯八上零超纲求 CP（面积法神器）：连接 PH，设 CP = x，则 PD = 6 - x。因为 S△A'HB = S△A'HP + S△BHP，且 △A'HP 以 A'H = 6 为底、高为 A'C = 3，△BHP 以 BH = 8 为底、高为 PD = 6 - x；\n④ 列方程求解：(1/2)×6×8 = (1/2)×6×3 + (1/2)×8×(6 - x) ⇒ 24 = 9 + 4(6 - x) ⇒ 4x = 9 ⇒ CP = 9/4。\n【易错提醒】第（2）问切忌超纲使用九年级比例套路！连 PH 用「大直角三角形面积 = 两小三角形面积之和」一步出答案，堪称八上压轴降维打击。"
+    "deductions": [
+      {
+        "stage": "第 1 层 · 同侧变异侧（作对称点拉直折线）",
+        "from_tags": [
+          "条件1",
+          "条件3"
+        ],
+        "action": "作点 A 关于直线 l 的对称点 A'，连 A'B 交 l 于 P，由轴对称知 PA = PA'",
+        "yields": "推出新条件 A：PA + PB = PA' + PB ≥ A'B，三点共线时最小值为线段 A'B，且 A'C = AC = 3",
+        "kp": "22.9",
+        "kp_name": "轴对称最短路径（将军饮马）"
+      },
+      {
+        "stage": "第 2 层 · 构造直角三角形求最小斜边 A'B",
+        "from_tags": [
+          "条件2",
+          "新条件A"
+        ],
+        "action": "过 A' 作 A'H ⊥ BD 延长线于 H，形成矩形 CDHA'，得水平边 A'H = CD = 6，竖直边 BH = 5 + 3 = 8",
+        "yields": "推出新条件 B：在 Rt△A'HB 中，A'B = \\sqrt{6^2 + 8^2} = 10（第 1 问完）",
+        "kp": "22.3",
+        "kp_name": "勾股定理"
+      },
+      {
+        "stage": "第 3 层 · 零超纲神器「连 PH 面积法」求 CP",
+        "from_tags": [
+          "条件2",
+          "新条件A",
+          "新条件B"
+        ],
+        "action": "连接 PH，设 CP = x 则 PD = 6 - x；利用大三角形拆面积 S_{△A'HB} = S_{△A'HP} + S_{△BHP}",
+        "yields": "\\frac{1}{2}×6×8 = \\frac{1}{2}×6×3 + \\frac{1}{2}×8×(6 - x) ⇒ 24 = 9 + 4(6 - x) ⇒ 4x = 9 ⇒ CP = \\frac{9}{4}",
+        "kp": "22.3",
+        "kp_name": "等面积法（八上压轴零超纲）"
+      }
+    ],
+    "key_point": "第（1）问靠「作对称点 + 补矩形」用勾股求 6-8-10；第（2）问靠「连橙色虚线 PH 拆面积」绕开九年级方法，纯八上一步算出 CP！",
+    "pitfalls": "第（2）问切忌超纲套用九年级图形比例法！拆面积时注意 △BHP 的底是 BH = 8、高是点 P 到 BH 的水平距离 PD = 6 - x，别误写成 x。",
+    "scholar_tips": "将军饮马求最短距离大家都会（对称拉直 + 勾股 6-8-10 出 10），拉开学霸和普通人差距的是第（2）问求 CP！八上没学比例怎么求？记住连那条橙色辅助线 PH，把大直角三角形 A'HB 劈成上下两块：大面积 24 = 下块底6高3的面积 9 + 右块底8高(6-x)的面积 4(6-x)，口算 4x=9 得 \\frac{9}{4}，老师批卷直接给你拍手！",
+    "sympy_check": "A'B = \\sqrt{6^2 + 8^2} = 10；24 = 9 + 4(6 - x) ⇒ CP = \\frac{9}{4}；验算 PA + PB = \\frac{15}{4} + \\frac{25}{4} = 10",
+    "kps_used": [
+      {
+        "kp": "22.9",
+        "name": "轨迹·尺规作图·折叠"
+      },
+      {
+        "kp": "22.3",
+        "name": "勾股定理"
+      }
+    ],
+    "stem_txt": "如图，直线 l 同侧有 A、B 两点，AC ⊥ l 于 C，BD ⊥ l 于 D，AC = 3，BD = 5，CD = 6，点 P 是直线 l 上一动点。\n（1）求 PA + PB 的最小值；\n（2）当 PA + PB 取最小值时，求线段 CP 的长。",
+    "analysis_txt": "【第 1 层 · 同侧变异侧（作对称点拉直折线）】作点 A 关于直线 l 的对称点 A'，连 A'B 交 l 于 P，由轴对称知 PA = PA' ⇒ 推出新条件 A：PA + PB = PA' + PB ≥ A'B，三点共线时最小值为线段 A'B，且 A'C = AC = 3\n【第 2 层 · 构造直角三角形求最小斜边 A'B】过 A' 作 A'H ⊥ BD 延长线于 H，形成矩形 CDHA'，得水平边 A'H = CD = 6，竖直边 BH = 5 + 3 = 8 ⇒ 推出新条件 B：在 Rt△A'HB 中，A'B = \\sqrt{6^2 + 8^2} = 10（第 1 问完）\n【第 3 层 · 零超纲神器「连 PH 面积法」求 CP】连接 PH，设 CP = x 则 PD = 6 - x；利用大三角形拆面积 S_{△A'HB} = S_{△A'HP} + S_{△BHP} ⇒ \\frac{1}{2}×6×8 = \\frac{1}{2}×6×3 + \\frac{1}{2}×8×(6 - x) ⇒ 24 = 9 + 4(6 - x) ⇒ 4x = 9 ⇒ CP = \\frac{9}{4}\n【破题关键】第（1）问靠「作对称点 + 补矩形」用勾股求 6-8-10；第（2）问靠「连橙色虚线 PH 拆面积」绕开九年级方法，纯八上一步算出 CP！\n【易错提醒】第（2）问切忌超纲套用九年级图形比例法！拆面积时注意 △BHP 的底是 BH = 8、高是点 P 到 BH 的水平距离 PD = 6 - x，别误写成 x。\n【学霸 Tips】将军饮马求最短距离大家都会（对称拉直 + 勾股 6-8-10 出 10），拉开学霸和普通人差距的是第（2）问求 CP！八上没学比例怎么求？记住连那条橙色辅助线 PH，把大直角三角形 A'HB 劈成上下两块：大面积 24 = 下块底6高3的面积 9 + 右块底8高(6-x)的面积 4(6-x)，口算 4x=9 得 \\frac{9}{4}，老师批卷直接给你拍手！",
+    "rich_obj": {
+      "stem_tagged": "如图，[c1:直线 l 同侧有 A、B 两点]，[c2:AC ⊥ l 于 C，BD ⊥ l 于 D，AC = 3，BD = 5，CD = 6]，[c3:点 P 是直线 l 上一动点]。\n（1）求 PA + PB 的最小值；\n（2）当 PA + PB 取最小值时，求线段 CP 的长。",
+      "conditions": [
+        {
+          "id": 1,
+          "text": "定点 A、B 在动点所在直线 l 的「同一侧」（典型将军饮马模型信号！）"
+        },
+        {
+          "id": 2,
+          "text": "两条垂线段 AC = 3、BD = 5，水平间距 CD = 6"
+        },
+        {
+          "id": 3,
+          "text": "动点 P 在直线 l 上自由移动，求折线 PA + PB 的最小值及位置"
+        }
+      ],
+      "deductions": [
+        {
+          "stage": "第 1 层 · 同侧变异侧（作对称点拉直折线）",
+          "from_tags": [
+            "条件1",
+            "条件3"
+          ],
+          "action": "作点 A 关于直线 l 的对称点 A'，连 A'B 交 l 于 P，由轴对称知 PA = PA'",
+          "yields": "推出新条件 A：PA + PB = PA' + PB ≥ A'B，三点共线时最小值为线段 A'B，且 A'C = AC = 3",
+          "kp": "22.9",
+          "kp_name": "轴对称最短路径（将军饮马）"
+        },
+        {
+          "stage": "第 2 层 · 构造直角三角形求最小斜边 A'B",
+          "from_tags": [
+            "条件2",
+            "新条件A"
+          ],
+          "action": "过 A' 作 A'H ⊥ BD 延长线于 H，形成矩形 CDHA'，得水平边 A'H = CD = 6，竖直边 BH = 5 + 3 = 8",
+          "yields": "推出新条件 B：在 Rt△A'HB 中，A'B = \\sqrt{6^2 + 8^2} = 10（第 1 问完）",
+          "kp": "22.3",
+          "kp_name": "勾股定理"
+        },
+        {
+          "stage": "第 3 层 · 零超纲神器「连 PH 面积法」求 CP",
+          "from_tags": [
+            "条件2",
+            "新条件A",
+            "新条件B"
+          ],
+          "action": "连接 PH，设 CP = x 则 PD = 6 - x；利用大三角形拆面积 S_{△A'HB} = S_{△A'HP} + S_{△BHP}",
+          "yields": "\\frac{1}{2}×6×8 = \\frac{1}{2}×6×3 + \\frac{1}{2}×8×(6 - x) ⇒ 24 = 9 + 4(6 - x) ⇒ 4x = 9 ⇒ CP = \\frac{9}{4}",
+          "kp": "22.3",
+          "kp_name": "等面积法（八上压轴零超纲）"
+        }
+      ],
+      "kps_used": [
+        {
+          "kp": "22.9",
+          "name": "轨迹·尺规作图·折叠"
+        },
+        {
+          "kp": "22.3",
+          "name": "勾股定理"
+        }
+      ],
+      "key_point": "第（1）问靠「作对称点 + 补矩形」用勾股求 6-8-10；第（2）问靠「连橙色虚线 PH 拆面积」绕开九年级方法，纯八上一步算出 CP！",
+      "pitfalls": "第（2）问切忌超纲套用九年级图形比例法！拆面积时注意 △BHP 的底是 BH = 8、高是点 P 到 BH 的水平距离 PD = 6 - x，别误写成 x。",
+      "scholar_tips": "将军饮马求最短距离大家都会（对称拉直 + 勾股 6-8-10 出 10），拉开学霸和普通人差距的是第（2）问求 CP！八上没学比例怎么求？记住连那条橙色辅助线 PH，把大直角三角形 A'HB 劈成上下两块：大面积 24 = 下块底6高3的面积 9 + 右块底8高(6-x)的面积 4(6-x)，口算 4x=9 得 \\frac{9}{4}，老师批卷直接给你拍手！",
+      "sympy_check": "A'B = \\sqrt{6^2 + 8^2} = 10；24 = 9 + 4(6 - x) ⇒ CP = \\frac{9}{4}；验算 PA + PB = \\frac{15}{4} + \\frac{25}{4} = 10"
+    }
   },
   {
     "kp": "20.7",
     "kp_name": "二次根式混合运算与化简求值",
     "section": "解答题",
     "pos": "中档",
-    "stem_txt": "已知 a = 1 / (√3 - √2)，b = 1 / (√3 + √2)，先分母有理化，再求代数式 a² - ab + b² 的值。",
-    "answer_txt": "9",
-    "steps": [
-      "① 分母有理化：利用平方差 (√3 - √2)(√3 + √2) = 3 - 2 = 1，得 a = √3 + √2，b = √3 - √2；",
-      "② 先求对称基本量：a + b = 2√3，ab = 3 - 2 = 1；",
-      "③ 配方整体代入：a² - ab + b² = (a + b)² - 3ab = (2√3)² - 3×1 = 12 - 3 = 9。"
+    "stem_txt": "已知 a = \\frac{1}{\\sqrt{3} - \\sqrt{2}}，b = \\frac{1}{\\sqrt{3} + \\sqrt{2}}，先分母有理化，再求代数式 a^2 - ab + b^2 的值。",
+    "stem_tagged": "已知 [c1:a = \\frac{1}{\\sqrt{3} - \\sqrt{2}}]，[c2:b = \\frac{1}{\\sqrt{3} + \\sqrt{2}}]，先分母有理化，再求代数式 [c3:a^2 - ab + b^2] 的值。",
+    "conditions": [
+      {
+        "id": 1,
+        "text": "a = \\frac{1}{\\sqrt{3} - \\sqrt{2}}（分母含根号差）"
+      },
+      {
+        "id": 2,
+        "text": "b = \\frac{1}{\\sqrt{3} + \\sqrt{2}}（与条件1分母互为共轭根式）"
+      },
+      {
+        "id": 3,
+        "text": "目标所求为对称二次式 a^2 - ab + b^2"
+      }
     ],
-    "analysis_txt": "① 分母有理化：利用平方差 (√3 - √2)(√3 + √2) = 3 - 2 = 1，得 a = √3 + √2，b = √3 - √2；\n② 先求对称基本量：a + b = 2√3，ab = 3 - 2 = 1；\n③ 配方整体代入：a² - ab + b² = (a + b)² - 3ab = (2√3)² - 3×1 = 12 - 3 = 9。\n【易错提醒】切忌直接把 a、b 分别平方再硬算，先化简 a+b 与 ab 再用完全平方变形又快又不易算错符号。",
-    "pitfalls": "切忌直接把 a、b 分别平方再硬算，先化简 a+b 与 ab 再用完全平方变形又快又不易算错符号。",
+    "deductions": [
+      {
+        "stage": "第 1 层 · 单条件翻译（分母有理化）",
+        "from_tags": [
+          "条件1",
+          "条件2"
+        ],
+        "action": "分子分母同乘共轭因式，利用平方差 (\\sqrt{3} - \\sqrt{2})(\\sqrt{3} + \\sqrt{2}) = 3 - 2 = 1",
+        "yields": "推出新条件 A：a = \\sqrt{3} + \\sqrt{2}，b = \\sqrt{3} - \\sqrt{2}",
+        "kp": "20.5",
+        "kp_name": "分母有理化"
+      },
+      {
+        "stage": "第 2 层 · 推出条件再合体（算对称积木）",
+        "from_tags": [
+          "新条件A"
+        ],
+        "action": "把 a、b 相加消去尾项，相乘用平方差公式",
+        "yields": "推出新条件 B：a + b = 2\\sqrt{3}，ab = 3 - 2 = 1",
+        "kp": "20.7",
+        "kp_name": "二次根式混合运算与化简求值"
+      },
+      {
+        "stage": "第 3 层 · 配方整体代入收尾",
+        "from_tags": [
+          "新条件B",
+          "条件3"
+        ],
+        "action": "把目标式配成完全平方：a^2 - ab + b^2 = (a + b)^2 - 3ab",
+        "yields": "代入得 (2\\sqrt{3})^2 - 3×1 = 12 - 3 = 9",
+        "kp": "20.7",
+        "kp_name": "二次根式混合运算与化简求值"
+      }
+    ],
+    "key_point": "看到互为共轭的两个根式，先有理化求出 a + b 和 ab 这两块“万能积木”，绝不单独硬算 a^2 和 b^2。",
+    "pitfalls": "配方变形时系数容易算错：a^2 + b^2 = (a + b)^2 - 2ab，后面再减 ab 就是减 3ab，别少减一个！",
+    "scholar_tips": "听我一句劝：这题千万别傻傻把 a 和 b 分别平方再相减，算得又慢又容易丢负号！看到分母长成「根号减根号」和「根号加根号」成对出现，闭着眼先秒算 a+b=2\\sqrt{3}、ab=1，再把要求的东西往 (a+b)^2 和 ab 身上套，三步稳拿满分。",
+    "answer_txt": "9",
+    "analysis_txt": "【第 1 层 · 单条件翻译（分母有理化）】分子分母同乘共轭因式，利用平方差 (\\sqrt{3} - \\sqrt{2})(\\sqrt{3} + \\sqrt{2}) = 3 - 2 = 1 ⇒ 推出新条件 A：a = \\sqrt{3} + \\sqrt{2}，b = \\sqrt{3} - \\sqrt{2}\n【第 2 层 · 推出条件再合体（算对称积木）】把 a、b 相加消去尾项，相乘用平方差公式 ⇒ 推出新条件 B：a + b = 2\\sqrt{3}，ab = 3 - 2 = 1\n【第 3 层 · 配方整体代入收尾】把目标式配成完全平方：a^2 - ab + b^2 = (a + b)^2 - 3ab ⇒ 代入得 (2\\sqrt{3})^2 - 3×1 = 12 - 3 = 9\n【破题关键】看到互为共轭的两个根式，先有理化求出 a + b 和 ab 这两块“万能积木”，绝不单独硬算 a^2 和 b^2。\n【易错提醒】配方变形时系数容易算错：a^2 + b^2 = (a + b)^2 - 2ab，后面再减 ab 就是减 3ab，别少减一个！\n【学霸 Tips】听我一句劝：这题千万别傻傻把 a 和 b 分别平方再相减，算得又慢又容易丢负号！看到分母长成「根号减根号」和「根号加根号」成对出现，闭着眼先秒算 a+b=2\\sqrt{3}、ab=1，再把要求的东西往 (a+b)^2 和 ab 身上套，三步稳拿满分。",
     "svg_code": "",
     "meta": {
       "type": "20.7_sum_sq",
@@ -297,22 +1800,138 @@
     "difficulty": "中档",
     "num": 19,
     "source_tag": "参数化引擎生成 · 上海八上期末必考（共轭有理化整体代入）",
-    "sympy_check": "SymPy 符号化简 a²-1ab+b² = 9（误差 0）"
+    "sympy_check": "SymPy 符号化简 a^2 - 1ab + b^2 = 9（误差 0）",
+    "kps_used": [
+      {
+        "kp": "20.5",
+        "name": "二次根式加减运算"
+      },
+      {
+        "kp": "20.7",
+        "name": "二次根式混合运算与化简求值"
+      }
+    ],
+    "rich_obj": {
+      "stem_tagged": "已知 [c1:a = \\frac{1}{\\sqrt{3} - \\sqrt{2}}]，[c2:b = \\frac{1}{\\sqrt{3} + \\sqrt{2}}]，先分母有理化，再求代数式 [c3:a^2 - ab + b^2] 的值。",
+      "conditions": [
+        {
+          "id": 1,
+          "text": "a = \\frac{1}{\\sqrt{3} - \\sqrt{2}}（分母含根号差）"
+        },
+        {
+          "id": 2,
+          "text": "b = \\frac{1}{\\sqrt{3} + \\sqrt{2}}（与条件1分母互为共轭根式）"
+        },
+        {
+          "id": 3,
+          "text": "目标所求为对称二次式 a^2 - ab + b^2"
+        }
+      ],
+      "deductions": [
+        {
+          "stage": "第 1 层 · 单条件翻译（分母有理化）",
+          "from_tags": [
+            "条件1",
+            "条件2"
+          ],
+          "action": "分子分母同乘共轭因式，利用平方差 (\\sqrt{3} - \\sqrt{2})(\\sqrt{3} + \\sqrt{2}) = 3 - 2 = 1",
+          "yields": "推出新条件 A：a = \\sqrt{3} + \\sqrt{2}，b = \\sqrt{3} - \\sqrt{2}",
+          "kp": "20.5",
+          "kp_name": "分母有理化"
+        },
+        {
+          "stage": "第 2 层 · 推出条件再合体（算对称积木）",
+          "from_tags": [
+            "新条件A"
+          ],
+          "action": "把 a、b 相加消去尾项，相乘用平方差公式",
+          "yields": "推出新条件 B：a + b = 2\\sqrt{3}，ab = 3 - 2 = 1",
+          "kp": "20.7",
+          "kp_name": "二次根式混合运算与化简求值"
+        },
+        {
+          "stage": "第 3 层 · 配方整体代入收尾",
+          "from_tags": [
+            "新条件B",
+            "条件3"
+          ],
+          "action": "把目标式配成完全平方：a^2 - ab + b^2 = (a + b)^2 - 3ab",
+          "yields": "代入得 (2\\sqrt{3})^2 - 3×1 = 12 - 3 = 9",
+          "kp": "20.7",
+          "kp_name": "二次根式混合运算与化简求值"
+        }
+      ],
+      "kps_used": [
+        {
+          "kp": "20.5",
+          "name": "二次根式加减运算"
+        },
+        {
+          "kp": "20.7",
+          "name": "二次根式混合运算与化简求值"
+        }
+      ],
+      "key_point": "看到互为共轭的两个根式，先有理化求出 a + b 和 ab 这两块“万能积木”，绝不单独硬算 a^2 和 b^2。",
+      "pitfalls": "配方变形时系数容易算错：a^2 + b^2 = (a + b)^2 - 2ab，后面再减 ab 就是减 3ab，别少减一个！",
+      "scholar_tips": "听我一句劝：这题千万别傻傻把 a 和 b 分别平方再相减，算得又慢又容易丢负号！看到分母长成「根号减根号」和「根号加根号」成对出现，闭着眼先秒算 a+b=2\\sqrt{3}、ab=1，再把要求的东西往 (a+b)^2 和 ab 身上套，三步稳拿满分。",
+      "sympy_check": "SymPy 符号化简 a^2 - 1ab + b^2 = 9（误差 0）"
+    }
   },
   {
     "kp": "20.7",
     "kp_name": "二次根式混合运算与化简求值",
     "section": "解答题",
     "pos": "中档",
-    "stem_txt": "已知 x = √5 + 2，请用“移项平方法”求代数式 x² - 4x + 6 的值。",
-    "answer_txt": "7",
-    "steps": [
-      "① 移项孤立根号：由 x = √5 + 2 得 x - 2 = √5；",
-      "② 两边平方消去根号：(x - 2)² = 5，展开得 x² - 4x + 4 = 5，即 x² - 4x = 1；",
-      "③ 整体代入：原式 = (x² - 4x) + 6 = 1 + 6 = 7。"
+    "stem_txt": "已知 x = \\sqrt{5} + 2，请用“移项平方法”求代数式 x^2 - 4x + 6 的值。",
+    "stem_tagged": "已知 [c1:x = \\sqrt{5} + 2]，请用“移项平方法”求代数式 [c2:x^2 - 4x + 6] 的值。",
+    "conditions": [
+      {
+        "id": 1,
+        "text": "x = \\sqrt{5} + 2（一个无理根号 + 一个整数 2）"
+      },
+      {
+        "id": 2,
+        "text": "待求二次式 x^2 - 4x + 6，一次项系数正好是 -4（整数部分 2 的 2 倍！）"
+      }
     ],
-    "analysis_txt": "① 移项孤立根号：由 x = √5 + 2 得 x - 2 = √5；\n② 两边平方消去根号：(x - 2)² = 5，展开得 x² - 4x + 4 = 5，即 x² - 4x = 1；\n③ 整体代入：原式 = (x² - 4x) + 6 = 1 + 6 = 7。\n【易错提醒】把有理数项移到左边再平方，可以把一次项和二次项一口气打包成整数，避免带根号硬展开算错。",
-    "pitfalls": "把有理数项移到左边再平方，可以把一次项和二次项一口气打包成整数，避免带根号硬展开算错。",
+    "deductions": [
+      {
+        "stage": "第 1 层 · 移项孤立根号",
+        "from_tags": [
+          "条件1"
+        ],
+        "action": "把整数 2 移到等号左边，让根号单独呆在右边",
+        "yields": "推出新条件 A：x - 2 = \\sqrt{5}",
+        "kp": "20.7",
+        "kp_name": "二次根式混合运算与化简求值"
+      },
+      {
+        "stage": "第 2 层 · 推出条件两边平方去根号",
+        "from_tags": [
+          "新条件A"
+        ],
+        "action": "两边同时平方：(x - 2)^2 = (\\sqrt{5})^2 = 5，展开并把常数移到右边",
+        "yields": "推出新条件 B：x^2 - 4x = 5 - 4 = 1",
+        "kp": "20.2",
+        "kp_name": "二次根式性质（(\\sqrt{a})^2=a）"
+      },
+      {
+        "stage": "第 3 层 · 整体打包代入目标式",
+        "from_tags": [
+          "新条件B",
+          "条件2"
+        ],
+        "action": "把 x^2 - 4x 当成一个整体直接替换",
+        "yields": "原式 = (x^2 - 4x) + 6 = 1 + 6 = 7",
+        "kp": "20.7",
+        "kp_name": "二次根式混合运算与化简求值"
+      }
+    ],
+    "key_point": "把有理数 2 移走后再平方，右边根号瞬间消失，左边正好自动长出题目要的 x^2 - 4x！",
+    "pitfalls": "如果不移项直接把 x = 根号 + 整数 代进去硬展开，会出现一堆带根号的中间项，极易算丢符号。",
+    "scholar_tips": "这招叫「孤立根号再平方」，超好用！你看题目要你算 x^2 - 4x，刚好是 (x - 2)^2 展开的前两项，出题老师就是故意这么配的！把 2 挪过去一平方，根号没了，整块直接塞进式子里，5 秒出答案。",
+    "answer_txt": "7",
+    "analysis_txt": "【第 1 层 · 移项孤立根号】把整数 2 移到等号左边，让根号单独呆在右边 ⇒ 推出新条件 A：x - 2 = \\sqrt{5}\n【第 2 层 · 推出条件两边平方去根号】两边同时平方：(x - 2)^2 = (\\sqrt{5})^2 = 5，展开并把常数移到右边 ⇒ 推出新条件 B：x^2 - 4x = 5 - 4 = 1\n【第 3 层 · 整体打包代入目标式】把 x^2 - 4x 当成一个整体直接替换 ⇒ 原式 = (x^2 - 4x) + 6 = 1 + 6 = 7\n【破题关键】把有理数 2 移走后再平方，右边根号瞬间消失，左边正好自动长出题目要的 x^2 - 4x！\n【易错提醒】如果不移项直接把 x = 根号 + 整数 代进去硬展开，会出现一堆带根号的中间项，极易算丢符号。\n【学霸 Tips】这招叫「孤立根号再平方」，超好用！你看题目要你算 x^2 - 4x，刚好是 (x - 2)^2 展开的前两项，出题老师就是故意这么配的！把 2 挪过去一平方，根号没了，整块直接塞进式子里，5 秒出答案。",
     "svg_code": "",
     "meta": {
       "type": "20.7_shift_sq",
@@ -326,23 +1945,139 @@
     "difficulty": "中档",
     "num": 20,
     "source_tag": "参数化引擎生成 · 上海八上期末高频（移项平方整体降次）",
-    "sympy_check": "SymPy 符号代入 x=√5+2 得原式 = 7（误差 0）"
+    "sympy_check": "SymPy 代入 x = \\sqrt{5} + 2 得原式 = 7（误差 0）",
+    "kps_used": [
+      {
+        "kp": "20.7",
+        "name": "二次根式混合运算与化简求值"
+      },
+      {
+        "kp": "20.2",
+        "name": "最简二次根式与化简"
+      }
+    ],
+    "rich_obj": {
+      "stem_tagged": "已知 [c1:x = \\sqrt{5} + 2]，请用“移项平方法”求代数式 [c2:x^2 - 4x + 6] 的值。",
+      "conditions": [
+        {
+          "id": 1,
+          "text": "x = \\sqrt{5} + 2（一个无理根号 + 一个整数 2）"
+        },
+        {
+          "id": 2,
+          "text": "待求二次式 x^2 - 4x + 6，一次项系数正好是 -4（整数部分 2 的 2 倍！）"
+        }
+      ],
+      "deductions": [
+        {
+          "stage": "第 1 层 · 移项孤立根号",
+          "from_tags": [
+            "条件1"
+          ],
+          "action": "把整数 2 移到等号左边，让根号单独呆在右边",
+          "yields": "推出新条件 A：x - 2 = \\sqrt{5}",
+          "kp": "20.7",
+          "kp_name": "二次根式混合运算与化简求值"
+        },
+        {
+          "stage": "第 2 层 · 推出条件两边平方去根号",
+          "from_tags": [
+            "新条件A"
+          ],
+          "action": "两边同时平方：(x - 2)^2 = (\\sqrt{5})^2 = 5，展开并把常数移到右边",
+          "yields": "推出新条件 B：x^2 - 4x = 5 - 4 = 1",
+          "kp": "20.2",
+          "kp_name": "二次根式性质（(\\sqrt{a})^2=a）"
+        },
+        {
+          "stage": "第 3 层 · 整体打包代入目标式",
+          "from_tags": [
+            "新条件B",
+            "条件2"
+          ],
+          "action": "把 x^2 - 4x 当成一个整体直接替换",
+          "yields": "原式 = (x^2 - 4x) + 6 = 1 + 6 = 7",
+          "kp": "20.7",
+          "kp_name": "二次根式混合运算与化简求值"
+        }
+      ],
+      "kps_used": [
+        {
+          "kp": "20.7",
+          "name": "二次根式混合运算与化简求值"
+        },
+        {
+          "kp": "20.2",
+          "name": "最简二次根式与化简"
+        }
+      ],
+      "key_point": "把有理数 2 移走后再平方，右边根号瞬间消失，左边正好自动长出题目要的 x^2 - 4x！",
+      "pitfalls": "如果不移项直接把 x = 根号 + 整数 代进去硬展开，会出现一堆带根号的中间项，极易算丢符号。",
+      "scholar_tips": "这招叫「孤立根号再平方」，超好用！你看题目要你算 x^2 - 4x，刚好是 (x - 2)^2 展开的前两项，出题老师就是故意这么配的！把 2 挪过去一平方，根号没了，整块直接塞进式子里，5 秒出答案。",
+      "sympy_check": "SymPy 代入 x = \\sqrt{5} + 2 得原式 = 7（误差 0）"
+    }
   },
   {
     "kp": "21.5",
-    "kp_name": "根的判别式（含参双陷阱）",
+    "kp_name": "根的判别式",
     "section": "解答题",
     "pos": "高频",
-    "stem_txt": "已知关于 x 的一元二次方程 (m - 2)x² - 4x + 1 = 0 有两个不相等的实数根。\n（1）求实数 m 的取值范围；\n（2）写出满足条件的最大整数 m 的值。",
-    "answer_txt": "(1) m < 6 且 m ≠ 2；(2) 5",
-    "steps": [
-      "① 锁定首要隐藏陷阱：题目明确说是“一元二次方程”，因此二次项系数必须非零，即 m - 2 ≠ 0，得 m ≠ 2；",
-      "② 列判别式条件：由方程有两个不相等的实数根，得 Δ = (-4)² - 4·(m - 2)·1 = 16 - 4(m - 2) > 0；",
-      "③ 解不等式：4(m - 2) < 16 ⇒ m - 2 < 4 ⇒ m < 6；",
-      "④ 合并结论：（1）m < 6 且 m ≠ 2；（2）满足条件的最大整数 m = 5。"
+    "stem_txt": "已知关于 x 的 一元二次方程 (m - 2)x^2 - 4x + 1 = 0 有两个不相等的实数根。\n（1）求实数 m 的取值范围；\n（2）写出满足条件的最大整数 m 的值。",
+    "stem_tagged": "已知关于 x 的 [c1:一元二次方程] [c2:(m - 2)x^2 - 4x + 1 = 0] [c3:有两个不相等的实数根]。\n（1）求实数 m 的取值范围；\n（2）写出满足条件的最大整数 m 的值。",
+    "conditions": [
+      {
+        "id": 1,
+        "text": "题干明确限定为「一元二次方程」（最高次项系数绝对不能为 0！）"
+      },
+      {
+        "id": 2,
+        "text": "方程系数：二次项系数为 m - 2，一次项系数为 -4，常数项为 1"
+      },
+      {
+        "id": 3,
+        "text": "方程「有两个不相等的实数根」（决定判别式 Δ > 0）"
+      }
     ],
-    "analysis_txt": "① 锁定首要隐藏陷阱：题目明确说是“一元二次方程”，因此二次项系数必须非零，即 m - 2 ≠ 0，得 m ≠ 2；\n② 列判别式条件：由方程有两个不相等的实数根，得 Δ = (-4)² - 4·(m - 2)·1 = 16 - 4(m - 2) > 0；\n③ 解不等式：4(m - 2) < 16 ⇒ m - 2 < 4 ⇒ m < 6；\n④ 合并结论：（1）m < 6 且 m ≠ 2；（2）满足条件的最大整数 m = 5。\n【易错提醒】90% 丢分点在于只写了 Δ > 0 而漏写「一元二次方程二次项系数 ≠ 0（m ≠ 2）」！",
-    "pitfalls": "90% 丢分点在于只写了 Δ > 0 而漏写「一元二次方程二次项系数 ≠ 0（m ≠ 2）」！",
+    "deductions": [
+      {
+        "stage": "第 1 层 · 先拆隐藏文字陷阱",
+        "from_tags": [
+          "条件1",
+          "条件2"
+        ],
+        "action": "“一元二次方程”意味着二次项系数必须非零",
+        "yields": "推出新条件 A：m - 2 ≠ 0 ⇒ m ≠ 2",
+        "kp": "21.1",
+        "kp_name": "一元二次方程定义与一般形式"
+      },
+      {
+        "stage": "第 2 层 · 判别式列不等式",
+        "from_tags": [
+          "条件2",
+          "条件3"
+        ],
+        "action": "由方程有两个不相等的实数根，得 Δ = (-4)^2 - 4·(m - 2)·1 > 0",
+        "yields": "推出新条件 B：16 - 4(m - 2) > 0 ⇒ m < 6",
+        "kp": "21.5",
+        "kp_name": "根的判别式"
+      },
+      {
+        "stage": "第 3 层 · 合并双约束确定最终范围与最大整数",
+        "from_tags": [
+          "新条件A",
+          "新条件B"
+        ],
+        "action": "把 m ≠ 2 挖去后与 m < 6 取公共解集，再找最右端整数",
+        "yields": "（1）m < 6 且 m ≠ 2；（2）最大整数 m = 5",
+        "kp": "21.5",
+        "kp_name": "根的判别式"
+      }
+    ],
+    "key_point": "双保险同时生效：先写二次项系数 m - 2 ≠ 0，再写 Δ > 0，最后看禁用点 m = 2 是否落在不等式解集内。",
+    "pitfalls": "全上海期末卷丢分率最高的坑：只顾着算 Δ > 0，忘了挖掉使二次项变成 0 的 m = 2，或者把「有两个实数根（≥0）」错写成「>0」！",
+    "scholar_tips": "以后只要看到题目里出现「一元二次方程」而且 x^2 前面带字母 m，别废话，草稿纸第一行先大字写下「m - 2 ≠ 0」！然后再慢慢算 Δ。另外分清：说“不相等”才是 >0，没说“不相等”允许两根一样，一定要带等号 ≥0！",
+    "answer_txt": "(1) m < 6 且 m ≠ 2；(2) 5",
+    "analysis_txt": "【第 1 层 · 先拆隐藏文字陷阱】“一元二次方程”意味着二次项系数必须非零 ⇒ 推出新条件 A：m - 2 ≠ 0 ⇒ m ≠ 2\n【第 2 层 · 判别式列不等式】由方程有两个不相等的实数根，得 Δ = (-4)^2 - 4·(m - 2)·1 > 0 ⇒ 推出新条件 B：16 - 4(m - 2) > 0 ⇒ m < 6\n【第 3 层 · 合并双约束确定最终范围与最大整数】把 m ≠ 2 挖去后与 m < 6 取公共解集，再找最右端整数 ⇒ （1）m < 6 且 m ≠ 2；（2）最大整数 m = 5\n【破题关键】双保险同时生效：先写二次项系数 m - 2 ≠ 0，再写 Δ > 0，最后看禁用点 m = 2 是否落在不等式解集内。\n【易错提醒】全上海期末卷丢分率最高的坑：只顾着算 Δ > 0，忘了挖掉使二次项变成 0 的 m = 2，或者把「有两个实数根（≥0）」错写成「>0」！\n【学霸 Tips】以后只要看到题目里出现「一元二次方程」而且 x^2 前面带字母 m，别废话，草稿纸第一行先大字写下「m - 2 ≠ 0」！然后再慢慢算 Δ。另外分清：说“不相等”才是 >0，没说“不相等”允许两根一样，一定要带等号 ≥0！",
     "svg_code": "",
     "meta": {
       "type": "21.5_param_delta",
@@ -358,23 +2093,145 @@
     "difficulty": "高频必考",
     "num": 22,
     "source_tag": "参数化引擎生成 · 上海八上期末第一高频陷阱（二次项系数≠0 + 判别式）",
-    "sympy_check": "SymPy 解 Δ=0 得边界 m=6；代入最大整数 m=5 得 Δ=4 且首项系数≠0"
+    "sympy_check": "SymPy 解 Δ = 0 得边界 m = 6；代入最大整数 m = 5 得 Δ = 4 且首项系数≠0",
+    "kps_used": [
+      {
+        "kp": "21.1",
+        "name": "一元二次方程定义与一般形式"
+      },
+      {
+        "kp": "21.5",
+        "name": "根的判别式"
+      }
+    ],
+    "rich_obj": {
+      "stem_tagged": "已知关于 x 的 [c1:一元二次方程] [c2:(m - 2)x^2 - 4x + 1 = 0] [c3:有两个不相等的实数根]。\n（1）求实数 m 的取值范围；\n（2）写出满足条件的最大整数 m 的值。",
+      "conditions": [
+        {
+          "id": 1,
+          "text": "题干明确限定为「一元二次方程」（最高次项系数绝对不能为 0！）"
+        },
+        {
+          "id": 2,
+          "text": "方程系数：二次项系数为 m - 2，一次项系数为 -4，常数项为 1"
+        },
+        {
+          "id": 3,
+          "text": "方程「有两个不相等的实数根」（决定判别式 Δ > 0）"
+        }
+      ],
+      "deductions": [
+        {
+          "stage": "第 1 层 · 先拆隐藏文字陷阱",
+          "from_tags": [
+            "条件1",
+            "条件2"
+          ],
+          "action": "“一元二次方程”意味着二次项系数必须非零",
+          "yields": "推出新条件 A：m - 2 ≠ 0 ⇒ m ≠ 2",
+          "kp": "21.1",
+          "kp_name": "一元二次方程定义与一般形式"
+        },
+        {
+          "stage": "第 2 层 · 判别式列不等式",
+          "from_tags": [
+            "条件2",
+            "条件3"
+          ],
+          "action": "由方程有两个不相等的实数根，得 Δ = (-4)^2 - 4·(m - 2)·1 > 0",
+          "yields": "推出新条件 B：16 - 4(m - 2) > 0 ⇒ m < 6",
+          "kp": "21.5",
+          "kp_name": "根的判别式"
+        },
+        {
+          "stage": "第 3 层 · 合并双约束确定最终范围与最大整数",
+          "from_tags": [
+            "新条件A",
+            "新条件B"
+          ],
+          "action": "把 m ≠ 2 挖去后与 m < 6 取公共解集，再找最右端整数",
+          "yields": "（1）m < 6 且 m ≠ 2；（2）最大整数 m = 5",
+          "kp": "21.5",
+          "kp_name": "根的判别式"
+        }
+      ],
+      "kps_used": [
+        {
+          "kp": "21.1",
+          "name": "一元二次方程定义与一般形式"
+        },
+        {
+          "kp": "21.5",
+          "name": "根的判别式"
+        }
+      ],
+      "key_point": "双保险同时生效：先写二次项系数 m - 2 ≠ 0，再写 Δ > 0，最后看禁用点 m = 2 是否落在不等式解集内。",
+      "pitfalls": "全上海期末卷丢分率最高的坑：只顾着算 Δ > 0，忘了挖掉使二次项变成 0 的 m = 2，或者把「有两个实数根（≥0）」错写成「>0」！",
+      "scholar_tips": "以后只要看到题目里出现「一元二次方程」而且 x^2 前面带字母 m，别废话，草稿纸第一行先大字写下「m - 2 ≠ 0」！然后再慢慢算 Δ。另外分清：说“不相等”才是 >0，没说“不相等”允许两根一样，一定要带等号 ≥0！",
+      "sympy_check": "SymPy 解 Δ = 0 得边界 m = 6；代入最大整数 m = 5 得 Δ = 4 且首项系数≠0"
+    }
   },
   {
     "kp": "21.5",
-    "kp_name": "根的判别式（含参双陷阱）",
+    "kp_name": "根的判别式",
     "section": "解答题",
     "pos": "高频",
-    "stem_txt": "已知关于 x 的一元二次方程 (m - 2)x² - 4x + 1 = 0 有两个实数根。\n（1）求实数 m 的取值范围；\n（2）写出满足条件的最大整数 m 的值。",
-    "answer_txt": "(1) m ≤ 6 且 m ≠ 2；(2) 6",
-    "steps": [
-      "① 锁定首要隐藏陷阱：题目明确说是“一元二次方程”，因此二次项系数必须非零，即 m - 2 ≠ 0，得 m ≠ 2；",
-      "② 列判别式条件：由方程有两个实数根，得 Δ = (-4)² - 4·(m - 2)·1 = 16 - 4(m - 2) ≥ 0；",
-      "③ 解不等式：4(m - 2) ≤ 16 ⇒ m - 2 ≤ 4 ⇒ m ≤ 6；",
-      "④ 合并结论：（1）m ≤ 6 且 m ≠ 2；（2）满足条件的最大整数 m = 6。"
+    "stem_txt": "已知关于 x 的 一元二次方程 (m - 2)x^2 - 4x + 1 = 0 有两个实数根。\n（1）求实数 m 的取值范围；\n（2）写出满足条件的最大整数 m 的值。",
+    "stem_tagged": "已知关于 x 的 [c1:一元二次方程] [c2:(m - 2)x^2 - 4x + 1 = 0] [c3:有两个实数根]。\n（1）求实数 m 的取值范围；\n（2）写出满足条件的最大整数 m 的值。",
+    "conditions": [
+      {
+        "id": 1,
+        "text": "题干明确限定为「一元二次方程」（最高次项系数绝对不能为 0！）"
+      },
+      {
+        "id": 2,
+        "text": "方程系数：二次项系数为 m - 2，一次项系数为 -4，常数项为 1"
+      },
+      {
+        "id": 3,
+        "text": "方程「有两个实数根」（决定判别式 Δ ≥ 0）"
+      }
     ],
-    "analysis_txt": "① 锁定首要隐藏陷阱：题目明确说是“一元二次方程”，因此二次项系数必须非零，即 m - 2 ≠ 0，得 m ≠ 2；\n② 列判别式条件：由方程有两个实数根，得 Δ = (-4)² - 4·(m - 2)·1 = 16 - 4(m - 2) ≥ 0；\n③ 解不等式：4(m - 2) ≤ 16 ⇒ m - 2 ≤ 4 ⇒ m ≤ 6；\n④ 合并结论：（1）m ≤ 6 且 m ≠ 2；（2）满足条件的最大整数 m = 6。\n【易错提醒】90% 丢分点在于只写了 Δ ≥ 0 而漏写「一元二次方程二次项系数 ≠ 0（m ≠ 2）」！",
-    "pitfalls": "90% 丢分点在于只写了 Δ ≥ 0 而漏写「一元二次方程二次项系数 ≠ 0（m ≠ 2）」！",
+    "deductions": [
+      {
+        "stage": "第 1 层 · 先拆隐藏文字陷阱",
+        "from_tags": [
+          "条件1",
+          "条件2"
+        ],
+        "action": "“一元二次方程”意味着二次项系数必须非零",
+        "yields": "推出新条件 A：m - 2 ≠ 0 ⇒ m ≠ 2",
+        "kp": "21.1",
+        "kp_name": "一元二次方程定义与一般形式"
+      },
+      {
+        "stage": "第 2 层 · 判别式列不等式",
+        "from_tags": [
+          "条件2",
+          "条件3"
+        ],
+        "action": "由方程有两个实数根，得 Δ = (-4)^2 - 4·(m - 2)·1 ≥ 0",
+        "yields": "推出新条件 B：16 - 4(m - 2) ≥ 0 ⇒ m ≤ 6",
+        "kp": "21.5",
+        "kp_name": "根的判别式"
+      },
+      {
+        "stage": "第 3 层 · 合并双约束确定最终范围与最大整数",
+        "from_tags": [
+          "新条件A",
+          "新条件B"
+        ],
+        "action": "把 m ≠ 2 挖去后与 m ≤ 6 取公共解集，再找最右端整数",
+        "yields": "（1）m ≤ 6 且 m ≠ 2；（2）最大整数 m = 6",
+        "kp": "21.5",
+        "kp_name": "根的判别式"
+      }
+    ],
+    "key_point": "双保险同时生效：先写二次项系数 m - 2 ≠ 0，再写 Δ ≥ 0，最后看禁用点 m = 2 是否落在不等式解集内。",
+    "pitfalls": "全上海期末卷丢分率最高的坑：只顾着算 Δ ≥ 0，忘了挖掉使二次项变成 0 的 m = 2，或者把「有两个实数根（≥0）」错写成「>0」！",
+    "scholar_tips": "以后只要看到题目里出现「一元二次方程」而且 x^2 前面带字母 m，别废话，草稿纸第一行先大字写下「m - 2 ≠ 0」！然后再慢慢算 Δ。另外分清：说“不相等”才是 >0，没说“不相等”允许两根一样，一定要带等号 ≥0！",
+    "answer_txt": "(1) m ≤ 6 且 m ≠ 2；(2) 6",
+    "analysis_txt": "【第 1 层 · 先拆隐藏文字陷阱】“一元二次方程”意味着二次项系数必须非零 ⇒ 推出新条件 A：m - 2 ≠ 0 ⇒ m ≠ 2\n【第 2 层 · 判别式列不等式】由方程有两个实数根，得 Δ = (-4)^2 - 4·(m - 2)·1 ≥ 0 ⇒ 推出新条件 B：16 - 4(m - 2) ≥ 0 ⇒ m ≤ 6\n【第 3 层 · 合并双约束确定最终范围与最大整数】把 m ≠ 2 挖去后与 m ≤ 6 取公共解集，再找最右端整数 ⇒ （1）m ≤ 6 且 m ≠ 2；（2）最大整数 m = 6\n【破题关键】双保险同时生效：先写二次项系数 m - 2 ≠ 0，再写 Δ ≥ 0，最后看禁用点 m = 2 是否落在不等式解集内。\n【易错提醒】全上海期末卷丢分率最高的坑：只顾着算 Δ ≥ 0，忘了挖掉使二次项变成 0 的 m = 2，或者把「有两个实数根（≥0）」错写成「>0」！\n【学霸 Tips】以后只要看到题目里出现「一元二次方程」而且 x^2 前面带字母 m，别废话，草稿纸第一行先大字写下「m - 2 ≠ 0」！然后再慢慢算 Δ。另外分清：说“不相等”才是 >0，没说“不相等”允许两根一样，一定要带等号 ≥0！",
     "svg_code": "",
     "meta": {
       "type": "21.5_param_delta",
@@ -390,23 +2247,144 @@
     "difficulty": "高频必考",
     "num": 23,
     "source_tag": "参数化引擎生成 · 上海八上期末第一高频陷阱（二次项系数≠0 + 判别式）",
-    "sympy_check": "SymPy 解 Δ=0 得边界 m=6；代入最大整数 m=6 得 Δ=0 且首项系数≠0"
+    "sympy_check": "SymPy 解 Δ = 0 得边界 m = 6；代入最大整数 m = 6 得 Δ = 0 且首项系数≠0",
+    "kps_used": [
+      {
+        "kp": "21.1",
+        "name": "一元二次方程定义与一般形式"
+      },
+      {
+        "kp": "21.5",
+        "name": "根的判别式"
+      }
+    ],
+    "rich_obj": {
+      "stem_tagged": "已知关于 x 的 [c1:一元二次方程] [c2:(m - 2)x^2 - 4x + 1 = 0] [c3:有两个实数根]。\n（1）求实数 m 的取值范围；\n（2）写出满足条件的最大整数 m 的值。",
+      "conditions": [
+        {
+          "id": 1,
+          "text": "题干明确限定为「一元二次方程」（最高次项系数绝对不能为 0！）"
+        },
+        {
+          "id": 2,
+          "text": "方程系数：二次项系数为 m - 2，一次项系数为 -4，常数项为 1"
+        },
+        {
+          "id": 3,
+          "text": "方程「有两个实数根」（决定判别式 Δ ≥ 0）"
+        }
+      ],
+      "deductions": [
+        {
+          "stage": "第 1 层 · 先拆隐藏文字陷阱",
+          "from_tags": [
+            "条件1",
+            "条件2"
+          ],
+          "action": "“一元二次方程”意味着二次项系数必须非零",
+          "yields": "推出新条件 A：m - 2 ≠ 0 ⇒ m ≠ 2",
+          "kp": "21.1",
+          "kp_name": "一元二次方程定义与一般形式"
+        },
+        {
+          "stage": "第 2 层 · 判别式列不等式",
+          "from_tags": [
+            "条件2",
+            "条件3"
+          ],
+          "action": "由方程有两个实数根，得 Δ = (-4)^2 - 4·(m - 2)·1 ≥ 0",
+          "yields": "推出新条件 B：16 - 4(m - 2) ≥ 0 ⇒ m ≤ 6",
+          "kp": "21.5",
+          "kp_name": "根的判别式"
+        },
+        {
+          "stage": "第 3 层 · 合并双约束确定最终范围与最大整数",
+          "from_tags": [
+            "新条件A",
+            "新条件B"
+          ],
+          "action": "把 m ≠ 2 挖去后与 m ≤ 6 取公共解集，再找最右端整数",
+          "yields": "（1）m ≤ 6 且 m ≠ 2；（2）最大整数 m = 6",
+          "kp": "21.5",
+          "kp_name": "根的判别式"
+        }
+      ],
+      "kps_used": [
+        {
+          "kp": "21.1",
+          "name": "一元二次方程定义与一般形式"
+        },
+        {
+          "kp": "21.5",
+          "name": "根的判别式"
+        }
+      ],
+      "key_point": "双保险同时生效：先写二次项系数 m - 2 ≠ 0，再写 Δ ≥ 0，最后看禁用点 m = 2 是否落在不等式解集内。",
+      "pitfalls": "全上海期末卷丢分率最高的坑：只顾着算 Δ ≥ 0，忘了挖掉使二次项变成 0 的 m = 2，或者把「有两个实数根（≥0）」错写成「>0」！",
+      "scholar_tips": "以后只要看到题目里出现「一元二次方程」而且 x^2 前面带字母 m，别废话，草稿纸第一行先大字写下「m - 2 ≠ 0」！然后再慢慢算 Δ。另外分清：说“不相等”才是 >0，没说“不相等”允许两根一样，一定要带等号 ≥0！",
+      "sympy_check": "SymPy 解 Δ = 0 得边界 m = 6；代入最大整数 m = 6 得 Δ = 0 且首项系数≠0"
+    }
   },
   {
     "kp": "21.6",
     "kp_name": "根与系数关系·韦达定理",
     "section": "解答题",
     "pos": "中档",
-    "stem_txt": "已知 x₁、x₂ 是一元二次方程 x² - 6x + 2 = 0 的两个实数根，不解方程，求：\n（1）x₁² + x₂² 的值；\n（2）1/x₁ + 1/x₂ 的值。",
-    "answer_txt": "(1) 32；(2) 3",
-    "steps": [
-      "① 先检验判别式：Δ = (-6)² - 4×1×(2) = 28 > 0，确认方程有两个不相等的实数根；",
-      "② 写韦达定理（注意符号！）：x₁ + x₂ = -(-6) = 6，x₁·x₂ = 2；",
-      "③ 第（1）问配完全平方：x₁² + x₂² = (x₁ + x₂)² - 2x₁x₂ = (6)² - 2×(2) = 36 - (4) = 32；",
-      "④ 第（2）问通分转化：1/x₁ + 1/x₂ = (x₁ + x₂) / (x₁x₂) = 6 / (2) = 3。"
+    "stem_txt": "已知 x_1、x_2 是方程 x^2 - 6x + 2 = 0 的两个实数根，不解方程，求：\n（1）x_1^2 + x_2^2 的值；\n（2）\\frac{1}{x_1} + \\frac{1}{x_2} 的值。",
+    "stem_tagged": "已知 [c1:x_1、x_2 是方程 x^2 - 6x + 2 = 0 的两个实数根]，不解方程，求：\n（1）[c2:x_1^2 + x_2^2] 的值；\n（2）[c3:\\frac{1}{x_1} + \\frac{1}{x_2}] 的值。",
+    "conditions": [
+      {
+        "id": 1,
+        "text": "x_1、x_2 是一元二次方程 x^2 - 6x + 2 = 0 的两个实数根（a = 1，b = -6，c = 2）"
+      },
+      {
+        "id": 2,
+        "text": "第（1）问所求为两根平方和 x_1^2 + x_2^2（轮换对称式）"
+      },
+      {
+        "id": 3,
+        "text": "第（2）问所求为两根倒数和 \\frac{1}{x_1} + \\frac{1}{x_2}（轮换对称式）"
+      }
     ],
-    "analysis_txt": "① 先检验判别式：Δ = (-6)² - 4×1×(2) = 28 > 0，确认方程有两个不相等的实数根；\n② 写韦达定理（注意符号！）：x₁ + x₂ = -(-6) = 6，x₁·x₂ = 2；\n③ 第（1）问配完全平方：x₁² + x₂² = (x₁ + x₂)² - 2x₁x₂ = (6)² - 2×(2) = 36 - (4) = 32；\n④ 第（2）问通分转化：1/x₁ + 1/x₂ = (x₁ + x₂) / (x₁x₂) = 6 / (2) = 3。\n【易错提醒】使用韦达定理前先验 Δ ≥ 0；最常错的是 x₁ + x₂ = -b/a 丢掉前面的负号！",
-    "pitfalls": "使用韦达定理前先验 Δ ≥ 0；最常错的是 x₁ + x₂ = -b/a 丢掉前面的负号！",
+    "deductions": [
+      {
+        "stage": "第 1 层 · 先验判别式 + 写韦达积木",
+        "from_tags": [
+          "条件1"
+        ],
+        "action": "先验 Δ = (-6)^2 - 4×1×(2) = 28 > 0，再用韦达定理 x_1 + x_2 = -\\frac{b}{a}，x_1 x_2 = \\frac{c}{a}",
+        "yields": "推出新条件 A：x_1 + x_2 = 6，x_1 x_2 = 2",
+        "kp": "21.6",
+        "kp_name": "根与系数关系·韦达定理"
+      },
+      {
+        "stage": "第 2 层 · 推出条件代入（1）完全平方变形",
+        "from_tags": [
+          "新条件A",
+          "条件2"
+        ],
+        "action": "把 x_1^2 + x_2^2 恒等拆成 (x_1 + x_2)^2 - 2x_1 x_2",
+        "yields": "得 (6)^2 - 2×(2) = 36 - (4) = 32",
+        "kp": "21.6",
+        "kp_name": "根与系数关系·韦达定理"
+      },
+      {
+        "stage": "第 3 层 · 推出条件代入（2）通分转化",
+        "from_tags": [
+          "新条件A",
+          "条件3"
+        ],
+        "action": "对两分式通分：\\frac{1}{x_1} + \\frac{1}{x_2} = \\frac{x_1 + x_2}{x_1 x_2}",
+        "yields": "代入得 \\frac{6}{2} = 3",
+        "kp": "21.6",
+        "kp_name": "根与系数关系·韦达定理"
+      }
+    ],
+    "key_point": "题目写明「不解方程」，就是让你把任何对称式全部改写成「x_1 + x_2」和「x_1 x_2」的组合。",
+    "pitfalls": "最容易在 x_1 + x_2 = -\\frac{b}{a} 处忘记前面的负号，直接抄了 b 的符号导致全盘皆错！",
+    "scholar_tips": "遇到求 x_1^2+x_2^2 或者倒数和，根本不用求根公式去硬掰根号！记住口诀「和要变号、积不变号」：直接读出两根和 = 6、两根积 = 2，平方和就背 (和)^2 - 2×积，倒数和就是 \\frac{和}{积}，十秒搞定。",
+    "answer_txt": "(1) 32；(2) 3",
+    "analysis_txt": "【第 1 层 · 先验判别式 + 写韦达积木】先验 Δ = (-6)^2 - 4×1×(2) = 28 > 0，再用韦达定理 x_1 + x_2 = -\\frac{b}{a}，x_1 x_2 = \\frac{c}{a} ⇒ 推出新条件 A：x_1 + x_2 = 6，x_1 x_2 = 2\n【第 2 层 · 推出条件代入（1）完全平方变形】把 x_1^2 + x_2^2 恒等拆成 (x_1 + x_2)^2 - 2x_1 x_2 ⇒ 得 (6)^2 - 2×(2) = 36 - (4) = 32\n【第 3 层 · 推出条件代入（2）通分转化】对两分式通分：\\frac{1}{x_1} + \\frac{1}{x_2} = \\frac{x_1 + x_2}{x_1 x_2} ⇒ 代入得 \\frac{6}{2} = 3\n【破题关键】题目写明「不解方程」，就是让你把任何对称式全部改写成「x_1 + x_2」和「x_1 x_2」的组合。\n【易错提醒】最容易在 x_1 + x_2 = -\\frac{b}{a} 处忘记前面的负号，直接抄了 b 的符号导致全盘皆错！\n【学霸 Tips】遇到求 x_1^2+x_2^2 或者倒数和，根本不用求根公式去硬掰根号！记住口诀「和要变号、积不变号」：直接读出两根和 = 6、两根积 = 2，平方和就背 (和)^2 - 2×积，倒数和就是 \\frac{和}{积}，十秒搞定。",
     "svg_code": "",
     "meta": {
       "type": "21.6_sym",
@@ -420,22 +2398,131 @@
     "difficulty": "中档",
     "num": 23,
     "source_tag": "参数化引擎生成 · 上海八上期末必考（韦达定理对称代数式）",
-    "sympy_check": "SymPy 精确求根代入得 x₁²+x₂²=32, 1/x₁+1/x₂=3"
+    "sympy_check": "SymPy 精确求根代入得 x_1^2 + x_2^2 = 32，\\frac{1}{x_1} + \\frac{1}{x_2} = 3",
+    "kps_used": [
+      {
+        "kp": "21.6",
+        "name": "根与系数关系·韦达定理"
+      }
+    ],
+    "rich_obj": {
+      "stem_tagged": "已知 [c1:x_1、x_2 是方程 x^2 - 6x + 2 = 0 的两个实数根]，不解方程，求：\n（1）[c2:x_1^2 + x_2^2] 的值；\n（2）[c3:\\frac{1}{x_1} + \\frac{1}{x_2}] 的值。",
+      "conditions": [
+        {
+          "id": 1,
+          "text": "x_1、x_2 是一元二次方程 x^2 - 6x + 2 = 0 的两个实数根（a = 1，b = -6，c = 2）"
+        },
+        {
+          "id": 2,
+          "text": "第（1）问所求为两根平方和 x_1^2 + x_2^2（轮换对称式）"
+        },
+        {
+          "id": 3,
+          "text": "第（2）问所求为两根倒数和 \\frac{1}{x_1} + \\frac{1}{x_2}（轮换对称式）"
+        }
+      ],
+      "deductions": [
+        {
+          "stage": "第 1 层 · 先验判别式 + 写韦达积木",
+          "from_tags": [
+            "条件1"
+          ],
+          "action": "先验 Δ = (-6)^2 - 4×1×(2) = 28 > 0，再用韦达定理 x_1 + x_2 = -\\frac{b}{a}，x_1 x_2 = \\frac{c}{a}",
+          "yields": "推出新条件 A：x_1 + x_2 = 6，x_1 x_2 = 2",
+          "kp": "21.6",
+          "kp_name": "根与系数关系·韦达定理"
+        },
+        {
+          "stage": "第 2 层 · 推出条件代入（1）完全平方变形",
+          "from_tags": [
+            "新条件A",
+            "条件2"
+          ],
+          "action": "把 x_1^2 + x_2^2 恒等拆成 (x_1 + x_2)^2 - 2x_1 x_2",
+          "yields": "得 (6)^2 - 2×(2) = 36 - (4) = 32",
+          "kp": "21.6",
+          "kp_name": "根与系数关系·韦达定理"
+        },
+        {
+          "stage": "第 3 层 · 推出条件代入（2）通分转化",
+          "from_tags": [
+            "新条件A",
+            "条件3"
+          ],
+          "action": "对两分式通分：\\frac{1}{x_1} + \\frac{1}{x_2} = \\frac{x_1 + x_2}{x_1 x_2}",
+          "yields": "代入得 \\frac{6}{2} = 3",
+          "kp": "21.6",
+          "kp_name": "根与系数关系·韦达定理"
+        }
+      ],
+      "kps_used": [
+        {
+          "kp": "21.6",
+          "name": "根与系数关系·韦达定理"
+        }
+      ],
+      "key_point": "题目写明「不解方程」，就是让你把任何对称式全部改写成「x_1 + x_2」和「x_1 x_2」的组合。",
+      "pitfalls": "最容易在 x_1 + x_2 = -\\frac{b}{a} 处忘记前面的负号，直接抄了 b 的符号导致全盘皆错！",
+      "scholar_tips": "遇到求 x_1^2+x_2^2 或者倒数和，根本不用求根公式去硬掰根号！记住口诀「和要变号、积不变号」：直接读出两根和 = 6、两根积 = 2，平方和就背 (和)^2 - 2×积，倒数和就是 \\frac{和}{积}，十秒搞定。",
+      "sympy_check": "SymPy 精确求根代入得 x_1^2 + x_2^2 = 32，\\frac{1}{x_1} + \\frac{1}{x_2} = 3"
+    }
   },
   {
     "kp": "21.6",
     "kp_name": "根与系数关系·韦达定理",
     "section": "解答题",
     "pos": "中档",
-    "stem_txt": "已知 x₁、x₂ 是一元二次方程 x² - 6x + 2 = 0 的两个实数根，利用“根的定义降次 + 韦达定理”，求 x₁² - 5x₁ + x₂ 的值。",
-    "answer_txt": "4",
-    "steps": [
-      "① 检验判别式：Δ = (-6)² - 4×1×(2) = 28 > 0，两根存在，且 x₁ + x₂ = 6；",
-      "② 用根的定义给二次项降次：因为 x₁ 是方程的根，所以 x₁²  - 6x₁  + 2 = 0，即 x₁²  - 6x₁ = -2；",
-      "③ 拆项组合：原式 = (x₁²  - 6x₁) + 1(x₁ + x₂) = -2 + 1×(6) = 4。"
+    "stem_txt": "已知 x_1、x_2 是方程 x^2 - 6x + 2 = 0 的两个实数根，利用“根的定义降次 + 韦达定理”，求 x_1^2 - 5x_1 + x_2 的值。",
+    "stem_tagged": "已知 [c1:x_1、x_2 是方程 x^2 - 6x + 2 = 0 的两个实数根]，利用“根的定义降次 + 韦达定理”，求 [c2:x_1^2 - 5x_1 + x_2] 的值。",
+    "conditions": [
+      {
+        "id": 1,
+        "text": "x_1、x_2 均满足方程 x^2 - 6x + 2 = 0，即既可用根代入，又可用韦达定理"
+      },
+      {
+        "id": 2,
+        "text": "目标式 x_1^2 - 5x_1 + x_2 只含 x_1^2 不含 x_2^2，是一个「不对称式」"
+      }
     ],
-    "analysis_txt": "① 检验判别式：Δ = (-6)² - 4×1×(2) = 28 > 0，两根存在，且 x₁ + x₂ = 6；\n② 用根的定义给二次项降次：因为 x₁ 是方程的根，所以 x₁²  - 6x₁  + 2 = 0，即 x₁²  - 6x₁ = -2；\n③ 拆项组合：原式 = (x₁²  - 6x₁) + 1(x₁ + x₂) = -2 + 1×(6) = 4。\n【易错提醒】遇到只含一个根平方（非对称式）时，不要硬凑 x₁²+x₂²，先用方程本身把 x₁² 降成一次，立刻能拼出 x₁ + x₂！",
-    "pitfalls": "遇到只含一个根平方（非对称式）时，不要硬凑 x₁²+x₂²，先用方程本身把 x₁² 降成一次，立刻能拼出 x₁ + x₂！",
+    "deductions": [
+      {
+        "stage": "第 1 层 · 用根的定义把二次降成一次",
+        "from_tags": [
+          "条件1"
+        ],
+        "action": "因为 x_1 是方程的根，代回原方程得 x_1^2  - 6x_1  + 2 = 0",
+        "yields": "推出新条件 A（降次公式）：x_1^2  - 6x_1 = -2",
+        "kp": "21.1",
+        "kp_name": "一元二次方程根的定义"
+      },
+      {
+        "stage": "第 2 层 · 韦达定理备好两根之和",
+        "from_tags": [
+          "条件1"
+        ],
+        "action": "先验 Δ = 28 > 0，再用韦达定理求两根之和",
+        "yields": "推出新条件 B：x_1 + x_2 = 6",
+        "kp": "21.6",
+        "kp_name": "根与系数关系·韦达定理"
+      },
+      {
+        "stage": "第 3 层 · 拆项汇合双条件秒杀",
+        "from_tags": [
+          "新条件A",
+          "新条件B",
+          "条件2"
+        ],
+        "action": "把目标式拆出和原方程一样的前两项：(x_1^2  - 6x_1) + 1(x_1 + x_2)",
+        "yields": "代入得 (-2) + 1×(6) = 4",
+        "kp": "21.6",
+        "kp_name": "根与系数关系·韦达定理"
+      }
+    ],
+    "key_point": "看到只出现一个根的平方（非对称式），立刻用“方程本身”把 x_1^2 打包降成常数，剩下的自动凑出 x_1 + x_2！",
+    "pitfalls": "很多同学死脑筋想硬配 (x_1+x_2)^2，结果越拆越乱；记住：见到单边平方，第一反应永远是「代回原方程降次」！",
+    "scholar_tips": "这题是上海期末最爱考的“降次 + 韦达”组合拳！诀窍就一句话：谁带平方就把它代回原方程换掉，你看把 x_1^2  - 6x_1 整坨换成 -2 之后，剩下的正好是 1(x_1+x_2)，韦达一塞秒出 4！",
+    "answer_txt": "4",
+    "analysis_txt": "【第 1 层 · 用根的定义把二次降成一次】因为 x_1 是方程的根，代回原方程得 x_1^2  - 6x_1  + 2 = 0 ⇒ 推出新条件 A（降次公式）：x_1^2  - 6x_1 = -2\n【第 2 层 · 韦达定理备好两根之和】先验 Δ = 28 > 0，再用韦达定理求两根之和 ⇒ 推出新条件 B：x_1 + x_2 = 6\n【第 3 层 · 拆项汇合双条件秒杀】把目标式拆出和原方程一样的前两项：(x_1^2  - 6x_1) + 1(x_1 + x_2) ⇒ 代入得 (-2) + 1×(6) = 4\n【破题关键】看到只出现一个根的平方（非对称式），立刻用“方程本身”把 x_1^2 打包降成常数，剩下的自动凑出 x_1 + x_2！\n【易错提醒】很多同学死脑筋想硬配 (x_1+x_2)^2，结果越拆越乱；记住：见到单边平方，第一反应永远是「代回原方程降次」！\n【学霸 Tips】这题是上海期末最爱考的“降次 + 韦达”组合拳！诀窍就一句话：谁带平方就把它代回原方程换掉，你看把 x_1^2  - 6x_1 整坨换成 -2 之后，剩下的正好是 1(x_1+x_2)，韦达一塞秒出 4！",
     "svg_code": "",
     "meta": {
       "type": "21.6_reduce",
@@ -449,24 +2536,140 @@
     "difficulty": "压轴",
     "num": 24,
     "source_tag": "参数化引擎生成 · 上海八上期末拔高（根的定义降次 + 韦达定理）",
-    "sympy_check": "SymPy 精确求无理根代入原式化简 = 4（精确相等）"
+    "sympy_check": "SymPy 精确求无理根代入原式化简 = 4（精确相等）",
+    "kps_used": [
+      {
+        "kp": "21.1",
+        "name": "一元二次方程定义与一般形式"
+      },
+      {
+        "kp": "21.6",
+        "name": "根与系数关系·韦达定理"
+      }
+    ],
+    "rich_obj": {
+      "stem_tagged": "已知 [c1:x_1、x_2 是方程 x^2 - 6x + 2 = 0 的两个实数根]，利用“根的定义降次 + 韦达定理”，求 [c2:x_1^2 - 5x_1 + x_2] 的值。",
+      "conditions": [
+        {
+          "id": 1,
+          "text": "x_1、x_2 均满足方程 x^2 - 6x + 2 = 0，即既可用根代入，又可用韦达定理"
+        },
+        {
+          "id": 2,
+          "text": "目标式 x_1^2 - 5x_1 + x_2 只含 x_1^2 不含 x_2^2，是一个「不对称式」"
+        }
+      ],
+      "deductions": [
+        {
+          "stage": "第 1 层 · 用根的定义把二次降成一次",
+          "from_tags": [
+            "条件1"
+          ],
+          "action": "因为 x_1 是方程的根，代回原方程得 x_1^2  - 6x_1  + 2 = 0",
+          "yields": "推出新条件 A（降次公式）：x_1^2  - 6x_1 = -2",
+          "kp": "21.1",
+          "kp_name": "一元二次方程根的定义"
+        },
+        {
+          "stage": "第 2 层 · 韦达定理备好两根之和",
+          "from_tags": [
+            "条件1"
+          ],
+          "action": "先验 Δ = 28 > 0，再用韦达定理求两根之和",
+          "yields": "推出新条件 B：x_1 + x_2 = 6",
+          "kp": "21.6",
+          "kp_name": "根与系数关系·韦达定理"
+        },
+        {
+          "stage": "第 3 层 · 拆项汇合双条件秒杀",
+          "from_tags": [
+            "新条件A",
+            "新条件B",
+            "条件2"
+          ],
+          "action": "把目标式拆出和原方程一样的前两项：(x_1^2  - 6x_1) + 1(x_1 + x_2)",
+          "yields": "代入得 (-2) + 1×(6) = 4",
+          "kp": "21.6",
+          "kp_name": "根与系数关系·韦达定理"
+        }
+      ],
+      "kps_used": [
+        {
+          "kp": "21.1",
+          "name": "一元二次方程定义与一般形式"
+        },
+        {
+          "kp": "21.6",
+          "name": "根与系数关系·韦达定理"
+        }
+      ],
+      "key_point": "看到只出现一个根的平方（非对称式），立刻用“方程本身”把 x_1^2 打包降成常数，剩下的自动凑出 x_1 + x_2！",
+      "pitfalls": "很多同学死脑筋想硬配 (x_1+x_2)^2，结果越拆越乱；记住：见到单边平方，第一反应永远是「代回原方程降次」！",
+      "scholar_tips": "这题是上海期末最爱考的“降次 + 韦达”组合拳！诀窍就一句话：谁带平方就把它代回原方程换掉，你看把 x_1^2  - 6x_1 整坨换成 -2 之后，剩下的正好是 1(x_1+x_2)，韦达一塞秒出 4！",
+      "sympy_check": "SymPy 精确求无理根代入原式化简 = 4（精确相等）"
+    }
   },
   {
     "kp": "21.2",
     "kp_name": "解一元二次方程与实际应用",
     "section": "解答题",
     "pos": "高频",
-    "stem_txt": "某社区有一块长 30 m、宽 20 m 的矩形草坪，计划在草坪内部修筑两条互相垂直、宽度均为 x m 的人行步道（一条平行于长，一条平行于宽），使剩余草坪的面积恰好为 504 m²，求步道的宽度 x。",
-    "answer_txt": "2 m",
-    "steps": [
-      "① 平移拼图化整为零：把两条交叉步道分别平移到矩形的边缘，剩余草坪正好拼成一个长 (30 - x) m、宽 (20 - x) m 的新矩形；",
-      "② 列一元二次方程：(30 - x)(20 - x) = 504；",
-      "③ 整理为一般形式：x² - 50x + 96 = 0；",
-      "④ 因式分解求解：(x - 2)(x - 48) = 0，解得 x₁ = 2，x₂ = 48；",
-      "⑤ 结合实际意义检验：步道宽度须满足 0 < x < 20，故 x₂ = 48 不合题意舍去，步道宽为 2 m。"
+    "stem_txt": "某社区有一块 长 30 m、宽 20 m 的矩形草坪，计划在内部修筑 一横一纵两条宽均为 x m 的垂直步道，使 剩余草坪的面积恰好为 504 m^2，求步道的宽度 x。",
+    "stem_tagged": "某社区有一块 [c1:长 30 m、宽 20 m 的矩形草坪]，计划在内部修筑 [c2:一横一纵两条宽均为 x m 的垂直步道]，使 [c3:剩余草坪的面积恰好为 504 m^2]，求步道的宽度 x。",
+    "conditions": [
+      {
+        "id": 1,
+        "text": "原矩形长 30 m、宽 20 m（因此步道宽 x 必须满足 0 < x < 20）"
+      },
+      {
+        "id": 2,
+        "text": "内部修一横一纵两条等宽 x m 的交叉步道（交叉处若分开减容易多减一次 x^2）"
+      },
+      {
+        "id": 3,
+        "text": "剩余草坪总面积 = 504 m^2"
+      }
     ],
-    "analysis_txt": "① 平移拼图化整为零：把两条交叉步道分别平移到矩形的边缘，剩余草坪正好拼成一个长 (30 - x) m、宽 (20 - x) m 的新矩形；\n② 列一元二次方程：(30 - x)(20 - x) = 504；\n③ 整理为一般形式：x² - 50x + 96 = 0；\n④ 因式分解求解：(x - 2)(x - 48) = 0，解得 x₁ = 2，x₂ = 48；\n⑤ 结合实际意义检验：步道宽度须满足 0 < x < 20，故 x₂ = 48 不合题意舍去，步道宽为 2 m。\n【易错提醒】应用题解出两个正根后，必须写「检验并舍去超出宽度的根」，否则解答题扣步骤分！",
-    "pitfalls": "应用题解出两个正根后，必须写「检验并舍去超出宽度的根」，否则解答题扣步骤分！",
+    "deductions": [
+      {
+        "stage": "第 1 层 · 几何平移巧拼整块矩形",
+        "from_tags": [
+          "条件1",
+          "条件2"
+        ],
+        "action": "把横步道平移到最下边、竖步道平移到最右边，剩余 4 块草坪无缝拼成一个完整新矩形",
+        "yields": "推出新条件 A：剩余草坪新长 = (30 - x) m，新宽 = (20 - x) m",
+        "kp": "21.8",
+        "kp_name": "一元二次方程实际应用"
+      },
+      {
+        "stage": "第 2 层 · 面积相等列方程并因式分解",
+        "from_tags": [
+          "新条件A",
+          "条件3"
+        ],
+        "action": "列方程 (30 - x)(20 - x) = 504 ⇒ 整理为 x^2 - 50x + 96 = 0",
+        "yields": "推出新条件 B：十字相乘 (x - 2)(x - 48) = 0 ⇒ x_1 = 2，x_2 = 48",
+        "kp": "21.2",
+        "kp_name": "解一元二次方程（因式分解法）"
+      },
+      {
+        "stage": "第 3 层 · 结合现实边界舍去不合题意之根",
+        "from_tags": [
+          "条件1",
+          "新条件B"
+        ],
+        "action": "检验步道宽必须小于草坪原宽 20 m，比较两根大小",
+        "yields": "x_2 = 48 > 20（超出草坪宽度，舍去），唯一正解 x = 2 m",
+        "kp": "21.8",
+        "kp_name": "一元二次方程实际应用"
+      }
+    ],
+    "key_point": "「把路挤到边上去」——平移后彻底绕开十字路口重叠面积 x^2 的重复扣除，一步写出 ({L}-x)({W}-x) = S！",
+    "pitfalls": "两大扣分重灾区：① 用总面积减去横路和竖路时忘了加回重叠的 x^2；② 算出两个正根后忘了写「检验并舍去大于宽的根」！",
+    "scholar_tips": "修路题记住四个字「路挤到边」！想象把横竖两条路推到草坪最边角，剩下的草坪就是一整块长 30-x、宽 20-x 的大矩形，方程一行写完。解完两个正数别高兴太早，看一眼宽才 20 米，48 米的路比草坪还宽，划掉它就拿满分！",
+    "answer_txt": "2 m",
+    "analysis_txt": "【第 1 层 · 几何平移巧拼整块矩形】把横步道平移到最下边、竖步道平移到最右边，剩余 4 块草坪无缝拼成一个完整新矩形 ⇒ 推出新条件 A：剩余草坪新长 = (30 - x) m，新宽 = (20 - x) m\n【第 2 层 · 面积相等列方程并因式分解】列方程 (30 - x)(20 - x) = 504 ⇒ 整理为 x^2 - 50x + 96 = 0 ⇒ 推出新条件 B：十字相乘 (x - 2)(x - 48) = 0 ⇒ x_1 = 2，x_2 = 48\n【第 3 层 · 结合现实边界舍去不合题意之根】检验步道宽必须小于草坪原宽 20 m，比较两根大小 ⇒ x_2 = 48 > 20（超出草坪宽度，舍去），唯一正解 x = 2 m\n【破题关键】「把路挤到边上去」——平移后彻底绕开十字路口重叠面积 x^2 的重复扣除，一步写出 ({L}-x)({W}-x) = S！\n【易错提醒】两大扣分重灾区：① 用总面积减去横路和竖路时忘了加回重叠的 x^2；② 算出两个正根后忘了写「检验并舍去大于宽的根」！\n【学霸 Tips】修路题记住四个字「路挤到边」！想象把横竖两条路推到草坪最边角，剩下的草坪就是一整块长 30-x、宽 20-x 的大矩形，方程一行写完。解完两个正数别高兴太早，看一眼宽才 20 米，48 米的路比草坪还宽，划掉它就拿满分！",
     "svg_code": "",
     "meta": {
       "type": "21.2_rect_road",
@@ -481,24 +2684,145 @@
     "difficulty": "基础高频",
     "num": 21,
     "source_tag": "参数化引擎生成 · 上海八上期末高频应用（平移拼图 + 舍去增根）",
-    "sympy_check": "SymPy 解得两根 [2, 48]；48 > 宽20 严格舍去，唯一正解 x=2"
+    "sympy_check": "SymPy 解得两根 [2, 48]；48 > 宽 20 严格舍去，唯一正解 x = 2",
+    "kps_used": [
+      {
+        "kp": "21.8",
+        "name": "一元二次方程实际应用"
+      },
+      {
+        "kp": "21.2",
+        "name": "解一元二次方程·因式分解法"
+      }
+    ],
+    "rich_obj": {
+      "stem_tagged": "某社区有一块 [c1:长 30 m、宽 20 m 的矩形草坪]，计划在内部修筑 [c2:一横一纵两条宽均为 x m 的垂直步道]，使 [c3:剩余草坪的面积恰好为 504 m^2]，求步道的宽度 x。",
+      "conditions": [
+        {
+          "id": 1,
+          "text": "原矩形长 30 m、宽 20 m（因此步道宽 x 必须满足 0 < x < 20）"
+        },
+        {
+          "id": 2,
+          "text": "内部修一横一纵两条等宽 x m 的交叉步道（交叉处若分开减容易多减一次 x^2）"
+        },
+        {
+          "id": 3,
+          "text": "剩余草坪总面积 = 504 m^2"
+        }
+      ],
+      "deductions": [
+        {
+          "stage": "第 1 层 · 几何平移巧拼整块矩形",
+          "from_tags": [
+            "条件1",
+            "条件2"
+          ],
+          "action": "把横步道平移到最下边、竖步道平移到最右边，剩余 4 块草坪无缝拼成一个完整新矩形",
+          "yields": "推出新条件 A：剩余草坪新长 = (30 - x) m，新宽 = (20 - x) m",
+          "kp": "21.8",
+          "kp_name": "一元二次方程实际应用"
+        },
+        {
+          "stage": "第 2 层 · 面积相等列方程并因式分解",
+          "from_tags": [
+            "新条件A",
+            "条件3"
+          ],
+          "action": "列方程 (30 - x)(20 - x) = 504 ⇒ 整理为 x^2 - 50x + 96 = 0",
+          "yields": "推出新条件 B：十字相乘 (x - 2)(x - 48) = 0 ⇒ x_1 = 2，x_2 = 48",
+          "kp": "21.2",
+          "kp_name": "解一元二次方程（因式分解法）"
+        },
+        {
+          "stage": "第 3 层 · 结合现实边界舍去不合题意之根",
+          "from_tags": [
+            "条件1",
+            "新条件B"
+          ],
+          "action": "检验步道宽必须小于草坪原宽 20 m，比较两根大小",
+          "yields": "x_2 = 48 > 20（超出草坪宽度，舍去），唯一正解 x = 2 m",
+          "kp": "21.8",
+          "kp_name": "一元二次方程实际应用"
+        }
+      ],
+      "kps_used": [
+        {
+          "kp": "21.8",
+          "name": "一元二次方程实际应用"
+        },
+        {
+          "kp": "21.2",
+          "name": "解一元二次方程·因式分解法"
+        }
+      ],
+      "key_point": "「把路挤到边上去」——平移后彻底绕开十字路口重叠面积 x^2 的重复扣除，一步写出 ({L}-x)({W}-x) = S！",
+      "pitfalls": "两大扣分重灾区：① 用总面积减去横路和竖路时忘了加回重叠的 x^2；② 算出两个正根后忘了写「检验并舍去大于宽的根」！",
+      "scholar_tips": "修路题记住四个字「路挤到边」！想象把横竖两条路推到草坪最边角，剩下的草坪就是一整块长 30-x、宽 20-x 的大矩形，方程一行写完。解完两个正数别高兴太早，看一眼宽才 20 米，48 米的路比草坪还宽，划掉它就拿满分！",
+      "sympy_check": "SymPy 解得两根 [2, 48]；48 > 宽 20 严格舍去，唯一正解 x = 2"
+    }
   },
   {
     "kp": "21.2",
     "kp_name": "解一元二次方程与实际应用",
     "section": "解答题",
     "pos": "高频",
-    "stem_txt": "某社区有一块长 32 m、宽 18 m 的矩形草坪，计划在草坪内部修筑两条互相垂直、宽度均为 x m 的人行步道（一条平行于长，一条平行于宽），使剩余草坪的面积恰好为 480 m²，求步道的宽度 x。",
-    "answer_txt": "2 m",
-    "steps": [
-      "① 平移拼图化整为零：把两条交叉步道分别平移到矩形的边缘，剩余草坪正好拼成一个长 (32 - x) m、宽 (18 - x) m 的新矩形；",
-      "② 列一元二次方程：(32 - x)(18 - x) = 480；",
-      "③ 整理为一般形式：x² - 50x + 96 = 0；",
-      "④ 因式分解求解：(x - 2)(x - 48) = 0，解得 x₁ = 2，x₂ = 48；",
-      "⑤ 结合实际意义检验：步道宽度须满足 0 < x < 18，故 x₂ = 48 不合题意舍去，步道宽为 2 m。"
+    "stem_txt": "某社区有一块 长 32 m、宽 18 m 的矩形草坪，计划在内部修筑 一横一纵两条宽均为 x m 的垂直步道，使 剩余草坪的面积恰好为 480 m^2，求步道的宽度 x。",
+    "stem_tagged": "某社区有一块 [c1:长 32 m、宽 18 m 的矩形草坪]，计划在内部修筑 [c2:一横一纵两条宽均为 x m 的垂直步道]，使 [c3:剩余草坪的面积恰好为 480 m^2]，求步道的宽度 x。",
+    "conditions": [
+      {
+        "id": 1,
+        "text": "原矩形长 32 m、宽 18 m（因此步道宽 x 必须满足 0 < x < 18）"
+      },
+      {
+        "id": 2,
+        "text": "内部修一横一纵两条等宽 x m 的交叉步道（交叉处若分开减容易多减一次 x^2）"
+      },
+      {
+        "id": 3,
+        "text": "剩余草坪总面积 = 480 m^2"
+      }
     ],
-    "analysis_txt": "① 平移拼图化整为零：把两条交叉步道分别平移到矩形的边缘，剩余草坪正好拼成一个长 (32 - x) m、宽 (18 - x) m 的新矩形；\n② 列一元二次方程：(32 - x)(18 - x) = 480；\n③ 整理为一般形式：x² - 50x + 96 = 0；\n④ 因式分解求解：(x - 2)(x - 48) = 0，解得 x₁ = 2，x₂ = 48；\n⑤ 结合实际意义检验：步道宽度须满足 0 < x < 18，故 x₂ = 48 不合题意舍去，步道宽为 2 m。\n【易错提醒】应用题解出两个正根后，必须写「检验并舍去超出宽度的根」，否则解答题扣步骤分！",
-    "pitfalls": "应用题解出两个正根后，必须写「检验并舍去超出宽度的根」，否则解答题扣步骤分！",
+    "deductions": [
+      {
+        "stage": "第 1 层 · 几何平移巧拼整块矩形",
+        "from_tags": [
+          "条件1",
+          "条件2"
+        ],
+        "action": "把横步道平移到最下边、竖步道平移到最右边，剩余 4 块草坪无缝拼成一个完整新矩形",
+        "yields": "推出新条件 A：剩余草坪新长 = (32 - x) m，新宽 = (18 - x) m",
+        "kp": "21.8",
+        "kp_name": "一元二次方程实际应用"
+      },
+      {
+        "stage": "第 2 层 · 面积相等列方程并因式分解",
+        "from_tags": [
+          "新条件A",
+          "条件3"
+        ],
+        "action": "列方程 (32 - x)(18 - x) = 480 ⇒ 整理为 x^2 - 50x + 96 = 0",
+        "yields": "推出新条件 B：十字相乘 (x - 2)(x - 48) = 0 ⇒ x_1 = 2，x_2 = 48",
+        "kp": "21.2",
+        "kp_name": "解一元二次方程（因式分解法）"
+      },
+      {
+        "stage": "第 3 层 · 结合现实边界舍去不合题意之根",
+        "from_tags": [
+          "条件1",
+          "新条件B"
+        ],
+        "action": "检验步道宽必须小于草坪原宽 18 m，比较两根大小",
+        "yields": "x_2 = 48 > 18（超出草坪宽度，舍去），唯一正解 x = 2 m",
+        "kp": "21.8",
+        "kp_name": "一元二次方程实际应用"
+      }
+    ],
+    "key_point": "「把路挤到边上去」——平移后彻底绕开十字路口重叠面积 x^2 的重复扣除，一步写出 ({L}-x)({W}-x) = S！",
+    "pitfalls": "两大扣分重灾区：① 用总面积减去横路和竖路时忘了加回重叠的 x^2；② 算出两个正根后忘了写「检验并舍去大于宽的根」！",
+    "scholar_tips": "修路题记住四个字「路挤到边」！想象把横竖两条路推到草坪最边角，剩下的草坪就是一整块长 32-x、宽 18-x 的大矩形，方程一行写完。解完两个正数别高兴太早，看一眼宽才 18 米，48 米的路比草坪还宽，划掉它就拿满分！",
+    "answer_txt": "2 m",
+    "analysis_txt": "【第 1 层 · 几何平移巧拼整块矩形】把横步道平移到最下边、竖步道平移到最右边，剩余 4 块草坪无缝拼成一个完整新矩形 ⇒ 推出新条件 A：剩余草坪新长 = (32 - x) m，新宽 = (18 - x) m\n【第 2 层 · 面积相等列方程并因式分解】列方程 (32 - x)(18 - x) = 480 ⇒ 整理为 x^2 - 50x + 96 = 0 ⇒ 推出新条件 B：十字相乘 (x - 2)(x - 48) = 0 ⇒ x_1 = 2，x_2 = 48\n【第 3 层 · 结合现实边界舍去不合题意之根】检验步道宽必须小于草坪原宽 18 m，比较两根大小 ⇒ x_2 = 48 > 18（超出草坪宽度，舍去），唯一正解 x = 2 m\n【破题关键】「把路挤到边上去」——平移后彻底绕开十字路口重叠面积 x^2 的重复扣除，一步写出 ({L}-x)({W}-x) = S！\n【易错提醒】两大扣分重灾区：① 用总面积减去横路和竖路时忘了加回重叠的 x^2；② 算出两个正根后忘了写「检验并舍去大于宽的根」！\n【学霸 Tips】修路题记住四个字「路挤到边」！想象把横竖两条路推到草坪最边角，剩下的草坪就是一整块长 32-x、宽 18-x 的大矩形，方程一行写完。解完两个正数别高兴太早，看一眼宽才 18 米，48 米的路比草坪还宽，划掉它就拿满分！",
     "svg_code": "",
     "meta": {
       "type": "21.2_rect_road",
@@ -513,6 +2837,82 @@
     "difficulty": "基础高频",
     "num": 22,
     "source_tag": "参数化引擎生成 · 上海八上期末高频应用（平移拼图 + 舍去增根）",
-    "sympy_check": "SymPy 解得两根 [2, 48]；48 > 宽18 严格舍去，唯一正解 x=2"
+    "sympy_check": "SymPy 解得两根 [2, 48]；48 > 宽 18 严格舍去，唯一正解 x = 2",
+    "kps_used": [
+      {
+        "kp": "21.8",
+        "name": "一元二次方程实际应用"
+      },
+      {
+        "kp": "21.2",
+        "name": "解一元二次方程·因式分解法"
+      }
+    ],
+    "rich_obj": {
+      "stem_tagged": "某社区有一块 [c1:长 32 m、宽 18 m 的矩形草坪]，计划在内部修筑 [c2:一横一纵两条宽均为 x m 的垂直步道]，使 [c3:剩余草坪的面积恰好为 480 m^2]，求步道的宽度 x。",
+      "conditions": [
+        {
+          "id": 1,
+          "text": "原矩形长 32 m、宽 18 m（因此步道宽 x 必须满足 0 < x < 18）"
+        },
+        {
+          "id": 2,
+          "text": "内部修一横一纵两条等宽 x m 的交叉步道（交叉处若分开减容易多减一次 x^2）"
+        },
+        {
+          "id": 3,
+          "text": "剩余草坪总面积 = 480 m^2"
+        }
+      ],
+      "deductions": [
+        {
+          "stage": "第 1 层 · 几何平移巧拼整块矩形",
+          "from_tags": [
+            "条件1",
+            "条件2"
+          ],
+          "action": "把横步道平移到最下边、竖步道平移到最右边，剩余 4 块草坪无缝拼成一个完整新矩形",
+          "yields": "推出新条件 A：剩余草坪新长 = (32 - x) m，新宽 = (18 - x) m",
+          "kp": "21.8",
+          "kp_name": "一元二次方程实际应用"
+        },
+        {
+          "stage": "第 2 层 · 面积相等列方程并因式分解",
+          "from_tags": [
+            "新条件A",
+            "条件3"
+          ],
+          "action": "列方程 (32 - x)(18 - x) = 480 ⇒ 整理为 x^2 - 50x + 96 = 0",
+          "yields": "推出新条件 B：十字相乘 (x - 2)(x - 48) = 0 ⇒ x_1 = 2，x_2 = 48",
+          "kp": "21.2",
+          "kp_name": "解一元二次方程（因式分解法）"
+        },
+        {
+          "stage": "第 3 层 · 结合现实边界舍去不合题意之根",
+          "from_tags": [
+            "条件1",
+            "新条件B"
+          ],
+          "action": "检验步道宽必须小于草坪原宽 18 m，比较两根大小",
+          "yields": "x_2 = 48 > 18（超出草坪宽度，舍去），唯一正解 x = 2 m",
+          "kp": "21.8",
+          "kp_name": "一元二次方程实际应用"
+        }
+      ],
+      "kps_used": [
+        {
+          "kp": "21.8",
+          "name": "一元二次方程实际应用"
+        },
+        {
+          "kp": "21.2",
+          "name": "解一元二次方程·因式分解法"
+        }
+      ],
+      "key_point": "「把路挤到边上去」——平移后彻底绕开十字路口重叠面积 x^2 的重复扣除，一步写出 ({L}-x)({W}-x) = S！",
+      "pitfalls": "两大扣分重灾区：① 用总面积减去横路和竖路时忘了加回重叠的 x^2；② 算出两个正根后忘了写「检验并舍去大于宽的根」！",
+      "scholar_tips": "修路题记住四个字「路挤到边」！想象把横竖两条路推到草坪最边角，剩下的草坪就是一整块长 32-x、宽 18-x 的大矩形，方程一行写完。解完两个正数别高兴太早，看一眼宽才 18 米，48 米的路比草坪还宽，划掉它就拿满分！",
+      "sympy_check": "SymPy 解得两根 [2, 48]；48 > 宽 18 严格舍去，唯一正解 x = 2"
+    }
   }
 ]

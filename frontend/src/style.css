@@ -21,12 +21,105 @@ body {
   opacity: 0;
 }
 
-/* 数学公式里的根号与分数（兼容原项目生成的文本/HTML片段） */
+/* 印刷级数学公式（零外网 CDN，离线与 A4 打印均 100% 完整展示上下分式与真根号顶线） */
 .math-text {
   white-space: pre-wrap;
   word-break: break-word;
   line-height: 1.85;
 }
+.math-rich {
+  line-height: 2.15;
+  overflow: visible;
+}
+.m-frac {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  vertical-align: middle;
+  margin: 0 3px;
+  line-height: 1.15;
+  font-size: 0.92em;
+}
+.m-frac > .m-num {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0 5px 2px;
+  border-bottom: 1.35px solid currentColor;
+  text-align: center;
+  white-space: nowrap;
+}
+.m-frac > .m-den {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 2px 5px 0;
+  text-align: center;
+  white-space: nowrap;
+}
+.m-sqrt {
+  display: inline-flex;
+  align-items: stretch;
+  vertical-align: middle;
+  margin: 2px 3px 0;
+  line-height: 1.35;
+}
+.m-sqrt-hook {
+  width: 11px;
+  flex-shrink: 0;
+  overflow: visible;
+  display: block;
+}
+.m-sqrt-body {
+  display: inline-block;
+  border-top: 1.45px solid currentColor;
+  padding: 4px 5px 1px 2px;
+  margin-left: -0.5px;
+  white-space: nowrap;
+}
+.m-sup {
+  font-size: 0.72em;
+  vertical-align: 0.42em;
+  line-height: 0;
+  margin-left: 0.5px;
+}
+.m-sub {
+  font-size: 0.72em;
+  vertical-align: -0.22em;
+  line-height: 0;
+  margin-left: 0.5px;
+}
+.cond-tag {
+  display: inline-block;
+  vertical-align: middle;
+  padding: 2px 6px 3px;
+  border-radius: 7px;
+  font-weight: 600;
+  margin: 2px 2px;
+  line-height: 1.5;
+}
+.cond-c1 { background: #e6f6ee; color: #14533c; border-bottom: 2px solid #1f6f54; }
+.cond-c2 { background: #e8f1ff; color: #1e40af; border-bottom: 2px solid #2563eb; }
+.cond-c3 { background: #fef2f2; color: #991b1b; border-bottom: 2px solid #dc2626; }
+.cond-c4 { background: #f3e8ff; color: #6b21a8; border-bottom: 2px solid #9333ea; }
+.cond-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 9999px;
+  font-size: 10px;
+  font-weight: 800;
+  color: #fff;
+  vertical-align: super;
+  margin-left: 2px;
+  line-height: 1;
+}
+.cond-c1 .cond-num { background: #1f6f54; }
+.cond-c2 .cond-num { background: #2563eb; }
+.cond-c3 .cond-num { background: #dc2626; }
+.cond-c4 .cond-num { background: #9333ea; }
 
 ::-webkit-scrollbar {
   width: 7px;

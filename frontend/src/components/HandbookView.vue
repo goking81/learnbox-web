@@ -1,6 +1,8 @@
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
 import { api } from '../api'
+import { renderMathHtml } from '../utils/mathFmt'
+import QuestionOnionCard from './QuestionOnionCard.vue'
 
 const props = defineProps({
   curriculumKey: String,
@@ -264,17 +266,23 @@ onMounted(loadList)
               alt="原卷真题"
             />
           </div>
-          <div v-else-if="q.stem_txt" class="p-3 rounded-lg border border-[#dfe6e1] bg-white text-xs md:text-sm text-[#17261f] leading-relaxed math-text whitespace-pre-wrap">
-            {{ q.stem_txt }}
-          </div>
+          <div
+            v-else-if="q.rich?.stem_tagged || q.stem_txt"
+            class="p-3 rounded-lg border border-[#dfe6e1] bg-white text-xs md:text-sm text-[#17261f] math-rich"
+            v-html="renderMathHtml(q.rich?.stem_tagged || q.stem_txt)"
+          ></div>
           <div v-if="q.svg_code" class="py-1" v-html="q.svg_code"></div>
 
-          <details class="text-xs">
+          <QuestionOnionCard
+            v-if="q.rich?.deductions?.length"
+            :rich="q.rich"
+            :answer-txt="q.answer_txt"
+            @jump-kp="loadDetail"
+          />
+          <details v-else class="text-xs">
             <summary class="cursor-pointer text-[#2563eb] font-semibold select-none">查看答案与分步解析</summary>
             <div class="mt-2 space-y-2">
-              <div v-if="q.answer_safe || q.answer_txt" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 font-semibold">
-                答案：{{ q.answer_safe || q.answer_txt }}
-              </div>
+              <div v-if="q.answer_safe || q.answer_txt" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 font-semibold math-rich" v-html="'答案：' + renderMathHtml(q.answer_safe || q.answer_txt)"></div>
               <img
                 v-for="su in q.sol_images"
                 :key="su"
@@ -284,9 +292,7 @@ onMounted(loadList)
                 class="w-full rounded-lg border border-[#dfe6e1] bg-white cursor-zoom-in"
                 alt="答案与解析"
               />
-              <div v-if="!q.sol_images.length && q.analysis_txt" class="p-2.5 rounded-lg bg-white border border-[#e6ece8] text-[#475569] leading-relaxed whitespace-pre-wrap">
-                {{ q.analysis_txt }}
-              </div>
+              <div v-if="!q.sol_images.length && q.analysis_txt" class="p-2.5 rounded-lg bg-white border border-[#e6ece8] text-[#475569] math-rich" v-html="renderMathHtml(q.analysis_txt)"></div>
             </div>
           </details>
 
@@ -323,15 +329,13 @@ onMounted(loadList)
               {{ genBusy ? '出题中…' : (genItem ? '再换一道 ↻' : '现出一道新题 →') }}
             </button>
           </div>
-          <div v-if="genItem" class="p-3 rounded-lg bg-white border border-blue-100 space-y-2 text-xs">
-            <div class="text-[#17261f] leading-relaxed whitespace-pre-wrap">{{ genItem.stem_txt }}</div>
-            <details>
-              <summary class="cursor-pointer text-blue-700 font-semibold select-none">核对答案与八上零超纲步骤</summary>
-              <div class="mt-2 space-y-1.5">
-                <div class="px-2.5 py-1 rounded bg-emerald-50 text-emerald-800 font-semibold">答案：{{ genItem.answer_txt }}</div>
-                <div class="text-[#475569] leading-relaxed whitespace-pre-wrap">{{ genItem.analysis_txt }}</div>
-              </div>
-            </details>
+          <div v-if="genItem" class="p-3 rounded-lg bg-white border border-blue-100 space-y-2.5 text-xs">
+            <div class="text-[#17261f] math-rich" v-html="renderMathHtml(genItem.stem_tagged || genItem.stem_txt)"></div>
+            <QuestionOnionCard
+              :rich="genItem"
+              :answer-txt="genItem.answer_txt"
+              @jump-kp="loadDetail"
+            />
           </div>
         </div>
 

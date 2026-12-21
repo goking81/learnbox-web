@@ -151,19 +151,21 @@ def apply_pack_file(pack_db_path: Path, expected_sha256: str = "") -> Dict[str, 
             conn.execute(
                 """INSERT INTO questions
                 (qid, curriculum_key, subject, kp, kp_name, year, exam, section, pos, num,
-                 stem_txt, analysis_txt, answer_txt, svg_code, q_images_json, sol_images_json, raw_images_json)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 stem_txt, analysis_txt, answer_txt, svg_code, rich_json, q_images_json, sol_images_json, raw_images_json)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(qid) DO UPDATE SET
                   kp=excluded.kp, kp_name=excluded.kp_name, year=excluded.year, exam=excluded.exam,
                   section=excluded.section, pos=excluded.pos, num=excluded.num,
                   stem_txt=excluded.stem_txt, analysis_txt=excluded.analysis_txt,
                   answer_txt=excluded.answer_txt, svg_code=excluded.svg_code,
+                  rich_json=excluded.rich_json,
                   q_images_json=excluded.q_images_json,
                   sol_images_json=excluded.sol_images_json, raw_images_json=excluded.raw_images_json""",
                 (
                     q["qid"], q["curriculum_key"], q["subject"], q["kp"], q["kp_name"],
                     q["year"], q["exam"], q["section"], q["pos"], q["num"],
                     q["stem_txt"], q["analysis_txt"], q["answer_txt"], q.get("svg_code", ""),
+                    q.get("rich_json", ""),
                     q["q_images_json"], q["sol_images_json"], q["raw_images_json"],
                 ),
             )

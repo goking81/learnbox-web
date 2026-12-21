@@ -119,6 +119,15 @@ def _format_question(row, pack_key: Optional[str] = None) -> Dict[str, Any]:
     ans = decrypt_field(d.get("answer_txt") or "", pack_key)
     analysis = decrypt_field(d.get("analysis_txt") or "", pack_key)
     svg_code = decrypt_field(d.get("svg_code") or "", pack_key)
+    rich_raw = decrypt_field(d.get("rich_json") or "", pack_key)
+    rich_obj = None
+    if rich_raw:
+        try:
+            parsed = json.loads(rich_raw)
+            if isinstance(parsed, dict) and parsed.get("deductions"):
+                rich_obj = parsed
+        except Exception:
+            rich_obj = None
     return {
         "qid": d["qid"],
         "kp": d["kp"],
@@ -132,6 +141,7 @@ def _format_question(row, pack_key: Optional[str] = None) -> Dict[str, Any]:
         "sol_images": sol_imgs,
         "stem_txt": stem,
         "svg_code": svg_code,
+        "rich": rich_obj,
         "answer_safe": ans if answer_text_safe(ans) else "",
         "answer_txt": ans,
         "analysis_txt": analysis,

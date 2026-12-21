@@ -74,6 +74,7 @@ CREATE TABLE IF NOT EXISTS questions (
     analysis_txt TEXT NOT NULL DEFAULT '',
     answer_txt TEXT NOT NULL DEFAULT '',
     svg_code TEXT NOT NULL DEFAULT '',
+    rich_json TEXT NOT NULL DEFAULT '',
     q_images_json TEXT NOT NULL DEFAULT '[]',
     sol_images_json TEXT NOT NULL DEFAULT '[]',
     raw_images_json TEXT NOT NULL DEFAULT '[]'
@@ -216,15 +217,17 @@ def build_pack(version: str = "1.1.0") -> None:
 
             if not is_free_q:
                 enc_q_cnt += 1
+            rich_str = json.dumps(q.get("rich_obj") or {}, ensure_ascii=False)
             dst.execute(
                 """INSERT INTO questions
                 (qid, curriculum_key, subject, kp, kp_name, year, exam, section, pos, num,
-                 stem_txt, analysis_txt, answer_txt, svg_code, q_images_json, sol_images_json, raw_images_json)
-                VALUES (?, 'sh-hujiao-8a', '数学', ?, ?, '2025', ?, ?, ?, ?, ?, ?, ?, ?, '[]', '[]', '[]')""",
+                 stem_txt, analysis_txt, answer_txt, svg_code, rich_json, q_images_json, sol_images_json, raw_images_json)
+                VALUES (?, 'sh-hujiao-8a', '数学', ?, ?, '2025', ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', '[]', '[]')""",
                 (
                     q["qid"], q["kp"], q["kp_name"], q.get("source_tag", "上海八上期末题型重构母题"),
                     q["section"], q["pos"], q["num"],
-                    _eq(q["stem_txt"]), _eq(q["analysis_txt"]), _eq(q["answer_txt"]), _eq(q.get("svg_code", "")),
+                    _eq(q["stem_txt"]), _eq(q["analysis_txt"]), _eq(q["answer_txt"]),
+                    _eq(q.get("svg_code", "")), _eq(rich_str),
                 ),
             )
 
