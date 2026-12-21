@@ -97,6 +97,7 @@ $pyiArgs = @(
     '--hidden-import', 'pack_crypto',
     '--hidden-import', 'pack_manager',
     '--hidden-import', 'math_engine',
+    '--hidden-import', 'math_fmt',
     (Join-Path $Root 'desktop\desktop_main.py')
 )
 
@@ -115,8 +116,9 @@ if (Test-Path (Join-Path $Root 'packs\pack_manifest.json')) {
     Copy-Item -Force (Join-Path $Root 'packs\pack_manifest.json') (Join-Path $OutPacks 'pack_manifest.json')
 }
 
+$AppVer = 'v1.1.1'
 $readme = @"
-学径 LearnBox · 离线学习工作台（Windows 绿色便携版 v1.0.0）
+学径 LearnBox · 离线学习工作台（Windows 绿色便携版 $AppVer）
 ============================================================
 
 一、如何启动
@@ -143,7 +145,7 @@ $ExePath = Join-Path $OutFolder "$AppName.exe"
 $TotalMB = [math]::Round(((Get-ChildItem -Recurse $OutFolder | Measure-Object -Property Length -Sum).Sum / 1MB), 1)
 
 # 压缩便携 ZIP 并计算 SHA-256 信任校验单（便于 VirusTotal 扫描与三大杀软白名单申诉）
-$ZipPath = Join-Path $DistDir "$AppName-v1.1.0-win64.zip"
+$ZipPath = Join-Path $DistDir "$AppName-$AppVer-win64.zip"
 if (Test-Path $ZipPath) { Remove-Item -Force $ZipPath }
 Compress-Archive -Path $OutFolder -DestinationPath $ZipPath -CompressionLevel Optimal
 $ZipMB = [math]::Round((Get-Item $ZipPath).Length / 1MB, 1)
@@ -153,13 +155,13 @@ $ZipSha  = (Get-FileHash -Path $ZipPath -Algorithm SHA256).Hash.ToLower()
 $PackSha = (Get-FileHash -Path (Join-Path $OutPacks 'pack_sh_8a_math.db') -Algorithm SHA256).Hash.ToLower()
 
 $verifyTxt = @"
-学径 LearnBox · 发版透明度与杀软白名单校验单（v1.1.0）
+学径 LearnBox · 发版透明度与杀软白名单校验单（$AppVer）
 ============================================================
 构建时间：$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')
-架构说明：PyInstaller --onedir 绿色便携壳 + AES-256-GCM 混合防破解资料包（0 第三方扫描图）
+架构说明：PyInstaller --onedir 绿色便携壳 + AES-256-GCM 混合防破解资料包（0 第三方扫描图）+ 全站印刷级根号/分式渲染
 
 【一、官网下载页可直接公示的 SHA-256 校验值】
-- 压缩包 (学径LearnBox-v1.1.0-win64.zip, $ZipMB MB):
+- 压缩包 ($AppName-$AppVer-win64.zip, $ZipMB MB):
   $ZipSha
 - 主程序 (学径LearnBox.exe):
   $ExeSha
