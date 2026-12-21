@@ -8,7 +8,7 @@ const props = defineProps({
   studentId: Number,
   aiConfigured: Boolean,
 })
-const emit = defineEmits(['close', 'done', 'go-settings'])
+const emit = defineEmits(['close', 'done', 'go-settings', 'open-license'])
 
 const step = ref(1) // 1 上传 -> 2 识别与确认 -> 3 完成
 const examTitle = ref('')
@@ -282,9 +282,14 @@ onUnmounted(stopPoll)
 
         <div v-if="errMsg" class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex flex-wrap items-center justify-between gap-2">
           <span>⚠️ {{ errMsg }}</span>
-          <button v-if="!aiConfigured" @click="closeSelf(); emit('go-settings')" class="px-2.5 py-1 rounded-lg bg-[#1f6f54] text-white font-semibold cursor-pointer">
-            去配置 API →
-          </button>
+          <div class="flex gap-2">
+            <button v-if="errMsg.includes('激活') || errMsg.includes('免费')" @click="closeSelf(); emit('open-license')" class="px-2.5 py-1 rounded-lg bg-[#1f6f54] text-white font-semibold cursor-pointer">
+              🔑 立即解锁完整版 →
+            </button>
+            <button v-if="!aiConfigured" @click="closeSelf(); emit('go-settings')" class="px-2.5 py-1 rounded-lg border border-[#1f6f54] text-[#1f6f54] font-semibold cursor-pointer">
+              去配置 API →
+            </button>
+          </div>
         </div>
 
         <!-- Step 1: 手机直拍 + 局域网二维码 -->

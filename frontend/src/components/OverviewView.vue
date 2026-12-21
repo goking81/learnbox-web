@@ -2,7 +2,7 @@
 defineProps({
   data: Object,
 })
-const emit = defineEmits(['navigate', 'jump-kp', 'open-upload', 'switch-student'])
+const emit = defineEmits(['navigate', 'jump-kp', 'open-upload', 'open-license', 'switch-student'])
 </script>
 
 <template>
@@ -149,11 +149,12 @@ const emit = defineEmits(['navigate', 'jump-kp', 'open-upload', 'switch-student'
                   :key="k.kp"
                   @click="emit('jump-kp', k.kp)"
                   class="text-xs px-2.5 py-1.5 rounded-lg border bg-white hover:border-[#1f6f54] flex items-center gap-1.5 transition cursor-pointer"
-                  :class="k.mistake_count ? 'border-red-200' : 'border-[#dfe6e1]'"
+                  :class="k.mistake_count ? 'border-red-200' : (k.locked ? 'border-[#e6ece8] opacity-70' : 'border-[#dfe6e1]')"
                 >
                   <span class="font-mono font-bold text-[#1f6f54]">{{ k.kp }}</span>
                   <span>{{ k.name }}</span>
-                  <span v-if="k.mistake_count" class="px-1.5 py-0.2 rounded bg-red-50 text-red-600 text-[11px] font-semibold">
+                  <span v-if="k.locked" class="text-[11px] text-[#9aa8a0]" title="完整版解锁">🔒</span>
+                  <span v-else-if="k.mistake_count" class="px-1.5 py-0.2 rounded bg-red-50 text-red-600 text-[11px] font-semibold">
                     {{ k.mistake_count }}错
                   </span>
                   <span v-else-if="k.is_read" class="text-emerald-600 font-bold">✓</span>
@@ -169,9 +170,9 @@ const emit = defineEmits(['navigate', 'jump-kp', 'open-upload', 'switch-student'
             <h2 class="text-base font-bold">推荐复习闭环</h2>
             <div class="p-3 rounded-xl bg-[#f9faf9] border border-[#e6ece8]">
               <div class="text-xs font-bold text-[#1f6f54]">1. 看精讲 + 做对照真题</div>
-              <div class="text-xs text-[#607268] mt-1">优先补 21.6 韦达定理、19.1 平方根、20.3 同类二次根式等有错题的章节。</div>
-              <button @click="emit('jump-kp', '21.6')" class="mt-2 text-xs font-semibold text-[#1f6f54] hover:underline cursor-pointer">
-                去复习 21.6 韦达定理 →
+              <div class="text-xs text-[#607268] mt-1">优先从必考高频考点入手，读透 8 块精讲结构并用同类真题演练检验。</div>
+              <button @click="emit('jump-kp', data.license?.activated ? '21.6' : '21.5')" class="mt-2 text-xs font-semibold text-[#1f6f54] hover:underline cursor-pointer">
+                {{ data.license?.activated ? '去复习 21.6 韦达定理 →' : '立即体验 21.5 根的判别式 →' }}
               </button>
             </div>
             <div class="p-3 rounded-xl bg-[#f9faf9] border border-[#e6ece8]">

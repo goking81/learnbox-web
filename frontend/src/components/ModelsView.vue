@@ -5,7 +5,7 @@ import { api } from '../api'
 const props = defineProps({
   curriculumKey: String,
 })
-const emit = defineEmits(['zoom-img'])
+const emit = defineEmits(['zoom-img', 'open-license'])
 
 const models = ref([])
 const activeCode = ref('')
@@ -18,8 +18,8 @@ async function load() {
   const res = await api.listModels(props.curriculumKey)
   models.value = res.items || []
   if (models.value.length && !activeCode.value) {
-    // 优先定位到第一个带动态 SVG 图解的模型
-    const withViz = models.value.find((m) => m.viz)
+    // 优先定位到第一个未锁定且带动态 SVG 图解的模型
+    const withViz = models.value.find((m) => !m.locked && m.viz) || models.value.find((m) => !m.locked)
     activeCode.value = (withViz || models.value[0]).code
   }
   await nextTick()
@@ -86,7 +86,8 @@ onMounted(load)
             {{ m.code }}
           </span>
           <span class="truncate flex-1">{{ m.name }}</span>
-          <span v-if="m.viz" class="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-bold shrink-0">互动</span>
+          <span v-if="m.locked" class="text-[11px] opacity-75 shrink-0" title="完整版解锁">🔒</span>
+          <span v-else-if="m.viz" class="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-bold shrink-0">互动</span>
         </button>
       </div>
 
@@ -100,33 +101,55 @@ onMounted(load)
             <span class="text-xs px-2 py-0.5 rounded-full bg-[#f4f6f4] text-[#607268]">{{ current.grp }}</span>
           </div>
 
-          <div class="grid md:grid-cols-2 gap-3 text-xs leading-relaxed">
-            <div v-if="current.see" class="p-3 rounded-xl bg-[#f9faf9] border border-[#e6ece8]">
-              <b class="text-[#1f6f54]">👀 一眼识别特征</b>
+          <div v-if="current.locked" class="space-y-3">
+            <div v-if="current.see" class="p-3 rounded-xl bg-[#f9faf9] border border-[#e6ece8] text-xs leading-relaxed">
+              <b class="text-[#1f6f54]">👀 一眼识别特征（预览）</b>
               <div class="mt-1 math-text">{{ current.see }}</div>
             </div>
-            <div v-if="current.cond" class="p-3 rounded-xl bg-[#f9faf9] border border-[#e6ece8]">
-              <b class="text-[#2563eb]">🧩 隐含条件翻译</b>
-              <div class="mt-1 math-text">{{ current.cond }}</div>
-            </div>
-            <div v-if="current.infer" class="p-3 rounded-xl bg-[#f9faf9] border border-[#e6ece8]">
-              <b class="text-purple-700">🔗 关键辅助线 / 转化动作</b>
-              <div class="mt-1 math-text">{{ current.infer }}</div>
-            </div>
-            <div v-if="current.chain" class="p-3 rounded-xl bg-[#f9faf9] border border-[#e6ece8]">
-              <b class="text-emerald-700">⛓ 标准推理链</b>
-              <div class="mt-1 math-text">{{ current.chain }}</div>
+            <div class="p-6 rounded-2xl border border-amber-200 bg-amber-50/50 text-center space-y-3">
+              <div class="text-3xl">🔒</div>
+              <div class="text-base font-bold text-[#17261f]">「{{ current.code }} {{ current.name }}」为完整版压轴模型</div>
+              <p class="text-xs text-[#607268] max-w-md mx-auto leading-relaxed">
+                免费体验版已开放 2 个带互动分步图解的经典几何压轴模型。激活完整版后即可离线解锁全部 17 个八上高频压轴模型与 51 道零超纲分步详解。
+              </p>
+              <button
+                @click="emit('open-license')"
+                class="px-5 py-2.5 rounded-xl bg-[#1f6f54] text-white text-xs font-semibold shadow-xs hover:opacity-95 cursor-pointer"
+              >
+                🔑 输入激活码解锁全部 17 模型 →
+              </button>
             </div>
           </div>
 
-          <div v-if="current.start_txt" class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs leading-relaxed">
-            <b class="text-amber-900">🚀 下笔第一步（卡壳时直接抄这句）：</b>
-            <div class="mt-1 text-amber-950 math-text">{{ current.start_txt }}</div>
-          </div>
+          <template v-else>
+            <div class="grid md:grid-cols-2 gap-3 text-xs leading-relaxed">
+              <div v-if="current.see" class="p-3 rounded-xl bg-[#f9faf9] border border-[#e6ece8]">
+                <b class="text-[#1f6f54]">👀 一眼识别特征</b>
+                <div class="mt-1 math-text">{{ current.see }}</div>
+              </div>
+              <div v-if="current.cond" class="p-3 rounded-xl bg-[#f9faf9] border border-[#e6ece8]">
+                <b class="text-[#2563eb]">🧩 隐含条件翻译</b>
+                <div class="mt-1 math-text">{{ current.cond }}</div>
+              </div>
+              <div v-if="current.infer" class="p-3 rounded-xl bg-[#f9faf9] border border-[#e6ece8]">
+                <b class="text-purple-700">🔗 关键辅助线 / 转化动作</b>
+                <div class="mt-1 math-text">{{ current.infer }}</div>
+              </div>
+              <div v-if="current.chain" class="p-3 rounded-xl bg-[#f9faf9] border border-[#e6ece8]">
+                <b class="text-emerald-700">⛓ 标准推理链</b>
+                <div class="mt-1 math-text">{{ current.chain }}</div>
+              </div>
+            </div>
 
-          <div v-if="current.tip" class="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-3">
-            <b>⚠️ 避坑提醒：</b>{{ current.tip }}
-          </div>
+            <div v-if="current.start_txt" class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs leading-relaxed">
+              <b class="text-amber-900">🚀 下笔第一步（卡壳时直接抄这句）：</b>
+              <div class="mt-1 text-amber-950 math-text">{{ current.start_txt }}</div>
+            </div>
+
+            <div v-if="current.tip" class="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-3">
+              <b>⚠️ 避坑提醒：</b>{{ current.tip }}
+            </div>
+          </template>
         </div>
 
         <!-- 互动分步 SVG 图解（若该模型带 viz_data） -->
@@ -187,9 +210,9 @@ onMounted(load)
           </div>
         </div>
 
-        <!-- 示范例题 + 2 道跟练真题（原卷切图 + 零超纲分步解答） -->
-        <div class="bg-white border border-[#dfe6e1] rounded-2xl p-5 space-y-4">
-          <div class="font-bold text-sm">📝 本模型典型真题（1 道精讲示范 + {{ Math.max(0, current.examples.length - 1) }} 道变式跟练）</div>
+        <!-- 示范例题 + 2 道跟练真题（原卷切图 / 零超纲分步解答） -->
+        <div v-if="!current.locked && current.examples?.length" class="bg-white border border-[#dfe6e1] rounded-2xl p-5 space-y-4">
+          <div class="font-bold text-sm">📝 本模型典型题型拆解（1 道精讲示范 + {{ Math.max(0, current.examples.length - 1) }} 道变式跟练）</div>
 
           <div
             v-for="(ex, idx) in current.examples"
@@ -205,7 +228,7 @@ onMounted(load)
               <span class="text-[#607268]">{{ ex.exam }} · {{ ex.sec }}第 {{ ex.num }} 题</span>
             </div>
 
-            <div class="grid gap-2">
+            <div v-if="ex.images?.length" class="grid gap-2">
               <img
                 v-for="u in ex.images"
                 :key="u"

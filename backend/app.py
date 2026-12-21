@@ -16,10 +16,13 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from config import (
+    APP_VERSION,
     CROPPED_DIR,
     DATA_DIR,
     DEFAULT_FORBIDDEN_RULES,
     FRONTEND_DIST_DIR,
+    IS_FROZEN,
+    PACKS_DIR,
     QIMG_CACHE_DIR,
     SOURCE_WORKBUDDY_DIR,
     UPLOAD_DIR,
@@ -27,7 +30,22 @@ from config import (
 from crypto import decrypt_secret, encrypt_secret, mask_secret
 from db import db_session, init_db, now_iso
 from image_ops import crop_box_normalized, normalize_uploaded_photo, split_question_and_answer
+from license_mgr import (
+    activate_license,
+    can_upload_mistake,
+    deactivate_license,
+    get_license_status,
+    is_kp_unlocked,
+    is_model_unlocked,
+    try_silent_renew,
+)
 from llm_client import _normalize_base_url, analyze_exam_image, check_guard, fetch_models, test_connection
+from pack_manager import (
+    apply_pack_file,
+    check_remote_updates,
+    get_installed_packs,
+    sync_local_packs_on_startup,
+)
 
 app = FastAPI(title="LearnBox K12 学习工作台 API", version="1.0.0")
 app.add_middleware(
@@ -41,6 +59,17 @@ app.add_middleware(
 @app.on_event("startup")
 def _startup():
     init_db()
+    sync_local_packs_on_startup()
+
+
+@app.get("/api/health")
+def health_check():
+    return {
+        "ok": True,
+        "app_version": APP_VERSION,
+        "is_desktop": IS_FROZEN,
+        "packs": get_installed_packs(),
+    }
 
 
 _UNIT = r"(cm|mm|m|km|米|厘米|千米|个|条|人|岁|元|万元|升|秒|分|小时|天|%|°|度)?"
@@ -95,7 +124,9 @@ def _format_question(row) -> Dict[str, Any]:
         "num": d["num"],
         "q_images": q_imgs,
         "sol_images": sol_imgs,
+        "stem_txt": d.get("stem_txt") or "",
         "answer_safe": ans if answer_text_safe(ans) else "",
+        "answer_txt": ans,
         "analysis_txt": d.get("analysis_txt") or "",
     }
 
@@ -173,10 +204,19 @@ def get_bootstrap(student_id: Optional[int] = None):
         ai = conn.execute("SELECT base_url, vision_model, text_model, last_test_ok, guard_enabled FROM ai_configs WHERE family_id=?", (fam["id"],)).fetchone()
         ai_ready = bool(ai and ai["base_url"] and (ai["vision_model"] or ai["text_model"]))
 
+        lic = get_license_status()
+        for ch_obj in chapters_map.values():
+            for k in ch_obj["kps"]:
+                k["locked"] = not is_kp_unlocked(k["kp"], lic)
+
         return {
             "family": dict(fam),
             "students": students,
             "current_student": cur,
+            "license": lic,
+            "app_version": APP_VERSION,
+            "is_desktop": IS_FROZEN,
+            "installed_packs": get_installed_packs(),
             "stats": {
                 "kp_total": len(kps),
                 "kp_read": len(kp_read),
@@ -216,13 +256,16 @@ def list_knowledge(curriculum_key: str = "sh-hujiao-8a", student_id: int = 1):
                 (student_id,),
             ).fetchall()
         }
+        lic = get_license_status()
         for r in rows:
             r["is_read"] = r["kp"] in reads
-        return {"items": rows}
+            r["locked"] = not is_kp_unlocked(r["kp"], lic)
+        return {"items": rows, "license": lic}
 
 
 @app.get("/api/knowledge/{kp}")
 def get_knowledge_detail(kp: str, curriculum_key: str = "sh-hujiao-8a", student_id: int = 1):
+    lic = get_license_status()
     with db_session() as conn:
         row = conn.execute(
             "SELECT * FROM knowledge_points WHERE curriculum_key=? AND subject='数学' AND kp=?",
@@ -230,6 +273,19 @@ def get_knowledge_detail(kp: str, curriculum_key: str = "sh-hujiao-8a", student_
         ).fetchone()
         if not row:
             raise HTTPException(404, f"未找到考点 {kp}")
+        if not is_kp_unlocked(kp, lic):
+            return {
+                "kp": row["kp"],
+                "chapter": row["chapter"],
+                "name": row["name"],
+                "covers": row["covers"],
+                "q_count": row["q_count"],
+                "level": row["level"],
+                "one_liner": row["one_liner"],
+                "locked": True,
+                "is_read": False,
+                "examples": [],
+            }
         q_rows = conn.execute(
             """SELECT * FROM questions WHERE curriculum_key=? AND subject='数学' AND kp=?
                ORDER BY CAST(year AS INTEGER) DESC, num ASC LIMIT 4""",
@@ -255,6 +311,7 @@ def get_knowledge_detail(kp: str, curriculum_key: str = "sh-hujiao-8a", student_
             ).fetchone()
         )
         d = dict(row)
+        d["locked"] = False
         d["is_read"] = is_read
         d["examples"] = qs
         return d
@@ -263,19 +320,45 @@ def get_knowledge_detail(kp: str, curriculum_key: str = "sh-hujiao-8a", student_
 # ---------------- 3. 压轴 17 模型 + 51 题详解 + SVG 图解 ----------------
 @app.get("/api/models")
 def list_models(curriculum_key: str = "sh-hujiao-8a"):
+    lic = get_license_status()
     with db_session() as conn:
         rows = conn.execute(
             "SELECT * FROM yazhou_models WHERE curriculum_key=? AND subject='数学' ORDER BY sort_order",
             (curriculum_key,),
         ).fetchall()
         items = []
-        for r in rows:
+        # 优先让带互动 SVG 的前 2 个模型处于免费开放额度
+        viz_unlocked_seen = 0
+        for idx, r in enumerate(rows):
             d = dict(r)
-            d["viz"] = json.loads(d.pop("viz_json") or "null")
-            d["examples"] = json.loads(d.pop("examples_json") or "[]")
-            d["solutions"] = json.loads(d.pop("solutions_json") or "{}")
+            viz = json.loads(d.pop("viz_json") or "null")
+            if lic["activated"]:
+                unlocked = True
+            elif viz and viz_unlocked_seen < 2:
+                unlocked = True
+                viz_unlocked_seen += 1
+            else:
+                unlocked = is_model_unlocked(idx, lic) and viz_unlocked_seen == 0
+
+            if unlocked:
+                d["locked"] = False
+                d["viz"] = viz
+                d["examples"] = json.loads(d.pop("examples_json") or "[]")
+                d["solutions"] = json.loads(d.pop("solutions_json") or "{}")
+            else:
+                d.pop("examples_json", None)
+                d.pop("solutions_json", None)
+                d["locked"] = True
+                d["viz"] = None
+                d["examples"] = []
+                d["solutions"] = {}
+                d["cond"] = ""
+                d["infer"] = ""
+                d["chain"] = ""
+                d["start_txt"] = ""
+                d["tip"] = ""
             items.append(d)
-        return {"items": items}
+        return {"items": items, "license": lic}
 
 
 # ---------------- 4. 1752 道历年真题库分页刷题 ----------------
@@ -290,8 +373,14 @@ def search_questions(
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=30),
 ):
+    lic = get_license_status()
     where = ["curriculum_key=?", "subject='数学'"]
     params: List[Any] = [curriculum_key]
+    if not lic["activated"]:
+        from license_mgr import FREE_KPS
+        ph = ",".join("?" for _ in FREE_KPS)
+        where.append(f"kp IN ({ph})")
+        params.extend(sorted(FREE_KPS))
     if kp:
         where.append("kp=?")
         params.append(kp)
@@ -349,6 +438,7 @@ def search_questions(
             "sections": sections,
             "years": years,
             "items": items,
+            "is_free_limited": not lic["activated"],
         }
 
 
@@ -722,6 +812,12 @@ async def upload_exam_photos(
 ):
     if not files:
         raise HTTPException(400, "请至少选择一张试卷照片")
+    lic = get_license_status()
+    if not lic["activated"]:
+        with db_session() as conn:
+            up_cnt = conn.execute("SELECT COUNT(*) FROM uploads").fetchone()[0]
+        if not can_upload_mistake(up_cnt, lic):
+            raise HTTPException(403, f"免费体验版最多支持拍照录入 {lic['free_mistake_limit']} 次试卷，请输入激活码解锁无限次拍照。")
     uid = "up_" + uuid.uuid4().hex[:10]
     save_dir = UPLOAD_DIR / uid
     save_dir.mkdir(parents=True, exist_ok=True)
@@ -886,6 +982,51 @@ def confirm_upload(upload_id: str, body: ConfirmUploadIn):
             created_ids.append(mid)
         conn.execute("UPDATE uploads SET status='confirmed' WHERE id=?", (upload_id,))
     return {"ok": True, "exam_id": exam_id, "created_ids": created_ids}
+
+
+# ---------------- 8.5 30 天离线授权 & 资料包热更新 API ----------------
+@app.get("/api/license/status")
+def api_license_status():
+    return get_license_status()
+
+
+class LicenseActivateIn(BaseModel):
+    code_or_token: str
+    server_url: Optional[str] = None
+
+
+@app.post("/api/license/activate")
+async def api_license_activate(body: LicenseActivateIn):
+    return await activate_license(body.code_or_token, body.server_url)
+
+
+@app.post("/api/license/renew")
+async def api_license_renew():
+    return await try_silent_renew()
+
+
+@app.post("/api/license/deactivate")
+def api_license_deactivate():
+    return deactivate_license()
+
+
+@app.get("/api/update/check")
+async def api_check_update():
+    return await check_remote_updates()
+
+
+@app.post("/api/packs/import")
+async def api_import_pack(file: UploadFile = File(...), expected_sha256: str = Form("")):
+    """离线导入 .db 学科资料包（自动先备份 user_data/*.bak，绝不覆盖错题与学习进度）。"""
+    if not file.filename or not file.filename.endswith(".db"):
+        raise HTTPException(400, "请选择后缀为 .db 的学径学科资料包文件")
+    dst = PACKS_DIR / Path(file.filename).name
+    dst.write_bytes(await file.read())
+    try:
+        return apply_pack_file(dst, expected_sha256.strip())
+    except Exception as exc:
+        dst.unlink(missing_ok=True)
+        raise HTTPException(400, f"资料包校验或导入失败：{exc}")
 
 
 # ---------------- 9. 安全静态图片代理（只读原目录 + 新工程数据目录） ----------------

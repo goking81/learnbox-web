@@ -1,0 +1,16 @@
+name = "learnbox-license-api"
+main = "src/index.js"
+compatibility_date = "2025-11-01"
+
+# 部署步骤：
+# 1. npx wrangler d1 create learnbox-licenses
+# 2. 将生成的 database_id 填入下方
+# 3. npx wrangler d1 execute learnbox-licenses --remote --file=./schema.sql
+# 4. npx wrangler secret put ED25519_PRIVATE_PEM   # 粘贴 secrets/ed25519_private.pem 全文
+# 5. npx wrangler secret put ADMIN_TOKEN           # 设置随机管理口令
+# 6. npx wrangler deploy
+
+[[d1_databases]]
+binding = "DB"
+database_name = "learnbox-licenses"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"

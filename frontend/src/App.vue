@@ -8,16 +8,19 @@ import PracticeView from './components/PracticeView.vue'
 import MistakesView from './components/MistakesView.vue'
 import SettingsView from './components/SettingsView.vue'
 import UploadModal from './components/UploadModal.vue'
+import LicenseModal from './components/LicenseModal.vue'
 
 const boot = ref(null)
 const studentId = ref(null)
 const page = ref('overview')
-const targetKp = ref('21.6')
+const targetKp = ref('')
 const practiceKp = ref('')
 const globalSearch = ref('')
 const practiceQuery = ref('')
 const zoomUrl = ref('')
 const uploadOpen = ref(false)
+const licenseOpen = ref(false)
+const licenseVersion = ref(0)
 const mistakesRef = ref(null)
 
 const curStudent = computed(() => boot.value?.current_student || { id: 1, name: '大宝', avatar: '👧', region: '上海', textbook: '沪教版', grade_term: '八年级上', curriculum_key: 'sh-hujiao-8a' })
@@ -70,6 +73,11 @@ function onGlobalSearch() {
   practiceKp.value = ''
   practiceQuery.value = kw
   page.value = 'practice'
+}
+
+async function onLicenseUpdated() {
+  await loadBoot()
+  licenseVersion.value += 1
 }
 
 function onUploadDone() {
@@ -146,12 +154,25 @@ onMounted(async () => {
         >
           <span>📷</span><span>拍照 / 传卷录错题</span>
         </button>
+        <button
+          @click="licenseOpen = true"
+          class="w-full py-2 px-3 rounded-xl border text-[11px] font-semibold flex items-center justify-between gap-1.5 transition cursor-pointer"
+          :class="boot?.license?.activated ? 'bg-emerald-50/70 border-emerald-200 text-emerald-800 hover:bg-emerald-50' : 'bg-amber-50/80 border-amber-200 text-amber-900 hover:bg-amber-100/70'"
+        >
+          <span class="flex items-center gap-1.5 truncate">
+            <span>{{ boot?.license?.activated ? '🛡' : '🔓' }}</span>
+            <span class="truncate">
+              {{ boot?.license?.activated ? `完整版 · 离线余 ${boot?.license?.offline_days_left} 天` : '免费体验版 · 去激活解锁' }}
+            </span>
+          </span>
+          <span class="shrink-0">→</span>
+        </button>
         <div class="flex items-center justify-between px-1 text-[11px] text-[#607268]">
           <span class="flex items-center gap-1.5">
-            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>数据实时存库
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>本地数据隔离
           </span>
           <button @click="page = 'settings'" class="hover:underline cursor-pointer">
-            {{ boot?.ai_status?.configured ? 'BYOK 已配' : '配置 Qwen' }}
+            {{ boot?.ai_status?.configured ? 'BYOK 已配' : '配置 AI 接口' }}
           </button>
         </div>
       </div>
@@ -197,6 +218,13 @@ onMounted(async () => {
           <span>📷</span><span class="hidden sm:inline">拍试卷</span>
         </button>
         <button
+          @click="licenseOpen = true"
+          class="hidden sm:inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-xl border font-semibold cursor-pointer shrink-0 transition"
+          :class="boot?.license?.activated ? 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100/70' : 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'"
+        >
+          <span>{{ boot?.license?.activated ? '🛡 完整版' : '🔓 激活解锁' }}</span>
+        </button>
+        <button
           @click="page = 'settings'"
           class="hidden sm:inline-flex text-xs px-2.5 py-1.5 rounded-xl border border-[#dfe6e1] hover:bg-[#e8f3ee] cursor-pointer shrink-0"
         >
@@ -228,30 +256,37 @@ onMounted(async () => {
           @navigate="(p) => (page = p)"
           @jump-kp="jumpKp"
           @open-upload="uploadOpen = true"
+          @open-license="licenseOpen = true"
           @switch-student="switchStudent"
         />
         <HandbookView
           v-else-if="page === 'handbook'"
+          :key="'hb-' + licenseVersion"
           :curriculum-key="curStudent.curriculum_key"
           :student-id="curStudent.id"
           :initial-kp="targetKp"
           @zoom-img="(u) => (zoomUrl = u)"
           @go-practice-kp="goPracticeKp"
+          @open-license="licenseOpen = true"
           @changed="loadBoot()"
         />
         <ModelsView
           v-else-if="page === 'models'"
+          :key="'md-' + licenseVersion"
           :curriculum-key="curStudent.curriculum_key"
           @zoom-img="(u) => (zoomUrl = u)"
+          @open-license="licenseOpen = true"
         />
         <PracticeView
           v-else-if="page === 'practice'"
+          :key="'pr-' + licenseVersion"
           :curriculum-key="curStudent.curriculum_key"
           :student-id="curStudent.id"
           :initial-kp="practiceKp"
           :initial-query="practiceQuery"
           @zoom-img="(u) => (zoomUrl = u)"
           @jump-kp="jumpKp"
+          @open-license="licenseOpen = true"
           @changed="loadBoot()"
         />
         <MistakesView
@@ -288,6 +323,16 @@ onMounted(async () => {
       @close="uploadOpen = false"
       @done="onUploadDone"
       @go-settings="page = 'settings'"
+      @open-license="licenseOpen = true"
+    />
+
+    <!-- 30 天离线授权激活与学科包热更新弹窗 -->
+    <LicenseModal
+      :open="licenseOpen"
+      :license="boot?.license"
+      :installed-packs="boot?.installed_packs"
+      @close="licenseOpen = false"
+      @updated="onLicenseUpdated"
     />
   </div>
 </template>

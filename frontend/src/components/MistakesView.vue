@@ -240,6 +240,9 @@ defineExpose({ reload: load })
                 class="max-w-[92%] max-h-[240px] object-contain border border-[#e5e7eb] rounded"
                 alt="同考法题"
               />
+              <div v-if="!ck.q_images?.length && ck.stem_txt" class="text-xs text-[#17261f] leading-relaxed whitespace-pre-wrap">
+                {{ ck.stem_txt }}
+              </div>
               <div class="h-16 border-b border-dotted border-[#cbd5e1]"></div>
             </div>
           </template>
@@ -429,11 +432,14 @@ defineExpose({ reload: load })
                   class="max-w-full rounded-lg border border-[#e6ece8] bg-white cursor-zoom-in"
                   alt="同考法真题"
                 />
+                <div v-if="!q.q_images?.length && q.stem_txt" class="p-3 rounded-lg border border-[#e6ece8] bg-[#f9faf9] text-xs md:text-sm text-[#17261f] leading-relaxed whitespace-pre-wrap">
+                  {{ q.stem_txt }}
+                </div>
                 <details class="text-xs">
-                  <summary class="cursor-pointer text-[#2563eb] font-semibold select-none">看答案与原卷解析</summary>
+                  <summary class="cursor-pointer text-[#2563eb] font-semibold select-none">看答案与分步解析</summary>
                   <div class="mt-2 space-y-2">
-                    <div v-if="q.answer_safe" class="px-2.5 py-1 rounded bg-emerald-50 text-emerald-800 font-semibold inline-block">
-                      答案：{{ q.answer_safe }}
+                    <div v-if="q.answer_safe || q.answer_txt" class="px-2.5 py-1 rounded bg-emerald-50 text-emerald-800 font-semibold inline-block">
+                      答案：{{ q.answer_safe || q.answer_txt }}
                     </div>
                     <img
                       v-for="su in q.sol_images"
@@ -444,6 +450,9 @@ defineExpose({ reload: load })
                       class="max-w-full rounded-lg border border-[#e6ece8] bg-white cursor-zoom-in"
                       alt="答案与解析"
                     />
+                    <div v-if="!q.sol_images?.length && q.analysis_txt" class="p-2.5 rounded-lg bg-[#f9faf9] text-[#475569] leading-relaxed whitespace-pre-wrap">
+                      {{ q.analysis_txt }}
+                    </div>
                   </div>
                 </details>
               </div>

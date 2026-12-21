@@ -1,0 +1,164 @@
+﻿<#
+.SYNOPSIS
+学径 LearnBox · Windows 绿色便携桌面版一键打包脚本（全流程严格在 D 盘构建）
+
+.DESCRIPTION
+1. 编译 Vue 3 前端产物到 frontend/dist
+2. 生成版权干净（0 教辅扫描图、0 区县名）的学科资料包 packs/pack_sh_8a_math.db
+3. 生成应用图标 desktop/learnbox.ico
+4. 调用 PyInstaller --onedir --windowed 打包原生 Edge WebView2 桌面壳到 dist_desktop/学径LearnBox/
+5. 装配三层目录结构（程序本体 _internal/ + packs/ + user_data/ + 使用说明.txt）
+6. 运行真实 exe --headless-check 冒烟自检
+#>
+
+param(
+    [switch]$SkipFrontend,
+    [switch]$SkipCheck
+)
+
+$ErrorActionPreference = 'Stop'
+
+$Root      = 'D:\LearnBox-Web'
+$VenvPy    = Join-Path $Root '.venv\Scripts\python.exe'
+$PyInst    = Join-Path $Root '.venv\Scripts\pyinstaller.exe'
+$DistDir   = Join-Path $Root 'dist_desktop'
+$WorkDir   = Join-Path $Root 'build_desktop'
+$TmpDir    = Join-Path $WorkDir 'tmp'
+$AppName   = '学径LearnBox'
+$OutFolder = Join-Path $DistDir $AppName
+
+New-Item -ItemType Directory -Force -Path $TmpDir, $DistDir | Out-Null
+
+# 所有缓存与临时文件严格留在 D 盘，不占 C 盘空间
+$env:TMP                  = $TmpDir
+$env:TEMP                 = $TmpDir
+$env:PYINSTALLER_CONFIG_DIR = Join-Path $WorkDir 'pyi_config'
+$env:npm_config_cache     = Join-Path $Root '.npm-cache'
+
+Write-Host '=== [1/5] 编译前端工作台 (frontend/dist) ===' -ForegroundColor Cyan
+if (-not $SkipFrontend) {
+    Push-Location (Join-Path $Root 'frontend')
+    try {
+        npm run build
+    } finally {
+        Pop-Location
+    }
+} else {
+    Write-Host '已跳过前端编译（使用现有 frontend/dist）' -ForegroundColor Yellow
+}
+
+Write-Host '=== [2/5] 生成版权合规学科资料包 & 应用图标 ===' -ForegroundColor Cyan
+& $VenvPy (Join-Path $Root 'backend\tools\build_clean_pack.py')
+& $VenvPy (Join-Path $Root 'desktop\make_icon.py')
+
+Write-Host '=== [3/5] PyInstaller 打包 Windows 原生桌面版 ===' -ForegroundColor Cyan
+$IconPath = Join-Path $Root 'desktop\learnbox.ico'
+$FrontendDist = Join-Path $Root 'frontend\dist'
+
+$pyiArgs = @(
+    '--noconfirm',
+    '--clean',
+    '--onedir',
+    '--windowed',
+    '--name', $AppName,
+    '--icon', $IconPath,
+    '--distpath', $DistDir,
+    '--workpath', (Join-Path $WorkDir 'work'),
+    '--specpath', $WorkDir,
+    '--paths', (Join-Path $Root 'backend'),
+    '--add-data', "$FrontendDist;frontend/dist",
+    '--collect-all', 'webview',
+    '--collect-all', 'pythonnet',
+    '--collect-all', 'clr_loader',
+    '--hidden-import', 'uvicorn.logging',
+    '--hidden-import', 'uvicorn.loops',
+    '--hidden-import', 'uvicorn.loops.auto',
+    '--hidden-import', 'uvicorn.protocols',
+    '--hidden-import', 'uvicorn.protocols.http',
+    '--hidden-import', 'uvicorn.protocols.http.auto',
+    '--hidden-import', 'uvicorn.protocols.websockets',
+    '--hidden-import', 'uvicorn.protocols.websockets.auto',
+    '--hidden-import', 'uvicorn.lifespan',
+    '--hidden-import', 'uvicorn.lifespan.on',
+    '--hidden-import', 'multipart',
+    '--hidden-import', 'python_multipart',
+    '--hidden-import', 'cryptography.hazmat.primitives.asymmetric.ed25519',
+    '--hidden-import', 'cryptography.fernet',
+    '--hidden-import', 'PIL',
+    '--hidden-import', 'httpx',
+    '--hidden-import', 'app',
+    '--hidden-import', 'config',
+    '--hidden-import', 'db',
+    '--hidden-import', 'crypto',
+    '--hidden-import', 'image_ops',
+    '--hidden-import', 'llm_client',
+    '--hidden-import', 'license_mgr',
+    '--hidden-import', 'pack_manager',
+    (Join-Path $Root 'desktop\desktop_main.py')
+)
+
+& $PyInst @pyiArgs
+if ($LASTEXITCODE -ne 0) {
+    throw "PyInstaller 打包失败，退出码：$LASTEXITCODE"
+}
+
+Write-Host '=== [4/5] 装配三层绿色便携目录 (packs / user_data / 使用说明) ===' -ForegroundColor Cyan
+$OutPacks = Join-Path $OutFolder 'packs'
+$OutUser  = Join-Path $OutFolder 'user_data'
+New-Item -ItemType Directory -Force -Path $OutPacks, $OutUser | Out-Null
+
+Copy-Item -Force (Join-Path $Root 'packs\pack_sh_8a_math.db') (Join-Path $OutPacks 'pack_sh_8a_math.db')
+if (Test-Path (Join-Path $Root 'packs\pack_manifest.json')) {
+    Copy-Item -Force (Join-Path $Root 'packs\pack_manifest.json') (Join-Path $OutPacks 'pack_manifest.json')
+}
+
+$readme = @"
+学径 LearnBox · 离线学习工作台（Windows 绿色便携版 v1.0.0）
+============================================================
+
+一、如何启动
+1. 直接双击本文件夹中的「学径LearnBox.exe」即可打开学习工作台（无需安装、无需注册账号）。
+2. 若首次启动弹出 Windows Defender SmartScreen 蓝色提示：
+   点击提示框中的「更多信息」 -> 再点击「仍要运行」即可（独立开发者尚未购买昂贵 EV 代码签名证书，软件全程本地运行、绝不上传隐私）。
+
+二、文件夹三层隔离说明（升级绝不丢错题）
+- _internal/   ：程序运行环境（升级软件时替换此目录与 exe 即可）
+- packs/       ：只读学科资料包（如 pack_sh_8a_math.db，可在软件内一键热更新或离线导入）
+- user_data/   ：孩子的全部错题、照片、做题进度、加密 API Key 与激活凭证
+                 ★ 换电脑或重装系统时，只需把整个 user_data/ 文件夹拷走即可无损迁移！
+
+三、免费体验与完整版激活
+- 免激活即可直接体验 4 大高频必考考点（21.5 / 22.1 / 20.7 / 22.8）+ 2 个互动压轴模型 + 3 次拍照录错题 + A4 空白重做卷打印。
+- 点击界面左下角「去激活解锁」，输入激活码或离线签名凭证（LBX1.…）即可解锁全册；支持 30 天纯离线稳定使用，1 码支持 2 台电脑。
+
+四、手机同 Wi-Fi 扫码拍卷
+- 点击工作台左下角「拍照 / 传卷录错题」，手机连同一 Wi-Fi 扫码即可直接拍试卷传回本机，拍完后在软件内用您自备的大模型接口（BYOK）完成识别。
+"@
+Set-Content -Path (Join-Path $OutFolder '使用说明.txt') -Value $readme -Encoding UTF8
+
+$ExePath = Join-Path $OutFolder "$AppName.exe"
+$TotalMB = [math]::Round(((Get-ChildItem -Recurse $OutFolder | Measure-Object -Property Length -Sum).Sum / 1MB), 1)
+Write-Host "✅ 打包完成：$ExePath （整包体积约 $TotalMB MB）" -ForegroundColor Green
+
+if (-not $SkipCheck) {
+    Write-Host '=== [5/5] 真实 .exe 冒烟验收 (--headless-check) ===' -ForegroundColor Cyan
+    # 使用临时数据目录做冒烟，保证最终交付目录里的 user_data/ 保持干净空白！
+    $SmokeData = Join-Path $TmpDir 'smoke_exe_userdata'
+    if (Test-Path $SmokeData) { Remove-Item -Recurse -Force $SmokeData }
+    $env:LEARNBOX_DATA_DIR = $SmokeData
+    try {
+        $proc = Start-Process -FilePath $ExePath -ArgumentList '--headless-check' -PassThru -Wait
+        if ($proc.ExitCode -ne 0) {
+            throw "桌面版自检失败，退出码：$($proc.ExitCode)"
+        }
+        $ReportPath = Join-Path $SmokeData 'headless_check.json'
+        if (-not (Test-Path $ReportPath)) {
+            throw "未找到自检报告：$ReportPath"
+        }
+        Write-Host '自检报告：' -ForegroundColor Green
+        Get-Content $ReportPath -Raw | Write-Host
+    } finally {
+        Remove-Item Env:\LEARNBOX_DATA_DIR -ErrorAction SilentlyContinue
+        Remove-Item -Recurse -Force $SmokeData -ErrorAction SilentlyContinue
+    }
+}

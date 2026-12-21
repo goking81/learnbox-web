@@ -81,4 +81,16 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     }),
+  getLicenseStatus: () => req('/api/license/status'),
+  activateLicense: (code_or_token, server_url = undefined) =>
+    req('/api/license/activate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(server_url ? { code_or_token, server_url } : { code_or_token }),
+    }),
+  renewLicense: () => req('/api/license/renew', { method: 'POST' }),
+  deactivateLicense: () => req('/api/license/deactivate', { method: 'POST' }),
+  checkUpdate: () => req('/api/update/check'),
+  importPack: (formData) =>
+    req('/api/packs/import', { method: 'POST', body: formData }),
 }

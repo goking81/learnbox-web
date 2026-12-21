@@ -8,7 +8,7 @@ const props = defineProps({
   initialKp: String,
   initialQuery: String,
 })
-const emit = defineEmits(['zoom-img', 'jump-kp', 'changed'])
+const emit = defineEmits(['zoom-img', 'jump-kp', 'open-license', 'changed'])
 
 const kps = ref([])
 const kp = ref(props.initialKp || '')
@@ -23,6 +23,7 @@ const total = ref(0)
 const items = ref([])
 const sections = ref([])
 const years = ref([])
+const isFreeLimited = ref(false)
 const toast = ref('')
 
 async function loadKps() {
@@ -48,6 +49,7 @@ async function fetchList(resetPage = false) {
     items.value = res.items || []
     sections.value = res.sections || []
     years.value = res.years || []
+    isFreeLimited.value = !!res.is_free_limited
   } finally {
     loading.value = false
   }
@@ -113,6 +115,13 @@ onMounted(() => {
       <span class="text-xs text-[#607268]">共命中 <b class="text-[#1f6f54]">{{ total }}</b> 道真题</span>
     </div>
 
+    <div v-if="isFreeLimited" class="px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex flex-wrap items-center justify-between gap-2">
+      <span>🔓 当前处于免费体验版，仅展示 4 大核心必考考点（21.5 / 22.1 / 20.7 / 22.8）的精选例题。激活完整版可解锁全部考点题库。</span>
+      <button @click="emit('open-license')" class="px-3 py-1 rounded-lg bg-[#1f6f54] text-white font-semibold cursor-pointer">
+        输入激活码解锁 →
+      </button>
+    </div>
+
     <div v-if="toast" class="px-4 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium">
       ✅ {{ toast }}
     </div>
@@ -164,7 +173,7 @@ onMounted(() => {
           <span class="text-[#607268] truncate flex-1" :title="q.exam">{{ q.exam }}</span>
         </div>
 
-        <div class="space-y-1.5">
+        <div v-if="q.q_images?.length" class="space-y-1.5">
           <img
             v-for="u in q.q_images"
             :key="u"
@@ -175,12 +184,15 @@ onMounted(() => {
             alt="原卷真题"
           />
         </div>
+        <div v-else-if="q.stem_txt" class="p-3.5 rounded-xl border border-[#e6ece8] bg-[#f9faf9] text-xs md:text-sm text-[#17261f] leading-relaxed math-text whitespace-pre-wrap">
+          {{ q.stem_txt }}
+        </div>
 
         <details class="text-xs">
-          <summary class="cursor-pointer text-[#2563eb] font-semibold select-none">查看答案与原卷解析</summary>
+          <summary class="cursor-pointer text-[#2563eb] font-semibold select-none">查看答案与分步解析</summary>
           <div class="mt-2 space-y-2">
-            <div v-if="q.answer_safe" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 font-semibold">
-              答案：{{ q.answer_safe }}
+            <div v-if="q.answer_safe || q.answer_txt" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 font-semibold">
+              答案：{{ q.answer_safe || q.answer_txt }}
             </div>
             <img
               v-for="su in q.sol_images"
@@ -191,7 +203,7 @@ onMounted(() => {
               class="w-full rounded-lg border border-[#e6ece8] bg-white cursor-zoom-in"
               alt="解析图"
             />
-            <div v-if="!q.sol_images.length && q.analysis_txt" class="p-2.5 rounded-lg bg-[#f9faf9] text-[#475569] leading-relaxed">
+            <div v-if="!q.sol_images.length && q.analysis_txt" class="p-2.5 rounded-lg bg-[#f9faf9] text-[#475569] leading-relaxed whitespace-pre-wrap">
               {{ q.analysis_txt }}
             </div>
           </div>

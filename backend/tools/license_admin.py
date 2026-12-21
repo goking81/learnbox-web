@@ -1,0 +1,147 @@
+# -*- coding: utf-8 -*-
+"""学径 LearnBox · Ed25519 授权管理与离线发码 CLI 工具。
+
+用法示例：
+  1. 生成 Ed25519 密钥对（私钥仅存于本地 secrets/，严禁提交到 Git）：
+     python backend/tools/license_admin.py keygen
+  2. 批量生成激活码（用于导入 Cloudflare D1 / 面包多 / 小红书店铺）：
+     python backend/tools/license_admin.py mint --prefix LBX8A --count 20 --scope sh-hujiao-8a
+  3. 签发一枚 30 天离线签名凭证（可直接粘贴到客户端离线激活，或做端到端测试）：
+     python backend/tools/license_admin.py sign --code LBX8A-TEST-0001-2026 --device <device_id> --days 30
+"""
+from __future__ import annotations
+
+import argparse
+import base64
+import json
+import secrets
+import sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import List
+
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+ROOT_DIR = Path(__file__).resolve().parent.parent.parent
+SECRETS_DIR = ROOT_DIR / "secrets"
+PRIV_PATH = SECRETS_DIR / "ed25519_private.pem"
+PUB_PATH = SECRETS_DIR / "ed25519_public.b64"
+
+# 去除易混淆字符 0/O/1/I/L
+ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
+
+
+def _b64u(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).decode("ascii").rstrip("=")
+
+
+def canonical_payload(payload: dict) -> bytes:
+    return json.dumps(payload, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode("utf-8")
+
+
+def cmd_keygen(force: bool = False) -> None:
+    SECRETS_DIR.mkdir(parents=True, exist_ok=True)
+    if PRIV_PATH.exists() and not force:
+        pub_b64 = PUB_PATH.read_text(encoding="utf-8").strip() if PUB_PATH.exists() else ""
+        print(f"私钥已存在：{PRIV_PATH}（如需覆盖请加 --force）")
+        print(f"PUBLIC_KEY_B64 = {pub_b64}")
+        return
+    priv = Ed25519PrivateKey.generate()
+    priv_pem = priv.private_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PrivateFormat.PKCS8,
+        encryption_algorithm=serialization.NoEncryption(),
+    )
+    pub_raw = priv.public_key().public_bytes(
+        encoding=serialization.Encoding.Raw,
+        format=serialization.PublicFormat.Raw,
+    )
+    pub_b64 = base64.b64encode(pub_raw).decode("ascii")
+    PRIV_PATH.write_bytes(priv_pem)
+    PUB_PATH.write_text(pub_b64 + "\n", encoding="utf-8")
+    print(f"✅ 已生成 Ed25519 密钥对：")
+    print(f"   私钥（绝密，仅放本机/Cloudflare Secret）：{PRIV_PATH}")
+    print(f"   公钥（可内置到客户端 license_mgr.py）：{pub_b64}")
+
+
+def _rand_group(n: int = 4) -> str:
+    return "".join(secrets.choice(ALPHABET) for _ in range(n))
+
+
+def cmd_mint(prefix: str, count: int, scope: str, max_devices: int) -> None:
+    codes = [f"{prefix}-{_rand_group()}-{_rand_group()}-{_rand_group()}" for _ in range(count)]
+    print(f"-- 生成 {count} 枚激活码（scope={scope}, max_devices={max_devices}）")
+    for c in codes:
+        print(c)
+    print("\n-- 可直接导入 Cloudflare D1 (licenses 表) 的 SQL：")
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    for c in codes:
+        print(
+            f"INSERT INTO licenses (code, scopes_json, max_devices, status, note, created_at) "
+            f"VALUES ('{c}', '[\"{scope}\"]', {max_devices}, 'active', 'batch', '{now}');"
+        )
+
+
+def sign_token(
+    code: str,
+    device_id: str,
+    scopes: List[str],
+    days: int = 30,
+    max_devices: int = 2,
+    tier: str = "grade_full",
+) -> str:
+    if not PRIV_PATH.exists():
+        raise FileNotFoundError(f"未找到私钥 {PRIV_PATH}，请先执行 keygen")
+    priv = serialization.load_pem_private_key(PRIV_PATH.read_bytes(), password=None)
+    assert isinstance(priv, Ed25519PrivateKey)
+    now = datetime.now(timezone.utc)
+    offline_until = now + timedelta(days=days)
+    payload = {
+        "v": 1,
+        "code": code.strip().upper(),
+        "tier": tier,
+        "scopes": scopes,
+        "device_id": device_id.strip(),
+        "max_devices": max_devices,
+        "issued_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "offline_until": offline_until.strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }
+    raw = canonical_payload(payload)
+    sig = priv.sign(raw)
+    return f"LBX1.{_b64u(raw)}.{_b64u(sig)}"
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="学径 LearnBox Ed25519 授权管理工具")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    p_kg = sub.add_parser("keygen", help="生成 Ed25519 密钥对")
+    p_kg.add_argument("--force", action="store_true")
+
+    p_m = sub.add_parser("mint", help="批量生成激活码")
+    p_m.add_argument("--prefix", default="LBX8A")
+    p_m.add_argument("--count", type=int, default=10)
+    p_m.add_argument("--scope", default="sh-hujiao-8a")
+    p_m.add_argument("--max-devices", type=int, default=2)
+
+    p_s = sub.add_parser("sign", help="签发 30 天离线签名凭证 LBX1.<payload>.<sig>")
+    p_s.add_argument("--code", required=True)
+    p_s.add_argument("--device", required=True, help="目标机器匿名设备 ID（客户端弹窗中可复制）")
+    p_s.add_argument("--scopes", default="sh-hujiao-8a", help="逗号分隔已购学段，如 sh-hujiao-8a,sh-hujiao-8b")
+    p_s.add_argument("--days", type=int, default=30)
+    p_s.add_argument("--max-devices", type=int, default=2)
+
+    args = parser.parse_args()
+    if args.cmd == "keygen":
+        cmd_keygen(args.force)
+    elif args.cmd == "mint":
+        cmd_mint(args.prefix, args.count, args.scope, args.max_devices)
+    elif args.cmd == "sign":
+        scopes = [s.strip() for s in args.scopes.split(",") if s.strip()]
+        tok = sign_token(args.code, args.device, scopes, args.days, args.max_devices)
+        print(tok)
+
+
+if __name__ == "__main__":
+    main()

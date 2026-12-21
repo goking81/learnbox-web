@@ -1,10 +1,17 @@
-# 运行时数据、加密主密钥、数据库与用户照片（严禁提交到公开仓库！）
+# 运行时数据、加密主密钥、私钥、数据库与用户照片（严禁提交到公开仓库！）
 data/
+user_data/
+packs/
+secrets/
+dist_desktop/
+build_desktop/
 *.db
 *.db-wal
 *.db-shm
 *.sqlite*
 *.key
+*.pem
+*.spec
 .env
 .env.*
 

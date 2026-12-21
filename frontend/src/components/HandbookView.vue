@@ -7,10 +7,10 @@ const props = defineProps({
   studentId: Number,
   initialKp: String,
 })
-const emit = defineEmits(['zoom-img', 'go-practice-kp', 'changed'])
+const emit = defineEmits(['zoom-img', 'go-practice-kp', 'open-license', 'changed'])
 
 const list = ref([])
-const currentKp = ref(props.initialKp || '21.6')
+const currentKp = ref(props.initialKp || '')
 const detail = ref(null)
 const loading = ref(false)
 const filterText = ref('')
@@ -30,8 +30,13 @@ const grouped = computed(() => {
 async function loadList() {
   const res = await api.listKnowledge(props.curriculumKey, props.studentId)
   list.value = res.items || []
-  if (!list.value.some((x) => x.kp === currentKp.value) && list.value.length) {
-    currentKp.value = list.value[0].kp
+  if (!currentKp.value || !list.value.some((x) => x.kp === currentKp.value)) {
+    const firstUnlocked = list.value.find((x) => !x.locked)
+    if (firstUnlocked) {
+      currentKp.value = firstUnlocked.kp
+    } else if (list.value.length) {
+      currentKp.value = list.value[0].kp
+    }
   }
   if (currentKp.value) await loadDetail(currentKp.value)
 }
@@ -116,7 +121,8 @@ onMounted(loadList)
             >
               <span class="font-mono opacity-85 shrink-0">{{ it.kp }}</span>
               <span class="truncate flex-1">{{ it.name }}</span>
-              <span v-if="it.is_read" class="text-[11px]" :class="it.kp === currentKp ? 'text-emerald-200' : 'text-emerald-600'">✓</span>
+              <span v-if="it.locked" class="text-[11px] opacity-75 shrink-0" title="完整版解锁">🔒</span>
+              <span v-else-if="it.is_read" class="text-[11px]" :class="it.kp === currentKp ? 'text-emerald-200' : 'text-emerald-600'">✓</span>
             </button>
           </div>
         </div>
@@ -144,36 +150,55 @@ onMounted(loadList)
           <div class="text-sm math-text">{{ detail.one_liner }}</div>
         </div>
 
-        <div v-if="detail.theory" class="p-4 rounded-xl border border-[#e6ece8] bg-[#f9faf9]">
-          <div class="text-xs font-bold text-[#17261f] mb-1.5">📚 知识要点 · 定理 · 公式</div>
-          <div class="text-xs md:text-sm text-[#2c3c34] math-text">{{ detail.theory }}</div>
-        </div>
-
-        <div v-if="detail.formulas" class="p-4 rounded-xl border border-blue-200 bg-blue-50/40">
-          <div class="text-xs font-bold text-blue-800 mb-1.5">⚡ 公式速记与典型变形</div>
-          <div class="text-xs md:text-sm text-[#1e293b] math-text">{{ detail.formulas }}</div>
-        </div>
-
-        <div class="grid sm:grid-cols-2 gap-3.5">
-          <div v-if="detail.pitfalls" class="p-3.5 rounded-xl border border-red-200 bg-red-50/40">
-            <div class="text-xs font-bold text-red-700 mb-1.5">⚠️ 高频易错坑</div>
-            <div class="text-xs text-[#2c3c34] math-text">{{ detail.pitfalls }}</div>
-          </div>
-          <div v-if="detail.solve_order" class="p-3.5 rounded-xl border border-emerald-200 bg-emerald-50/40">
-            <div class="text-xs font-bold text-emerald-800 mb-1.5">🧭 答题逻辑顺序</div>
-            <div class="text-xs text-[#2c3c34] math-text">{{ detail.solve_order }}</div>
+        <!-- 免费版未解锁优雅门控卡 -->
+        <div v-if="detail.locked" class="p-6 rounded-2xl border border-amber-200 bg-amber-50/50 text-center space-y-3">
+          <div class="text-3xl">🔒</div>
+          <div class="text-base font-bold text-[#17261f]">「{{ detail.kp }} {{ detail.name }}」为完整版考点内容</div>
+          <p class="text-xs text-[#607268] max-w-md mx-auto leading-relaxed">
+            免费体验版已完整开放 4 大高频必考考点（21.5 / 22.1 / 20.7 / 22.8）与 2 个互动压轴模型，让您亲手体验这套「拆解真题 → 定位断层 → 同类检验」闭环。激活完整版后即可离线解锁全部 41 个考点精讲与 17 个压轴模型。
+          </p>
+          <div class="pt-1 flex flex-wrap justify-center gap-2">
+            <button
+              @click="emit('open-license')"
+              class="px-5 py-2.5 rounded-xl bg-[#1f6f54] text-white text-xs font-semibold shadow-xs hover:opacity-95 cursor-pointer"
+            >
+              🔑 输入激活码 / 离线凭证解锁全册 →
+            </button>
           </div>
         </div>
 
-        <div v-if="detail.ask_style" class="p-3.5 rounded-xl border border-purple-200 bg-purple-50/40">
-          <div class="text-xs font-bold text-purple-800 mb-1.5">🎯 出题人怎么出 · 卷面常见问法</div>
-          <div class="text-xs text-[#2c3c34] math-text">{{ detail.ask_style }}</div>
-        </div>
+        <template v-else>
+          <div v-if="detail.theory" class="p-4 rounded-xl border border-[#e6ece8] bg-[#f9faf9]">
+            <div class="text-xs font-bold text-[#17261f] mb-1.5">📚 知识要点 · 定理 · 公式</div>
+            <div class="text-xs md:text-sm text-[#2c3c34] math-text">{{ detail.theory }}</div>
+          </div>
 
-        <div v-if="detail.mindset" class="p-3.5 rounded-xl border border-dashed border-amber-300 bg-amber-50/70">
-          <div class="text-xs font-bold text-amber-800 mb-1">📌 破解思维与考场提醒</div>
-          <div class="text-xs text-amber-950 math-text">{{ detail.mindset }}</div>
-        </div>
+          <div v-if="detail.formulas" class="p-4 rounded-xl border border-blue-200 bg-blue-50/40">
+            <div class="text-xs font-bold text-blue-800 mb-1.5">⚡ 公式速记与典型变形</div>
+            <div class="text-xs md:text-sm text-[#1e293b] math-text">{{ detail.formulas }}</div>
+          </div>
+
+          <div class="grid sm:grid-cols-2 gap-3.5">
+            <div v-if="detail.pitfalls" class="p-3.5 rounded-xl border border-red-200 bg-red-50/40">
+              <div class="text-xs font-bold text-red-700 mb-1.5">⚠️ 高频易错坑</div>
+              <div class="text-xs text-[#2c3c34] math-text">{{ detail.pitfalls }}</div>
+            </div>
+            <div v-if="detail.solve_order" class="p-3.5 rounded-xl border border-emerald-200 bg-emerald-50/40">
+              <div class="text-xs font-bold text-emerald-800 mb-1.5">🧭 答题逻辑顺序</div>
+              <div class="text-xs text-[#2c3c34] math-text">{{ detail.solve_order }}</div>
+            </div>
+          </div>
+
+          <div v-if="detail.ask_style" class="p-3.5 rounded-xl border border-purple-200 bg-purple-50/40">
+            <div class="text-xs font-bold text-purple-800 mb-1.5">🎯 出题人怎么出 · 卷面常见问法</div>
+            <div class="text-xs text-[#2c3c34] math-text">{{ detail.ask_style }}</div>
+          </div>
+
+          <div v-if="detail.mindset" class="p-3.5 rounded-xl border border-dashed border-amber-300 bg-amber-50/70">
+            <div class="text-xs font-bold text-amber-800 mb-1">📌 破解思维与考场提醒</div>
+            <div class="text-xs text-amber-950 math-text">{{ detail.mindset }}</div>
+          </div>
+        </template>
       </div>
 
       <!-- 右栏：同屏对照历年上海真题演练（原卷纯题图 + 折叠解析图） -->
@@ -188,11 +213,19 @@ onMounted(loadList)
           </span>
         </div>
 
-        <div v-if="!detail.examples.length" class="text-xs text-[#607268] py-6 text-center">
-          该考点暂无对应原卷切图，可前往真题库按关键词检索。
+        <div v-if="detail.locked" class="py-8 text-center space-y-2.5 text-xs text-[#607268]">
+          <div>🔒 该考点对应的历年真题/重构母题演练将在激活完整版后开放</div>
+          <button @click="emit('open-license')" class="px-4 py-2 rounded-xl border border-[#1f6f54] text-[#1f6f54] font-semibold hover:bg-[#e8f3ee] cursor-pointer">
+            解锁完整题库 →
+          </button>
+        </div>
+
+        <div v-else-if="!detail.examples.length" class="text-xs text-[#607268] py-6 text-center">
+          该考点暂无对应例题，可前往真题库按关键词检索。
         </div>
 
         <div
+          v-else
           v-for="(q, idx) in detail.examples"
           :key="q.qid"
           class="p-3.5 rounded-xl border border-[#e6ece8] bg-[#f9faf9] space-y-2.5"
@@ -203,7 +236,7 @@ onMounted(loadList)
             <span class="text-[#607268] truncate flex-1" :title="q.exam">{{ q.exam }} · {{ q.section }}第{{ q.num }}题</span>
           </div>
 
-          <div class="space-y-1.5">
+          <div v-if="q.q_images?.length" class="space-y-1.5">
             <img
               v-for="u in q.q_images"
               :key="u"
@@ -214,12 +247,15 @@ onMounted(loadList)
               alt="原卷真题"
             />
           </div>
+          <div v-else-if="q.stem_txt" class="p-3 rounded-lg border border-[#dfe6e1] bg-white text-xs md:text-sm text-[#17261f] leading-relaxed math-text whitespace-pre-wrap">
+            {{ q.stem_txt }}
+          </div>
 
           <details class="text-xs">
-            <summary class="cursor-pointer text-[#2563eb] font-semibold select-none">查看原卷答案与解析</summary>
+            <summary class="cursor-pointer text-[#2563eb] font-semibold select-none">查看答案与分步解析</summary>
             <div class="mt-2 space-y-2">
-              <div v-if="q.answer_safe" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 font-semibold">
-                答案：{{ q.answer_safe }}
+              <div v-if="q.answer_safe || q.answer_txt" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 font-semibold">
+                答案：{{ q.answer_safe || q.answer_txt }}
               </div>
               <img
                 v-for="su in q.sol_images"
@@ -230,7 +266,7 @@ onMounted(loadList)
                 class="w-full rounded-lg border border-[#dfe6e1] bg-white cursor-zoom-in"
                 alt="答案与解析"
               />
-              <div v-if="!q.sol_images.length && q.analysis_txt" class="p-2.5 rounded-lg bg-white border border-[#e6ece8] text-[#475569] leading-relaxed">
+              <div v-if="!q.sol_images.length && q.analysis_txt" class="p-2.5 rounded-lg bg-white border border-[#e6ece8] text-[#475569] leading-relaxed whitespace-pre-wrap">
                 {{ q.analysis_txt }}
               </div>
             </div>
