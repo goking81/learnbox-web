@@ -10,7 +10,7 @@ import {
   createInitialMistakes,
   svgQuanDeng,
   svgJiangJun,
-} from './data/learnboxDemo.js'
+} from './content/learnboxDemo.js'
 
 const view = ref('landing') // 'landing' | 'demo'
 const modalType = ref('') // '' | 'download' | 'buy' | 'guide' | 'privacy' | 'lock'
