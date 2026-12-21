@@ -363,23 +363,23 @@ defineExpose({ reload: load })
 
             <div v-if="current.wrong_txt" class="p-3 rounded-xl border-l-4 border-red-400 bg-[#f9faf9]">
               <div class="text-xs font-bold text-red-700 mb-0.5">错在哪</div>
-              <div class="text-xs md:text-sm">{{ current.wrong_txt }}</div>
+              <div class="text-xs md:text-sm math-rich" v-html="renderMathHtml(current.wrong_txt)"></div>
             </div>
 
             <div v-if="current.why_txt" class="p-3 rounded-xl border-l-4 border-amber-400 bg-[#f9faf9]">
               <div class="text-xs font-bold text-amber-800 mb-0.5">为什么错</div>
-              <div class="text-xs md:text-sm">{{ current.why_txt }}</div>
+              <div class="text-xs md:text-sm math-rich" v-html="renderMathHtml(current.why_txt)"></div>
             </div>
 
             <div v-if="current.fix_txt" class="p-3 rounded-xl border-l-4 border-emerald-500 bg-[#f9faf9]">
               <div class="text-xs font-bold text-emerald-800 mb-0.5">下次怎么改</div>
-              <div class="text-xs md:text-sm">{{ current.fix_txt }}</div>
+              <div class="text-xs md:text-sm math-rich" v-html="renderMathHtml(current.fix_txt)"></div>
             </div>
 
             <div v-if="current.steps?.length" class="p-3 rounded-xl border-l-4 border-blue-500 bg-[#f9faf9]">
               <div class="text-xs font-bold text-blue-800 mb-1">解题步骤（仅用八上工具）</div>
-              <ol class="list-decimal pl-5 space-y-1 text-xs md:text-sm">
-                <li v-for="(s, idx) in current.steps" :key="idx">{{ s }}</li>
+              <ol class="list-decimal pl-5 space-y-1 text-xs md:text-sm math-rich">
+                <li v-for="(s, idx) in current.steps" :key="idx" v-html="renderMathHtml(s)"></li>
               </ol>
             </div>
           </div>

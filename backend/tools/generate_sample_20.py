@@ -64,10 +64,10 @@ def _load_kp_dict() -> Dict[str, Dict[str, str]]:
                     "chapter": r["chapter"],
                     "name": r["name"],
                     "level": r["level"],
-                    "one_liner": r["one_liner"] or "",
-                    "theory": (r["theory"] or "")[:360],
-                    "formulas": (r["formulas"] or "")[:240],
-                    "pitfalls": (r["pitfalls"] or "")[:240],
+                    "one_liner_html": render_math_html(r["one_liner"] or ""),
+                    "theory_html": render_math_html((r["theory"] or "")[:480]),
+                    "formulas_html": render_math_html((r["formulas"] or "")[:280]),
+                    "pitfalls_html": render_math_html((r["pitfalls"] or "")[:320]),
                 }
         finally:
             conn.close()
@@ -1135,15 +1135,15 @@ def build_review_html(questions: List[Dict[str, Any]], kp_dict: Dict[str, Dict[s
       <div id="kmChapter" class="text-xs text-[#607268]"></div>
       <div class="p-3 rounded-xl bg-[#e8f3ee] border border-[#cde3d7] text-xs">
         <div class="font-bold text-[#1f6f54] mb-1">💡 一句话讲透</div>
-        <div id="kmOne" class="text-[#17261f] leading-relaxed"></div>
+        <div id="kmOne" class="text-[#17261f] math-rich"></div>
       </div>
       <div id="kmTheoryWrap" class="p-3 rounded-xl bg-[#f9faf9] border border-[#e6ece8] text-xs">
         <div class="font-bold text-[#17261f] mb-1">📚 核心定理与要点（节选）</div>
-        <div id="kmTheory" class="text-[#334155] leading-relaxed whitespace-pre-wrap"></div>
+        <div id="kmTheory" class="text-[#334155] math-rich"></div>
       </div>
       <div id="kmPitfallWrap" class="p-3 rounded-xl bg-red-50/50 border border-red-200 text-xs">
         <div class="font-bold text-red-700 mb-1">⚠️ 本考点常见易错坑</div>
-        <div id="kmPitfall" class="text-[#451a03] leading-relaxed whitespace-pre-wrap"></div>
+        <div id="kmPitfall" class="text-[#451a03] math-rich"></div>
       </div>
       <div class="text-[11px] text-[#607268] pt-1">
         💡 在桌面工作台软件中，点击此知识点徽章会直接跳转到左侧「知识点精讲」完整 8 块内容 + 同类演练。
@@ -1154,15 +1154,15 @@ def build_review_html(questions: List[Dict[str, Any]], kp_dict: Dict[str, Dict[s
   <script>
     const KP_DICT = {kp_json};
     function openKpDrawer(code) {{
-      const info = KP_DICT[code] || {{ kp: code, name: '八上核心考点', chapter: '上海沪教版八年级上数学', one_liner: '点击桌面端可直达该考点完整 8 块精讲。', theory: '', pitfalls: '' }};
+      const info = KP_DICT[code] || {{ kp: code, name: '八上核心考点', chapter: '上海沪教版八年级上数学', one_liner_html: '点击桌面端可直达该考点完整 8 块精讲。', theory_html: '', pitfalls_html: '' }};
       document.getElementById('kmCode').textContent = info.kp;
       document.getElementById('kmName').textContent = info.name;
       document.getElementById('kmChapter').textContent = (info.chapter || '') + (info.level ? ' · ' + info.level : '');
-      document.getElementById('kmOne').textContent = info.one_liner || '暂无摘要';
-      document.getElementById('kmTheory').textContent = info.theory || '';
-      document.getElementById('kmTheoryWrap').style.display = info.theory ? '' : 'none';
-      document.getElementById('kmPitfall').textContent = info.pitfalls || '';
-      document.getElementById('kmPitfallWrap').style.display = info.pitfalls ? '' : 'none';
+      document.getElementById('kmOne').innerHTML = info.one_liner_html || '暂无摘要';
+      document.getElementById('kmTheory').innerHTML = info.theory_html || '';
+      document.getElementById('kmTheoryWrap').style.display = info.theory_html ? '' : 'none';
+      document.getElementById('kmPitfall').innerHTML = info.pitfalls_html || '';
+      document.getElementById('kmPitfallWrap').style.display = info.pitfalls_html ? '' : 'none';
       const m = document.getElementById('kpModal');
       m.classList.remove('hidden');
       m.classList.add('flex');

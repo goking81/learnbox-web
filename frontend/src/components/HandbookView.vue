@@ -166,7 +166,7 @@ onMounted(loadList)
 
         <div v-if="detail.one_liner" class="p-3.5 rounded-xl bg-[#e8f3ee] border border-[#cde3d7]">
           <div class="text-xs font-bold text-[#1f6f54] mb-1">💡 一句话讲透</div>
-          <div class="text-sm math-text">{{ detail.one_liner }}</div>
+          <div class="text-sm math-rich" v-html="renderMathHtml(detail.one_liner)"></div>
         </div>
 
         <!-- 免费版未解锁优雅门控卡 -->
@@ -189,33 +189,33 @@ onMounted(loadList)
         <template v-else>
           <div v-if="detail.theory" class="p-4 rounded-xl border border-[#e6ece8] bg-[#f9faf9]">
             <div class="text-xs font-bold text-[#17261f] mb-1.5">📚 知识要点 · 定理 · 公式</div>
-            <div class="text-xs md:text-sm text-[#2c3c34] math-text">{{ detail.theory }}</div>
+            <div class="text-xs md:text-sm text-[#2c3c34] math-rich" v-html="renderMathHtml(detail.theory)"></div>
           </div>
 
           <div v-if="detail.formulas" class="p-4 rounded-xl border border-blue-200 bg-blue-50/40">
             <div class="text-xs font-bold text-blue-800 mb-1.5">⚡ 公式速记与典型变形</div>
-            <div class="text-xs md:text-sm text-[#1e293b] math-text">{{ detail.formulas }}</div>
+            <div class="text-xs md:text-sm text-[#1e293b] math-rich" v-html="renderMathHtml(detail.formulas)"></div>
           </div>
 
           <div class="grid sm:grid-cols-2 gap-3.5">
             <div v-if="detail.pitfalls" class="p-3.5 rounded-xl border border-red-200 bg-red-50/40">
               <div class="text-xs font-bold text-red-700 mb-1.5">⚠️ 高频易错坑</div>
-              <div class="text-xs text-[#2c3c34] math-text">{{ detail.pitfalls }}</div>
+              <div class="text-xs text-[#2c3c34] math-rich" v-html="renderMathHtml(detail.pitfalls)"></div>
             </div>
             <div v-if="detail.solve_order" class="p-3.5 rounded-xl border border-emerald-200 bg-emerald-50/40">
               <div class="text-xs font-bold text-emerald-800 mb-1.5">🧭 答题逻辑顺序</div>
-              <div class="text-xs text-[#2c3c34] math-text">{{ detail.solve_order }}</div>
+              <div class="text-xs text-[#2c3c34] math-rich" v-html="renderMathHtml(detail.solve_order)"></div>
             </div>
           </div>
 
           <div v-if="detail.ask_style" class="p-3.5 rounded-xl border border-purple-200 bg-purple-50/40">
             <div class="text-xs font-bold text-purple-800 mb-1.5">🎯 出题人怎么出 · 卷面常见问法</div>
-            <div class="text-xs text-[#2c3c34] math-text">{{ detail.ask_style }}</div>
+            <div class="text-xs text-[#2c3c34] math-rich" v-html="renderMathHtml(detail.ask_style)"></div>
           </div>
 
           <div v-if="detail.mindset" class="p-3.5 rounded-xl border border-dashed border-amber-300 bg-amber-50/70">
             <div class="text-xs font-bold text-amber-800 mb-1">📌 破解思维与考场提醒</div>
-            <div class="text-xs text-amber-950 math-text">{{ detail.mindset }}</div>
+            <div class="text-xs text-amber-950 math-rich" v-html="renderMathHtml(detail.mindset)"></div>
           </div>
         </template>
       </div>

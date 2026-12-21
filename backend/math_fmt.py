@@ -1,12 +1,10 @@
 # -*- coding: utf-8 -*-
-"""学径 LearnBox · 零外网依赖印刷级数学公式与条件角标 HTML 渲染器。
+"""学径 LearnBox · 全局零外网依赖印刷级数学公式与条件角标 HTML 渲染器。
 
-支持语法（支持嵌套）：
-- \\frac{分子}{分母}  -> 标准上下堆叠分式（永不用 / 斜杠）
-- \\sqrt{内容}       -> 完整 SVG 根号钩 + 顶部覆盖横线（padding-top 防裁切，绝不掐掉顶线）
-- [c1:条件文本]..[c4:...] -> 彩色柔和底纹 + 右上角圆形数字角标 ①②③④
-- x_1, x_2, C_1      -> 规范下标
-- x^2, (a+b)^2, 10^8 -> 规范上标（同时兼容 ² / ³）
+全局自动升维规则（normalize_math_syntax）：
+1. 自动把所有历史纯文本里的根号 √(...)、√3、√20、√a 转为带完整顶部横线的 \\sqrt{...}；
+2. 自动把所有数学分数 (1/2)、1/(√3-√2)、(a+b)/2、AC/2、-b/a、24/5 转为上下堆叠 \\frac{分子}{分母}；
+3. 严格保护非数学斜杠：URL、路径、日期、中文并列（错在哪 / 为什么错）以及计数比例（40/68 套、51/51 题、3/41 开放）绝不误伤！
 """
 from __future__ import annotations
 
@@ -110,17 +108,18 @@ MATH_CSS = """
 .cond-c4 .cond-num { background: #9333ea; }
 """
 
+_COUNT_UNITS = "套题个张页次人天步模型考点待通开放册分"
 
-def _read_braced(s: str, start: int) -> Tuple[str, int]:
-    """从 s[start] == '{' 起读取配对大括号内容，返回 (inner, next_index)。"""
-    if start >= len(s) or s[start] != "{":
+
+def _read_delimited(s: str, start: int, open_ch: str, close_ch: str) -> Tuple[str, int]:
+    if start >= len(s) or s[start] != open_ch:
         return "", start
     depth = 0
     i = start
     while i < len(s):
-        if s[i] == "{":
+        if s[i] == open_ch:
             depth += 1
-        elif s[i] == "}":
+        elif s[i] == close_ch:
             depth -= 1
             if depth == 0:
                 return s[start + 1 : i], i + 1
@@ -128,18 +127,113 @@ def _read_braced(s: str, start: int) -> Tuple[str, int]:
     return s[start + 1 :], len(s)
 
 
+def _upgrade_radicals(text: str) -> str:
+    """将所有裸 √(...) 与 √数字/字母 升级为规范 \\sqrt{...}（支持嵌套）。"""
+    out = []
+    i = 0
+    n = len(text)
+    while i < n:
+        if text[i] == "√":
+            if i + 1 < n and text[i + 1] == "(":
+                inner, nxt = _read_delimited(text, i + 1, "(", ")")
+                out.append(f"\\sqrt{{{_upgrade_radicals(inner)}}}")
+                i = nxt
+                continue
+            m = re.match(r"([0-9]+(?:\.[0-9]+)?|[A-Za-zΔπ][₀₁₂0-9²³]*(?:\^[0-9]+)?|\|[^|\n]+\|)", text[i + 1 :])
+            if m:
+                out.append(f"\\sqrt{{{m.group(1)}}}")
+                i = i + 1 + len(m.group(1))
+                continue
+        out.append(text[i])
+        i += 1
+    return "".join(out)
+
+
+def normalize_math_syntax(text: str) -> str:
+    """全局自动规范化：把所有历史纯文本里的 √ 与数学 / 升级为 \\sqrt{} 与 \\frac{}{}。"""
+    if not text:
+        return ""
+    s = text
+
+    # 保护 URL 与本地路径，避免其中的 '/' 被当作分数
+    protected = []
+
+    def _protect(m: re.Match) -> str:
+        idx = len(protected)
+        protected.append(m.group(0))
+        return f"\x00P{idx}\x00"
+
+    s = re.sub(r"https?://\S+|/api/\S+|\b\d{4}/\d{1,2}/\d{1,2}\b", _protect, s)
+
+    # 1. 先升级所有裸 √(...) 与 √3 / √20 / √a 为 \sqrt{...}
+    s = _upgrade_radicals(s)
+
+    # 2. (分子/分母) 整体括号分数，如 S = (1/2)ab = (1/2)ch -> \frac{1}{2}ab
+    s = re.sub(
+        r"\((\s*[A-Za-z0-9₁₂²³]+)\s*/\s*([A-Za-z0-9₁₂²³]+\s*)\)",
+        lambda m: f"\\frac{{{m.group(1).strip()}}}{{{m.group(2).strip()}}}",
+        s,
+    )
+
+    # 3. 分子 / (分母表达式)，如 1/(√3 - √2) 或 1/(\sqrt{3} - \sqrt{2})
+    s = re.sub(
+        r"([A-Za-z0-9₁₂²³]+|\\sqrt\{[^{}]+\})\s*/\s*\(([^()\n]+)\)",
+        lambda m: f"\\frac{{{m.group(1)}}}{{{m.group(2).strip()}}}",
+        s,
+    )
+
+    # 4. (分子表达式) / 分母，如 (a+b)/2、(x₁+x₂)/(x₁x₂)
+    s = re.sub(
+        r"\(([^()\n]+)\)\s*/\s*\(([^()\n]+)\)",
+        lambda m: f"\\frac{{{m.group(1).strip()}}}{{{m.group(2).strip()}}}",
+        s,
+    )
+    s = re.sub(
+        r"\(([^()\n]+)\)\s*/\s*([A-Za-z0-9₁₂²³]+|\\sqrt\{[^{}]+\})",
+        lambda m: f"\\frac{{{m.group(1).strip()}}}{{{m.group(2)}}}",
+        s,
+    )
+
+    # 5. 常规数学分式 token/token（如 24/5, AC/2, b/a, 1/x₁, \sqrt{3}/2），跳过计数比例如 40/68 套、3/4 题、m/s
+    def _simple_frac(m: re.Match) -> str:
+        num, den = m.group(1), m.group(2)
+        end_pos = m.end()
+        start_pos = m.start()
+        # 跳过常见物理速度单位 m/s, km/h
+        if (num.lower(), den.lower()) in {("m", "s"), ("km", "h"), ("km", "s"), ("cm", "s"), ("m", "min")}:
+            return m.group(0)
+        # 跳过「覆盖 40/68 套」「51/51 题」「0/4 开放」「第 1/4 步」等计数比例
+        after = s[end_pos : end_pos + 4].lstrip()
+        before = s[max(0, start_pos - 4) : start_pos]
+        if num.isdigit() and den.isdigit():
+            if after and after[0] in _COUNT_UNITS:
+                return m.group(0)
+            if any(k in before for k in ("覆盖", "已学", "已做", "共", "第", "通关", "开放", "检验", "通过")):
+                return m.group(0)
+        return f"\\frac{{{num}}}{{{den}}}"
+
+    s = re.sub(
+        r"(?<![A-Za-z0-9_/\\])(\\sqrt\{[^{}]+\}|[A-Za-z]{1,2}[₀₁₂0-9²³]*|[0-9]+)/(?!/)(\\sqrt\{[^{}]+\}|[A-Za-z]{1,2}[₀₁₂0-9²³]*|[0-9]+)(?![A-Za-z0-9_/])",
+        _simple_frac,
+        s,
+    )
+
+    for idx, orig in enumerate(protected):
+        s = s.replace(f"\x00P{idx}\x00", orig)
+    return s
+
+
+def _read_braced(s: str, start: int) -> Tuple[str, int]:
+    return _read_delimited(s, start, "{", "}")
+
+
 def _render_plain_segment(seg: str) -> str:
-    """渲染不含 \\frac / \\sqrt / [cN:...] 的纯文本段（处理上下标与 HTML 转义）。"""
     esc = html.escape(seg)
-    # 替换 ² / ³ 为统一上标，避免某些字体上标偏小
     esc = esc.replace("²", '<sup class="m-sup">2</sup>').replace("³", '<sup class="m-sup">3</sup>')
-    # 替换 ^{...} / ^数字
     esc = re.sub(r"\^\{([^}]+)\}", r'<sup class="m-sup">\1</sup>', esc)
     esc = re.sub(r"\^([0-9a-zA-Z\-]+)", r'<sup class="m-sup">\1</sup>', esc)
-    # 替换 _{...} / 字母_数字（避开 Q_REC 等大段标识符）
     esc = re.sub(r"_\{([^}]+)\}", r'<sub class="m-sub">\1</sub>', esc)
     esc = re.sub(r"([A-Za-z])_([0-9])", r'\1<sub class="m-sub">\2</sub>', esc)
-    # 替换 Unicode 下标 ₁₂ 统一为清晰下标
     esc = esc.replace("₁", '<sub class="m-sub">1</sub>').replace("₂", '<sub class="m-sub">2</sub>')
     return esc
 
@@ -156,7 +250,6 @@ def _render_inner(text: str) -> str:
             buf.clear()
 
     while i < n:
-        # 1) \frac{a}{b}
         if text.startswith("\\frac{", i):
             flush()
             num_s, j = _read_braced(text, i + 5)
@@ -170,7 +263,6 @@ def _render_inner(text: str) -> str:
             i = k
             continue
 
-        # 2) \sqrt{a}
         if text.startswith("\\sqrt{", i):
             flush()
             body_s, j = _read_braced(text, i + 5)
@@ -186,10 +278,8 @@ def _render_inner(text: str) -> str:
             i = j
             continue
 
-        # 3) [c1:...] ~ [c4:...] 条件高亮角标（支持内部含 \frac / \sqrt）
         if text[i] == "[" and i + 4 < n and text[i + 1] == "c" and text[i + 2] in "1234" and text[i + 3] == ":":
             cid = text[i + 2]
-            # 查找配对 ']'
             depth = 1
             j = i + 4
             while j < n and depth > 0:
@@ -216,13 +306,13 @@ def _render_inner(text: str) -> str:
 
 
 def render_math_html(text: str) -> str:
-    """将含 \\frac / \\sqrt / [c1:...] 的数学文本转换为印刷级 HTML（保留换行）。"""
+    """全局入口：先自动升维历史根号与斜杠分数，再渲染为印刷级 HTML（保留换行）。"""
     if not text:
         return ""
-    lines = text.split("\n")
+    norm = normalize_math_syntax(text)
+    lines = norm.split("\n")
     return "<br/>".join(_render_inner(ln) for ln in lines)
 
 
 def strip_cond_tags(text: str) -> str:
-    """去除 [c1:...] 角标包裹，保留纯文本公式（供超纲检查或纯文本回退）。"""
     return re.sub(r"\[c[1-4]:([^\]]+)\]", r"\1", text or "")

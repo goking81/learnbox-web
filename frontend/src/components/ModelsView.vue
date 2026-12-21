@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, watch, onMounted, nextTick } from 'vue'
 import { api } from '../api'
+import { renderMathHtml } from '../utils/mathFmt'
 
 const props = defineProps({
   curriculumKey: String,
@@ -104,7 +105,7 @@ onMounted(load)
           <div v-if="current.locked" class="space-y-3">
             <div v-if="current.see" class="p-3 rounded-xl bg-[#f9faf9] border border-[#e6ece8] text-xs leading-relaxed">
               <b class="text-[#1f6f54]">👀 一眼识别特征（预览）</b>
-              <div class="mt-1 math-text">{{ current.see }}</div>
+              <div class="mt-1 math-rich" v-html="renderMathHtml(current.see)"></div>
             </div>
             <div class="p-6 rounded-2xl border border-amber-200 bg-amber-50/50 text-center space-y-3">
               <div class="text-3xl">🔒</div>
@@ -125,29 +126,29 @@ onMounted(load)
             <div class="grid md:grid-cols-2 gap-3 text-xs leading-relaxed">
               <div v-if="current.see" class="p-3 rounded-xl bg-[#f9faf9] border border-[#e6ece8]">
                 <b class="text-[#1f6f54]">👀 一眼识别特征</b>
-                <div class="mt-1 math-text">{{ current.see }}</div>
+                <div class="mt-1 math-rich" v-html="renderMathHtml(current.see)"></div>
               </div>
               <div v-if="current.cond" class="p-3 rounded-xl bg-[#f9faf9] border border-[#e6ece8]">
                 <b class="text-[#2563eb]">🧩 隐含条件翻译</b>
-                <div class="mt-1 math-text">{{ current.cond }}</div>
+                <div class="mt-1 math-rich" v-html="renderMathHtml(current.cond)"></div>
               </div>
               <div v-if="current.infer" class="p-3 rounded-xl bg-[#f9faf9] border border-[#e6ece8]">
                 <b class="text-purple-700">🔗 关键辅助线 / 转化动作</b>
-                <div class="mt-1 math-text">{{ current.infer }}</div>
+                <div class="mt-1 math-rich" v-html="renderMathHtml(current.infer)"></div>
               </div>
               <div v-if="current.chain" class="p-3 rounded-xl bg-[#f9faf9] border border-[#e6ece8]">
                 <b class="text-emerald-700">⛓ 标准推理链</b>
-                <div class="mt-1 math-text">{{ current.chain }}</div>
+                <div class="mt-1 math-rich" v-html="renderMathHtml(current.chain)"></div>
               </div>
             </div>
 
             <div v-if="current.start_txt" class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs leading-relaxed">
               <b class="text-amber-900">🚀 下笔第一步（卡壳时直接抄这句）：</b>
-              <div class="mt-1 text-amber-950 math-text">{{ current.start_txt }}</div>
+              <div class="mt-1 text-amber-950 math-rich" v-html="renderMathHtml(current.start_txt)"></div>
             </div>
 
-            <div v-if="current.tip" class="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-3">
-              <b>⚠️ 避坑提醒：</b>{{ current.tip }}
+            <div v-if="current.tip" class="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-3 math-rich">
+              <b>⚠️ 避坑提醒：</b><span v-html="renderMathHtml(current.tip)"></span>
             </div>
           </template>
         </div>
@@ -247,26 +248,22 @@ onMounted(load)
               </summary>
               <div class="mt-2.5 p-3.5 rounded-xl bg-white border border-[#e6ece8] space-y-2">
                 <template v-if="idx === 0 && current.solutions?.demo">
-                  <ol class="list-decimal pl-5 space-y-1.5 leading-relaxed">
+                  <ol class="list-decimal pl-5 space-y-1.5 math-rich">
                     <li v-for="(s, si) in current.solutions.demo.steps" :key="si">
                       <b v-if="Array.isArray(s)">{{ s[0] }}：</b>
-                      <span>{{ Array.isArray(s) ? s[1] : s }}</span>
+                      <span v-html="renderMathHtml(Array.isArray(s) ? s[1] : s)"></span>
                     </li>
                   </ol>
-                  <div v-if="current.solutions.demo.ans" class="p-2.5 rounded-lg bg-emerald-50 text-emerald-800 font-semibold">
-                    标准答案：{{ current.solutions.demo.ans }}
-                  </div>
+                  <div v-if="current.solutions.demo.ans" class="p-2.5 rounded-lg bg-emerald-50 text-emerald-800 font-semibold math-rich" v-html="'标准答案：' + renderMathHtml(current.solutions.demo.ans)"></div>
                 </template>
                 <template v-else-if="idx > 0 && current.solutions?.prac?.[idx - 1]">
-                  <ol class="list-decimal pl-5 space-y-1.5 leading-relaxed">
+                  <ol class="list-decimal pl-5 space-y-1.5 math-rich">
                     <li v-for="(s, si) in current.solutions.prac[idx - 1].steps" :key="si">
                       <b v-if="Array.isArray(s)">{{ s[0] }}：</b>
-                      <span>{{ Array.isArray(s) ? s[1] : s }}</span>
+                      <span v-html="renderMathHtml(Array.isArray(s) ? s[1] : s)"></span>
                     </li>
                   </ol>
-                  <div v-if="current.solutions.prac[idx - 1].ans" class="p-2.5 rounded-lg bg-emerald-50 text-emerald-800 font-semibold">
-                    标准答案：{{ current.solutions.prac[idx - 1].ans }}
-                  </div>
+                  <div v-if="current.solutions.prac[idx - 1].ans" class="p-2.5 rounded-lg bg-emerald-50 text-emerald-800 font-semibold math-rich" v-html="'标准答案：' + renderMathHtml(current.solutions.prac[idx - 1].ans)"></div>
                 </template>
               </div>
             </details>
