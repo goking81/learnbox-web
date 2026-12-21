@@ -1,5 +1,5 @@
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import {
   MODELS,
   LANDING_KP,
@@ -10,7 +10,9 @@ import {
   createInitialMistakes,
   svgQuanDeng,
   svgJiangJun,
+  svgDeltaLine,
 } from './content/learnboxDemo.js'
+import { KP_QUICK_DICT } from './content/kpQuickData.js'
 
 const view = ref('landing') // 'landing' | 'demo'
 const modalType = ref('') // '' | 'download' | 'buy' | 'guide' | 'privacy' | 'lock'
@@ -18,6 +20,10 @@ const lockText = ref('')
 const buyEmail = ref('')
 const buySubmitted = ref(false)
 const openFaq = ref(0)
+
+/* 五步剥洋葱 · 知识点精讲直达弹层 */
+const activeKpQuick = ref(null)
+const kpScrollBody = ref(null)
 
 /* 首页 02 剥洋葱与 04 错题区状态 */
 const landingModelIdx = ref(0)
@@ -53,13 +59,69 @@ const printMistakeList = computed(() => {
 
 const curLandingModel = computed(() => MODELS[landingModelIdx.value])
 const curLandingSvg = computed(() =>
-  curLandingModel.value.id === 'hl' ? svgQuanDeng(landingStep.value) : svgJiangJun(landingStep.value),
+  curLandingModel.value.id === 'hl'
+    ? svgQuanDeng(landingStep.value)
+    : curLandingModel.value.id === 'jjym'
+      ? svgJiangJun(landingStep.value)
+      : svgDeltaLine(landingStep.value),
 )
 
 const curDemoModel = computed(() => MODELS[demoModelIdx.value])
 const curDemoSvg = computed(() =>
-  curDemoModel.value.id === 'hl' ? svgQuanDeng(demoStep.value) : svgJiangJun(demoStep.value),
+  curDemoModel.value.id === 'hl'
+    ? svgQuanDeng(demoStep.value)
+    : curDemoModel.value.id === 'jjym'
+      ? svgJiangJun(demoStep.value)
+      : svgDeltaLine(demoStep.value),
 )
+
+function openKpQuick(code) {
+  const info = KP_QUICK_DICT[code]
+  if (!info) return
+  activeKpQuick.value = info
+  nextTick(() => {
+    if (kpScrollBody.value) kpScrollBody.value.scrollTop = 0
+  })
+}
+
+function closeKpQuick() {
+  activeKpQuick.value = null
+}
+
+function syncBodyScrollLock() {
+  const anyOpen = !!(modalType.value || activeKpQuick.value || lightbox.open)
+  if (anyOpen) {
+    const sw = window.innerWidth - document.documentElement.clientWidth
+    document.documentElement.style.overflow = 'hidden'
+    document.body.style.overflow = 'hidden'
+    if (sw > 0) document.body.style.paddingRight = sw + 'px'
+  } else {
+    document.documentElement.style.overflow = ''
+    document.body.style.overflow = ''
+    document.body.style.paddingRight = ''
+  }
+}
+
+watch([modalType, activeKpQuick, () => lightbox.open], syncBodyScrollLock)
+
+function onBackdropWheel(ev) {
+  const sc = ev.target && ev.target.closest ? ev.target.closest('.modal-scroll-body') : null
+  if (!sc || sc.scrollHeight <= sc.clientHeight) {
+    ev.preventDefault()
+    return
+  }
+  const atTop = sc.scrollTop <= 0 && ev.deltaY < 0
+  const atBot = sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 1 && ev.deltaY > 0
+  if (atTop || atBot) ev.preventDefault()
+}
+
+function onGlobalKeydown(ev) {
+  if (ev.key === 'Escape') {
+    activeKpQuick.value = null
+    modalType.value = ''
+    lightbox.open = false
+  }
+}
 
 const curDemoKp = computed(() => DEMO_KPS[demoKpIdx.value])
 const curDemoMistake = computed(() => mistakes.value[activeMistakeIdx.value])
@@ -116,6 +178,7 @@ function printPage() {
 }
 
 onMounted(() => {
+  window.addEventListener('keydown', onGlobalKeydown)
   const h = window.location.hash || ''
   if (h.startsWith('#demo')) {
     const sub = h.split('/')[1] || 'overview'
@@ -124,6 +187,13 @@ onMounted(() => {
       demoTab.value = sub
     }
   }
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onGlobalKeydown)
+  document.documentElement.style.overflow = ''
+  document.body.style.overflow = ''
+  document.body.style.paddingRight = ''
 })
 </script>
 
@@ -149,7 +219,7 @@ onMounted(() => {
         </a>
 
         <nav class="hidden md:flex items-center gap-6 text-xs font-medium text-[#5a6b62]">
-          <a href="#play-onion" class="hover:text-[#141f1a]">剥洋葱拆题</a>
+          <a href="#play-onion" class="text-[#1f6f54] font-bold hover:text-[#141f1a]">五步剥洋葱</a>
           <a href="#play-handbook" class="hover:text-[#141f1a]">考点精讲</a>
           <a href="#play-mistake" class="hover:text-[#141f1a]">真实错题闭环</a>
           <a href="#compare" class="hover:text-[#141f1a]">方案对比</a>
@@ -261,7 +331,7 @@ onMounted(() => {
                       上海沪教版八年级上 · 68 套期末题型统计驱动
                     </div>
                     <div class="text-[13px] font-bold leading-snug">先补高频薄弱考点，再做真题题型模拟验真懂</div>
-                    <div class="text-[10px] text-white/80">已开启「八上零超纲护栏」：仅用全等、勾股、二次根式、一元二次方程</div>
+                    <div class="text-[10px] text-white/80">已开启「同步零超纲护栏」：严守当前学期已学定理，绝不超纲炫技</div>
                   </div>
 
                   <div class="grid grid-cols-4 gap-2 text-left">
@@ -325,17 +395,50 @@ onMounted(() => {
       </div>
     </section>
 
-    <!-- 02 剥洋葱拆题 -->
-    <section id="play-onion" class="max-w-6xl mx-auto px-4 md:px-6 pt-16 pb-10 space-y-6 w-full">
-      <div class="flex flex-wrap items-end justify-between gap-4">
-        <div class="max-w-2xl space-y-2">
-          <div class="eyebrow text-sm text-[#1f6f54]">Step by step · Onion breakdown.</div>
-          <h2 class="text-2xl md:text-3xl font-extrabold tracking-tight text-[#141f1a] m-0">看看一道真题，怎么一步步剥开讲透。</h2>
-          <p class="text-sm text-[#5a6b62] leading-relaxed m-0">
-            每个条件右上角用圆形角标标出并对应到图上颜色，逐层定位孩子思路断在哪一步，再用 2 道上海期末同题型模拟检验是否真掌握：
-          </p>
+    <!-- 02 唯一核心亮点区：五步剥洋葱解题思维流（融合步进辅助线动图 + 知识点直达 + 2道同题型模拟） -->
+    <section id="play-onion" class="max-w-6xl mx-auto px-4 md:px-6 pt-16 pb-12 space-y-6 w-full">
+      <div class="max-w-3xl space-y-3">
+        <div class="eyebrow text-sm text-[#1f6f54]">Signature Method · Five-Step Onion Breakdown.</div>
+        <h2 class="song-bold text-3xl md:text-[38px] leading-[1.28] tracking-tight text-[#141f1a] m-0">
+          搜题软件只甩<span class="line-through decoration-[#a61c3c]/60 decoration-2 text-[#8a9991] mx-1 font-normal">标准答案</span>，<br class="hidden sm:inline" />
+          学径用<span class="text-[#a61c3c] mx-1">「五步剥洋葱」</span>教孩子<span class="song-italic text-[#1f6f54] ml-1">怎么想出来</span>。
+        </h2>
+        <p class="text-sm md:text-[15px] text-[#5a6b62] leading-relaxed m-0 max-w-2xl">
+          从读题标条件、条件生条件联动动态辅助线，到卡在哪一步就点进去学哪一个知识点，最后用学霸大白话讲透思路并配 2 道同题型模拟验真懂：
+        </p>
+      </div>
+
+      <!-- 五步思维流全景路线条 -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        <div class="step-pill-card p-3.5 rounded-2xl bg-white border border-[#e4e8e3] space-y-1">
+          <div class="flex items-center justify-between"><span class="text-[10.5px] font-mono font-extrabold px-2 py-0.5 rounded bg-[#1f6f54] text-white">STEP 01</span><span class="text-[#1f6f54] text-xs font-bold hidden lg:inline">→</span></div>
+          <div class="font-bold text-xs md:text-sm text-[#141f1a] pt-0.5">看题目 · 找条件</div>
+          <div class="text-[11px] text-[#5a6b62] leading-relaxed">题干分色打圆角标 ①②③，对应图上颜色</div>
         </div>
-        <div class="flex flex-wrap gap-2">
+        <div class="step-pill-card p-3.5 rounded-2xl bg-white border border-[#e4e8e3] space-y-1">
+          <div class="flex items-center justify-between"><span class="text-[10.5px] font-mono font-extrabold px-2 py-0.5 rounded bg-[#2563eb] text-white">STEP 02</span><span class="text-[#94a3b8] text-xs font-bold hidden lg:inline">→</span></div>
+          <div class="font-bold text-xs md:text-sm text-[#141f1a] pt-0.5">条件生条件</div>
+          <div class="text-[11px] text-[#5a6b62] leading-relaxed">点任意一层，左侧动态画辅助线层层推演</div>
+        </div>
+        <div class="step-pill-card p-3.5 rounded-2xl bg-white border border-[#e4e8e3] space-y-1">
+          <div class="flex items-center justify-between"><span class="text-[10.5px] font-mono font-extrabold px-2 py-0.5 rounded bg-purple-700 text-white">STEP 03</span><span class="text-[#94a3b8] text-xs font-bold hidden lg:inline">→</span></div>
+          <div class="font-bold text-xs md:text-sm text-[#141f1a] pt-0.5">知识点直达</div>
+          <div class="text-[11px] text-[#5a6b62] leading-relaxed">卡在哪一步，点击知识点徽章当场补盲点</div>
+        </div>
+        <div class="step-pill-card p-3.5 rounded-2xl bg-white border border-[#e4e8e3] space-y-1">
+          <div class="flex items-center justify-between"><span class="text-[10.5px] font-mono font-extrabold px-2 py-0.5 rounded bg-[#a61c3c] text-white">STEP 04</span><span class="text-[#94a3b8] text-xs font-bold hidden lg:inline">→</span></div>
+          <div class="font-bold text-xs md:text-sm text-[#141f1a] pt-0.5">关键点 &amp; 易错点</div>
+          <div class="text-[11px] text-[#5a6b62] leading-relaxed">点破破题开关与 90% 丢分坑，不再踩雷</div>
+        </div>
+        <div class="step-pill-card col-span-2 sm:col-span-1 p-3.5 rounded-2xl bg-white border border-[#e4e8e3] space-y-1">
+          <div class="flex items-center justify-between"><span class="text-[10.5px] font-mono font-extrabold px-2 py-0.5 rounded bg-amber-500 text-white">STEP 05</span><span class="text-amber-600 text-xs font-bold">✦</span></div>
+          <div class="font-bold text-xs md:text-sm text-[#141f1a] pt-0.5">学霸 Tips</div>
+          <div class="text-[11px] text-[#5a6b62] leading-relaxed">同桌大白话讲第一眼直觉与考场口诀</div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+        <div class="flex flex-wrap items-center gap-2">
           <button
             v-for="(m, i) in MODELS"
             :key="m.id"
@@ -346,57 +449,156 @@ onMounted(() => {
             {{ m.name }}
           </button>
         </div>
+        <div class="text-xs text-[#5a6b62]">点击下方任意推演层，左侧辅助线同步步进</div>
       </div>
 
-      <div class="bg-white border border-[#e4e8e3] rounded-3xl p-5 md:p-7 shadow-[0_12px_40px_-24px_rgba(20,31,26,0.18)] space-y-6">
+      <div class="bg-white border border-[#e4e8e3] rounded-3xl p-5 md:p-7 shadow-[0_18px_48px_-26px_rgba(20,31,26,0.2)] space-y-6">
         <div class="flex flex-wrap items-center gap-2 pb-4 border-b border-[#edf0ec]">
           <span class="text-xs px-2.5 py-0.5 rounded-full bg-[#eef6f2] text-[#1f6f54] font-bold shrink-0">{{ curLandingModel.tag }}</span>
           <div class="text-sm text-[#141f1a] leading-loose flex-1 min-w-[260px]" v-html="curLandingModel.problemHtml"></div>
         </div>
 
         <div class="onion-grid">
-          <div class="space-y-3 min-w-0">
-            <div class="rounded-2xl bg-[#fafaf7] border border-[#e4e8e3] p-4" v-html="curLandingSvg"></div>
-            <div class="flex items-center justify-between gap-2 text-xs">
-              <button
-                @click="landingStep = Math.max(0, landingStep - 1)"
-                class="px-3.5 py-2 rounded-xl border border-[#e4e8e3] bg-white hover:border-[#1f6f54] cursor-pointer shrink-0 font-medium"
-                :class="landingStep <= 0 ? 'opacity-40' : ''"
-              >
-                ← 上一层
-              </button>
-              <span class="text-[#5a6b62] text-center">正在拆解：<b class="text-[#1f6f54]">{{ curLandingModel.layers[landingStep].lv }}</b></span>
-              <button
-                @click="landingStep = Math.min(3, landingStep + 1)"
-                class="px-4 py-2 rounded-xl bg-[#1f6f54] hover:bg-[#175741] text-white font-bold cursor-pointer shrink-0"
-                :class="landingStep >= 3 ? 'opacity-40' : ''"
-              >
-                剥开下一层 →
-              </button>
+          <div class="space-y-4 min-w-0">
+            <div class="space-y-3">
+              <div class="rounded-2xl bg-[#fafaf7] border border-[#e4e8e3] p-4" v-html="curLandingSvg"></div>
+              <div class="flex items-center justify-between gap-2 text-xs">
+                <button
+                  @click="landingStep = Math.max(0, landingStep - 1)"
+                  class="px-3.5 py-2 rounded-xl border border-[#e4e8e3] bg-white hover:border-[#1f6f54] cursor-pointer shrink-0 font-medium"
+                  :class="landingStep <= 0 ? 'opacity-40' : ''"
+                >
+                  ← 上一层
+                </button>
+                <span class="text-[#5a6b62] text-center">正在拆解：<b class="text-[#1f6f54]">{{ curLandingModel.layers[landingStep].lv }}</b></span>
+                <button
+                  @click="landingStep = Math.min(3, landingStep + 1)"
+                  class="px-4 py-2 rounded-xl bg-[#1f6f54] hover:bg-[#175741] text-white font-bold cursor-pointer shrink-0"
+                  :class="landingStep >= 3 ? 'opacity-40' : ''"
+                >
+                  剥开下一层 →
+                </button>
+              </div>
+            </div>
+
+            <!-- STEP 01 条件清单 -->
+            <div class="p-4 rounded-2xl bg-[#fafaf7] border border-[#e4e8e3] space-y-2">
+              <div class="text-xs font-extrabold text-[#141f1a] flex items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded bg-[#1f6f54] text-white text-[10px]">STEP 01</span>
+                <span>看题目 · 找条件（对照题干圆角标）</span>
+              </div>
+              <div class="space-y-1.5">
+                <div
+                  v-for="cond in curLandingModel.conditions"
+                  :key="cond.id"
+                  class="flex items-start gap-2 p-2.5 rounded-xl border text-xs"
+                  :class="cond.cls"
+                >
+                  <span class="w-4.5 h-4.5 rounded-full text-white text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5 px-1.5" :class="cond.dot">{{ cond.id }}</span>
+                  <div class="leading-relaxed"><b>条件 {{ cond.id }}：</b>{{ cond.text }}</div>
+                </div>
+              </div>
             </div>
           </div>
 
-          <div class="space-y-2.5 min-w-0">
-            <div class="text-xs text-[#5a6b62] mb-1">点击任意一层，查看孩子卡在这步怎么破：</div>
-            <button
-              v-for="(ly, idx) in curLandingModel.layers"
-              :key="idx"
-              @click="landingStep = idx"
-              class="w-full text-left p-3.5 rounded-2xl border cursor-pointer transition"
-              :class="idx === landingStep ? 'border-[#1f6f54] bg-[#eef6f2]' : 'border-[#e4e8e3] bg-[#fafaf7] hover:bg-white'"
-            >
-              <div class="text-xs font-bold" :class="idx === landingStep ? 'text-[#1f6f54]' : 'text-[#141f1a]'">{{ ly.lv }}</div>
-              <template v-if="idx === landingStep">
-                <div class="text-xs text-[#b91c1c] mt-1.5 font-medium">{{ ly.stuck }}</div>
-                <div class="text-xs text-[#141f1a] mt-1 leading-relaxed" v-html="ly.solve"></div>
-              </template>
-              <div v-else class="text-xs text-[#5a6b62] mt-1 leading-relaxed" v-html="ly.solve"></div>
-            </button>
+          <div class="space-y-4 min-w-0">
+            <!-- STEP 02 条件生条件 -->
+            <div class="space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="text-xs font-extrabold text-[#141f1a] flex items-center gap-1.5">
+                  <span class="px-2 py-0.5 rounded bg-[#2563eb] text-white text-[10px]">STEP 02</span>
+                  <span>条件生条件 · 点击任意一层联动左侧动态图</span>
+                </div>
+                <span class="text-[11px] text-[#1f6f54] font-semibold">👆 卡住可点右侧知识点</span>
+              </div>
+              <div class="space-y-2">
+                <div
+                  v-for="(ly, idx) in curLandingModel.layers"
+                  :key="idx"
+                  @click="landingStep = idx"
+                  class="w-full text-left p-3.5 rounded-2xl border cursor-pointer transition space-y-1.5"
+                  :class="idx === landingStep ? 'border-[#1f6f54] bg-[#eef6f2] shadow-xs' : 'border-[#e4e8e3] bg-[#fafaf7] hover:bg-white'"
+                >
+                  <div class="flex flex-wrap items-center justify-between gap-1.5">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <span class="text-xs font-bold" :class="idx === landingStep ? 'text-[#1f6f54]' : 'text-[#141f1a]'">{{ ly.lv }}</span>
+                      <span
+                        v-for="f in ly.from"
+                        :key="f"
+                        class="px-1.5 py-0.5 rounded bg-white border border-[#d6e2dc] text-[#1f6f54] text-[10px] font-semibold"
+                      >
+                        {{ f }}
+                      </span>
+                    </div>
+                    <button
+                      v-if="ly.kp"
+                      type="button"
+                      @click.stop="openKpQuick(ly.kp)"
+                      class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#e6f6ee] hover:bg-[#1f6f54] hover:text-white text-[#1f6f54] font-bold text-[10.5px] transition cursor-pointer shrink-0"
+                    >
+                      <svg class="w-3.5 h-3.5 inline-block shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3.5A1.5 1.5 0 0 1 4 2h3.5v11.5H4a1.5 1.5 0 0 0-1.5 1V3.5Z"/><path d="M13.5 3.5A1.5 1.5 0 0 0 12 2H8.5v11.5H12a1.5 1.5 0 0 1 1.5 1V3.5Z"/></svg>
+                      <span>{{ ly.kpLabel }} ↗</span>
+                    </button>
+                  </div>
+                  <template v-if="idx === landingStep">
+                    <div class="text-xs text-[#b91c1c] font-medium">{{ ly.stuck }}</div>
+                    <div class="text-xs text-[#141f1a] leading-relaxed math-rich" v-html="ly.solve"></div>
+                  </template>
+                  <div v-else class="text-xs text-[#5a6b62] leading-relaxed math-rich" v-html="ly.solve"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- STEP 03 知识点直达 -->
+            <div class="p-3.5 rounded-2xl bg-[#fafaf7] border border-[#e4e8e3] space-y-2">
+              <div class="text-xs font-extrabold text-[#141f1a] flex items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded bg-purple-700 text-white text-[10px]">STEP 03</span>
+                <span>本题串联知识点（点击当场弹出图文精讲速查）</span>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button
+                  v-for="k in curLandingModel.kps"
+                  :key="k.code"
+                  type="button"
+                  @click="openKpQuick(k.code)"
+                  class="px-3 py-1.5 rounded-xl border border-[#1f6f54]/35 bg-[#eef6f2] hover:bg-[#1f6f54] hover:text-white text-[#1f6f54] text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5"
+                >
+                  <svg class="w-3.5 h-3.5 inline-block shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3.5A1.5 1.5 0 0 1 4 2h3.5v11.5H4a1.5 1.5 0 0 0-1.5 1V3.5Z"/><path d="M13.5 3.5A1.5 1.5 0 0 0 12 2H8.5v11.5H12a1.5 1.5 0 0 1 1.5 1V3.5Z"/></svg>
+                  <span class="font-mono">{{ k.code }}</span>
+                  <span>{{ k.name }}</span>
+                  <span class="opacity-75">→ 点我学</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- STEP 04 破题关键点 & 高频易错点 -->
+            <div class="grid sm:grid-cols-2 gap-3">
+              <div class="p-3.5 rounded-2xl bg-blue-50/55 border border-blue-200 text-xs leading-relaxed">
+                <div class="font-bold text-blue-900 mb-1 flex items-center gap-1.5">
+                  <span class="px-1.5 py-0.5 rounded bg-[#a61c3c] text-white text-[10px]">STEP 04</span>
+                  <span>🔑 破题关键点</span>
+                </div>
+                <div class="text-[#1e293b]">{{ curLandingModel.keyPoint }}</div>
+              </div>
+              <div class="p-3.5 rounded-2xl bg-red-50/55 border border-red-200 text-xs leading-relaxed">
+                <div class="font-bold text-[#a61c3c] mb-1">⚠️ 高频易错点（90% 丢分坑）</div>
+                <div class="text-[#451a03]">{{ curLandingModel.pitfall }}</div>
+              </div>
+            </div>
+
+            <!-- STEP 05 学霸 Tips -->
+            <div class="p-3.5 rounded-2xl tips-paper space-y-1">
+              <div class="text-xs font-extrabold text-amber-900 flex items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded bg-amber-500 text-white text-[10px]">STEP 05</span>
+                <span>💬 学霸 Tips（同桌大白话讲这题怎么想）</span>
+              </div>
+              <div class="text-xs text-amber-950 leading-relaxed font-medium">{{ curLandingModel.tips }}</div>
+            </div>
           </div>
         </div>
 
         <div class="pt-5 border-t border-[#edf0ec] space-y-3">
-          <div class="text-xs font-bold text-[#141f1a]">听懂这道题后，马上用 2 道带图上海期末同题型模拟检验是否真掌握：</div>
+          <div class="text-xs font-bold text-[#141f1a]">听懂这道题后，马上用 2 道上海某区期末同题型模拟检验是否真掌握：</div>
           <div class="grid lg:grid-cols-2 gap-4">
             <div
               v-for="(c, ci) in curLandingModel.checks"
@@ -408,14 +610,15 @@ onMounted(() => {
                 <span class="text-[11px] px-2 py-0.5 rounded bg-white border border-[#e4e8e3] text-[#5a6b62]">{{ c.src }}</span>
               </div>
               <div class="exam-paper text-xs">
-                <div class="grid sm:grid-cols-[164px_minmax(0,1fr)] gap-3 items-center">
+                <div v-if="c.svg" class="grid sm:grid-cols-[164px_minmax(0,1fr)] gap-3 items-center">
                   <div v-html="c.svg"></div>
-                  <div class="leading-relaxed" v-html="c.q"></div>
+                  <div class="leading-relaxed math-rich" v-html="c.q"></div>
                 </div>
+                <div v-else class="leading-relaxed math-rich" v-html="c.q"></div>
               </div>
               <details class="text-xs">
-                <summary class="cursor-pointer text-[#1f6f54] font-bold">展开【答案 / 分析 / 八上详解】</summary>
-                <div class="exam-sol space-y-1 text-xs">
+                <summary class="cursor-pointer text-[#1f6f54] font-bold">展开【答案 / 分析 / 零超纲详解】</summary>
+                <div class="exam-sol space-y-1 text-xs math-rich">
                   <div><span class="sol-tag">【答案】</span><b v-html="c.ans"></b></div>
                   <div><span class="sol-tag">【分析】</span><span v-html="c.analysis"></span></div>
                   <div><span class="sol-tag">【详解】</span><span v-html="c.detail"></span></div>
@@ -446,9 +649,9 @@ onMounted(() => {
     <!-- 03 考点精讲卡（22.3 勾股定理） -->
     <section id="play-handbook" class="max-w-6xl mx-auto px-4 md:px-6 py-12 space-y-6 w-full">
       <div class="flex flex-wrap items-end justify-between gap-4">
-        <div class="max-w-3xl space-y-2">
+        <div class="max-w-4xl space-y-2.5">
           <div class="eyebrow text-sm text-[#1f6f54]">No out-of-syllabus shortcuts.</div>
-          <h2 class="text-2xl md:text-3xl font-extrabold tracking-tight text-[#141f1a] m-0">每个考点，都按这套逻辑讲透再练。</h2>
+          <h2 class="song-bold text-3xl md:text-[36px] leading-[1.3] tracking-tight text-[#141f1a] m-0">拒绝<span class="line-through decoration-[#a61c3c]/60 decoration-2 text-[#8a9991] mx-1 font-normal">超纲炫技</span>，每个考点严守<span class="text-[#a61c3c] mx-1">「同步进度」</span><span class="song-italic text-[#1f6f54] ml-1">讲透再练</span>。</h2>
           <p class="text-sm text-[#5a6b62] leading-relaxed m-0">
             以全册第一大考点 <b class="text-[#141f1a]">22.3 勾股定理</b> 为例——左标右文讲清考法、踩坑、答题顺序，下面紧跟上海某区期末同题型模拟演练与折叠详解：
           </p>
@@ -466,7 +669,7 @@ onMounted(() => {
           <span class="text-xs px-2.5 py-0.5 rounded-full bg-red-50 text-red-700 font-bold">{{ LANDING_KP.level }}</span>
           <b class="text-base text-[#141f1a]">{{ LANDING_KP.code }} {{ LANDING_KP.name }}</b>
           <span class="text-xs text-[#5a6b62]">{{ LANDING_KP.freq }}</span>
-          <span class="ml-auto text-xs px-2.5 py-0.5 rounded-full bg-[#eef6f2] text-[#1f6f54] font-semibold">仅用上海八上工具 · 0 超纲</span>
+          <span class="ml-auto text-xs px-2.5 py-0.5 rounded-full bg-[#eef6f2] text-[#1f6f54] font-semibold">严守当前学期进度 · 0 超纲</span>
         </div>
         <div class="divide-y divide-[#edf0ec] text-sm">
           <div class="kp-row px-6 py-4"><div class="text-xs font-bold text-[#1f6f54] pt-0.5">一句话讲透</div><div v-html="LANDING_KP.oneLiner"></div></div>
@@ -491,7 +694,7 @@ onMounted(() => {
                   <div v-else v-html="ex.stem"></div>
                 </div>
                 <details class="text-xs">
-                  <summary class="cursor-pointer inline-flex items-center gap-1.5 text-[#1f6f54] font-bold hover:underline select-none">展开【答案 / 分析 / 八上零超纲详解】</summary>
+                  <summary class="cursor-pointer inline-flex items-center gap-1.5 text-[#1f6f54] font-bold hover:underline select-none">展开【答案 / 分析 / 零超纲详解】</summary>
                   <div class="exam-sol space-y-1.5 text-xs">
                     <div><span class="sol-tag">【答案】</span><b v-html="ex.ans"></b></div>
                     <div><span class="sol-tag">【分析】</span><span v-html="ex.analysis"></span></div>
@@ -507,9 +710,9 @@ onMounted(() => {
 
     <!-- 04 真实错题闭环（M001 真实实拍原卷 + 点击看大图） -->
     <section id="play-mistake" class="max-w-6xl mx-auto px-4 md:px-6 py-12 space-y-6 w-full">
-      <div class="max-w-3xl space-y-2">
+      <div class="max-w-4xl space-y-2.5">
         <div class="eyebrow text-sm text-[#1f6f54]">Real mistake · Diagnosed &amp; cleared.</div>
-        <h2 class="text-2xl md:text-3xl font-extrabold tracking-tight text-[#141f1a] m-0">真实错题长什么样？把一道错题拆透、再做对 3 题才过关。</h2>
+        <h2 class="song-bold text-3xl md:text-[36px] leading-[1.3] tracking-tight text-[#141f1a] m-0">告别<span class="line-through decoration-[#a61c3c]/60 decoration-2 text-[#8a9991] mx-1 font-normal">抄完就忘</span>，把一道真错题<span class="text-[#a61c3c] mx-1">彻底拆透</span>、做对 3 题才<span class="song-italic text-[#1f6f54] ml-1">真正过关</span>。</h2>
         <p class="text-sm text-[#5a6b62] leading-relaxed m-0">
           下方左侧为<b class="text-[#141f1a]">真实纸质练习卷实拍裁剪（已脱敏处理，可点击放大）</b>：不只给答案，而是拆出「错在哪 / 为什么错 / 怎么改 / 解题步骤」，再配 3 道同考法题型检验，周末一键打成 A4 空白卷护眼重做：
         </p>
@@ -621,9 +824,9 @@ onMounted(() => {
     <!-- 方案对比 -->
     <section id="compare" class="bg-white border-y border-[#e4e8e3] py-16 mt-4">
       <div class="max-w-6xl mx-auto px-4 md:px-6 space-y-6">
-        <div class="max-w-2xl space-y-2">
+        <div class="max-w-4xl space-y-2.5">
           <div class="eyebrow text-sm text-[#1f6f54]">Why LearnBox.</div>
-          <h2 class="text-2xl md:text-3xl font-extrabold tracking-tight text-[#141f1a] m-0">不编造假好评，先看清这套工具和传统方式的区别。</h2>
+          <h2 class="song-bold text-3xl md:text-[36px] leading-[1.3] tracking-tight text-[#141f1a] m-0">不编造<span class="line-through decoration-[#a61c3c]/60 decoration-2 text-[#8a9991] mx-1 font-normal">假好评</span>，看清这套工具和<span class="text-[#a61c3c] mx-1">传统方式</span>的<span class="song-italic text-[#1f6f54] ml-1">核心区别</span>。</h2>
           <p class="text-sm text-[#5a6b62] m-0">不贴虚构的“某妈妈提分 30 分”聊天截图。你可以直接在网页里操作精选体验工作台，确认方法真管用再决定是否下载安装。</p>
         </div>
 
@@ -653,10 +856,10 @@ onMounted(() => {
     </section>
 
     <!-- 体验与版本 -->
-    <section id="pricing" class="max-w-5xl mx-auto px-4 md:px-6 py-16 space-y-8 w-full">
-      <div class="text-center space-y-2">
+    <section id="pricing" class="max-w-6xl mx-auto px-4 md:px-6 py-16 space-y-8 w-full">
+      <div class="max-w-3xl space-y-2.5">
         <div class="eyebrow text-sm text-[#1f6f54]">Try first · Buy once.</div>
-        <h2 class="text-2xl md:text-3xl font-extrabold tracking-tight text-[#141f1a] m-0">先在线体验，觉得真管用再下载买断。</h2>
+        <h2 class="song-bold text-3xl md:text-[36px] leading-[1.3] tracking-tight text-[#141f1a] m-0">先<span class="text-[#a61c3c] mx-1">在线体验</span>，觉得真管用再<span class="song-italic text-[#1f6f54] ml-1">下载买断</span>。</h2>
         <p class="text-sm text-[#5a6b62] m-0">无需注册账号 · 无订阅续费 · 1 码支持 2 台电脑 + 家里手机/iPad 局域网免费连</p>
       </div>
 
@@ -685,13 +888,13 @@ onMounted(() => {
         <div class="bg-[#141f1a] text-white rounded-3xl p-7 flex flex-col justify-between space-y-6 shadow-xl relative overflow-hidden">
           <div class="absolute top-5 right-5 text-[11px] px-2.5 py-1 rounded-full bg-amber-400 text-[#141f1a] font-bold">内测早鸟通道</div>
           <div class="space-y-4">
-            <div class="text-xs font-bold text-emerald-300">上海沪教版八年级上数学 · 完整离线版</div>
+            <div class="text-xs font-bold text-emerald-300">上海沪教版初中数学 · 完整离线版</div>
             <div class="flex items-baseline gap-2.5">
               <span class="text-3xl font-extrabold">按年级买断</span>
               <span class="text-xs text-white/75">无订阅续费 · 正式定价即将公布</span>
             </div>
             <ul class="space-y-2.5 text-xs md:text-sm text-white/90 list-none pl-0 m-0">
-              <li>✓ <b>解锁八年级上完整知识图谱</b>：41 考点 8 块精讲 + 17 压轴分步动图 + 高频真题题型演练</li>
+              <li>✓ <b>解锁对应学期完整知识图谱</b>：41 考点 8 块精讲 + 17 压轴分步动图 + 高频真题题型演练</li>
               <li>✓ <b>一次买断，反复学习</b>：同一学期离线永久可用，不按月按年重复扣费</li>
               <li>✓ 无限次手机扫码拍卷 + BYOK 自配 AI 错题诊断与同考法配题 + A4 空白卷打印</li>
               <li>✓ 1 枚激活码绑 2 台电脑（同 Wi-Fi 手机/iPad 免费连），支持 30 天纯离线，换机自动释放名额</li>
@@ -709,8 +912,11 @@ onMounted(() => {
     </section>
 
     <!-- FAQ -->
-    <section id="faq" class="max-w-4xl mx-auto px-4 md:px-6 pb-16 space-y-3.5 w-full">
-      <h2 class="text-xl md:text-2xl font-extrabold text-center mb-6 text-[#141f1a]">家长最关心的 5 个问题</h2>
+    <section id="faq" class="max-w-6xl mx-auto px-4 md:px-6 pb-16 space-y-5 w-full">
+      <div class="max-w-3xl space-y-2.5">
+        <div class="eyebrow text-sm text-[#1f6f54]">Questions &amp; Answers.</div>
+        <h2 class="song-bold text-3xl md:text-[36px] leading-[1.3] tracking-tight text-[#141f1a] m-0">家长最关心的 <span class="text-[#a61c3c] mx-0.5">5 个</span><span class="song-italic text-[#1f6f54] ml-1">关键问题</span>。</h2>
+      </div>
       <div v-for="(f, i) in FAQS" :key="i" class="bg-white border border-[#e4e8e3] rounded-2xl overflow-hidden">
         <button @click="openFaq = openFaq === i ? -1 : i" class="w-full px-5 py-4 text-left flex items-center justify-between gap-3 cursor-pointer">
           <span class="text-sm font-bold text-[#141f1a]">{{ f.q }}</span>
@@ -768,7 +974,7 @@ onMounted(() => {
             v-for="it in [
               ['overview', '复习总览', '在线体验'],
               ['handbook', '考点精讲', '精选 4 必考'],
-              ['onion', '压轴剥洋葱', '精选 2 模型'],
+              ['onion', '五步剥洋葱', '精选 3 题'],
               ['mistakes', '真实错题本', remainingMistakes > 0 ? remainingMistakes + '待通' : '已全通'],
               ['print', 'A4 重做卷', '护眼打印'],
             ]"
@@ -800,7 +1006,7 @@ onMounted(() => {
       <div class="flex flex-col min-w-0 bg-[#fafaf7]">
         <header class="sticky top-0 z-20 bg-white/92 backdrop-blur-md border-b border-[#e4e8e3] px-4 md:px-6 h-14 flex items-center gap-3">
           <span class="text-xs px-2.5 py-1 rounded-lg bg-[#eef6f2] text-[#1f6f54] font-bold whitespace-nowrap shrink-0">上海 · 沪教版 · 八年级上数学</span>
-          <span class="hidden xl:inline text-xs text-[#5a6b62] whitespace-nowrap">全程开启「八上零超纲护栏」</span>
+          <span class="hidden xl:inline text-xs text-[#5a6b62] whitespace-nowrap">全程开启「同步零超纲护栏」</span>
           <div class="ml-auto flex items-center gap-2 shrink-0">
             <span class="text-xs px-2.5 py-1 rounded-full bg-[#fafaf7] border border-[#e4e8e3] text-[#3a4a42] font-medium whitespace-nowrap">
               体验进度：考点 <b class="text-[#1f6f54]">{{ masteredCount }}/4</b> · 错题通关 <b class="text-[#1f6f54]">{{ clearedCount }}/2</b>
@@ -826,9 +1032,9 @@ onMounted(() => {
 
             <div class="grid grid-cols-2 md:grid-cols-4 gap-3.5">
               <div class="bg-white rounded-2xl border border-[#e4e8e3] p-4"><div class="text-xs text-[#5a6b62]">精选必考体验</div><div class="text-2xl font-extrabold text-[#1f6f54] mt-1">{{ masteredCount }} / 4 <span class="text-xs font-normal text-[#5a6b62]">已掌握</span></div><div class="text-[11px] text-[#5a6b62] mt-0.5">完整离线版含 41 个</div></div>
-              <div class="bg-white rounded-2xl border border-[#e4e8e3] p-4"><div class="text-xs text-[#5a6b62]">压轴剥洋葱模型</div><div class="text-2xl font-extrabold text-[#1d4ed8] mt-1">2 <span class="text-xs font-normal text-[#5a6b62]">个可操作</span></div><div class="text-[11px] text-[#5a6b62] mt-0.5">完整离线版含 17 模型</div></div>
+              <div class="bg-white rounded-2xl border border-[#e4e8e3] p-4"><div class="text-xs text-[#5a6b62]">五步剥洋葱模型</div><div class="text-2xl font-extrabold text-[#1d4ed8] mt-1">3 <span class="text-xs font-normal text-[#5a6b62]">个可操作</span></div><div class="text-[11px] text-[#5a6b62] mt-0.5">完整离线版含 17 模型</div></div>
               <div class="bg-white rounded-2xl border border-[#e4e8e3] p-4"><div class="text-xs text-[#5a6b62]">真实实拍错题通关</div><div class="text-2xl font-extrabold mt-1" :class="remainingMistakes === 0 ? 'text-emerald-600' : 'text-red-600'">{{ clearedCount }} / 2 <span class="text-xs font-normal text-[#5a6b62]">已通关</span></div><div class="text-[11px] text-[#5a6b62] mt-0.5">3 题全对即自动通关</div></div>
-              <div class="bg-white rounded-2xl border border-[#e4e8e3] p-4"><div class="text-xs text-[#5a6b62]">八上零超纲护栏</div><div class="text-2xl font-extrabold text-[#141f1a] mt-1">100%</div><div class="text-[11px] text-[#5a6b62] mt-0.5">0 相似 / 0 三角比 / 0 建系</div></div>
+              <div class="bg-white rounded-2xl border border-[#e4e8e3] p-4"><div class="text-xs text-[#5a6b62]">课内零超纲护栏</div><div class="text-2xl font-extrabold text-[#141f1a] mt-1">100%</div><div class="text-[11px] text-[#5a6b62] mt-0.5">0 相似 / 0 三角比 / 0 建系</div></div>
             </div>
 
             <div class="bg-white rounded-3xl border border-[#e4e8e3] p-5 md:p-6 space-y-5">
@@ -922,7 +1128,7 @@ onMounted(() => {
                         <div v-else v-html="ex.stem"></div>
                       </div>
                       <details class="text-xs">
-                        <summary class="cursor-pointer inline-flex items-center gap-1.5 text-[#1f6f54] font-bold hover:underline select-none">展开【答案 / 分析 / 八上零超纲详解】</summary>
+                        <summary class="cursor-pointer inline-flex items-center gap-1.5 text-[#1f6f54] font-bold hover:underline select-none">展开【答案 / 分析 / 零超纲详解】</summary>
                         <div class="exam-sol space-y-1.5 text-xs">
                           <div><span class="sol-tag">【答案】</span><b v-html="ex.ans"></b></div>
                           <div><span class="sol-tag">【分析】</span><span v-html="ex.analysis"></span></div>
@@ -936,7 +1142,7 @@ onMounted(() => {
             </div>
           </div>
 
-          <!-- Tab 3: 压轴剥洋葱 -->
+          <!-- Tab 3: 五步剥洋葱 -->
           <div v-else-if="demoTab === 'onion'" class="space-y-5">
             <div class="flex flex-wrap gap-2">
               <button
@@ -949,10 +1155,10 @@ onMounted(() => {
                 {{ m.name }}
               </button>
               <button
-                @click="openLock('完整离线工作台内置全部 17 个上海八上高频压轴模型（含手拉手旋转全等、一线三垂直 K 字全等、斜边中线造等腰、倍长中线等），每模型均配精确分步动图与零超纲精解。')"
+                @click="openLock('完整离线工作台内置全部 17 个高频压轴模型（含手拉手旋转全等、一线三垂直 K 字全等、斜边中线造等腰、倍长中线等），每模型均配精确分步动图与零超纲精解。')"
                 class="px-3.5 py-2 rounded-xl text-xs border border-dashed border-[#cbd5d1] text-[#64748b] bg-white cursor-pointer"
               >
-                🔒 其余 15 个压轴模型
+                🔒 其余 14 个压轴模型
               </button>
             </div>
 
@@ -962,38 +1168,107 @@ onMounted(() => {
                 <div class="text-sm text-[#141f1a] leading-loose flex-1 min-w-[260px]" v-html="curDemoModel.problemHtml"></div>
               </div>
               <div class="onion-grid">
-                <div class="space-y-3 min-w-0">
-                  <div class="rounded-2xl bg-[#fafaf7] border border-[#e4e8e3] p-4" v-html="curDemoSvg"></div>
-                  <div class="flex items-center justify-between gap-2 text-xs">
-                    <button @click="demoStep = Math.max(0, demoStep - 1)" class="px-3.5 py-2 rounded-xl border border-[#e4e8e3] bg-white cursor-pointer shrink-0" :class="demoStep <= 0 ? 'opacity-40' : ''">← 上一层</button>
-                    <span class="text-[#5a6b62]">正在拆解：<b class="text-[#1f6f54]">{{ curDemoModel.layers[demoStep].lv }}</b></span>
-                    <button @click="demoStep = Math.min(3, demoStep + 1)" class="px-4 py-2 rounded-xl bg-[#1f6f54] text-white font-bold cursor-pointer shrink-0" :class="demoStep >= 3 ? 'opacity-40' : ''">剥开下一层 →</button>
+                <div class="space-y-4 min-w-0">
+                  <div class="space-y-3">
+                    <div class="rounded-2xl bg-[#fafaf7] border border-[#e4e8e3] p-4" v-html="curDemoSvg"></div>
+                    <div class="flex items-center justify-between gap-2 text-xs">
+                      <button @click="demoStep = Math.max(0, demoStep - 1)" class="px-3.5 py-2 rounded-xl border border-[#e4e8e3] bg-white cursor-pointer shrink-0" :class="demoStep <= 0 ? 'opacity-40' : ''">← 上一层</button>
+                      <span class="text-[#5a6b62]">正在拆解：<b class="text-[#1f6f54]">{{ curDemoModel.layers[demoStep].lv }}</b></span>
+                      <button @click="demoStep = Math.min(3, demoStep + 1)" class="px-4 py-2 rounded-xl bg-[#1f6f54] text-white font-bold cursor-pointer shrink-0" :class="demoStep >= 3 ? 'opacity-40' : ''">剥开下一层 →</button>
+                    </div>
+                  </div>
+                  <div class="p-4 rounded-2xl bg-[#fafaf7] border border-[#e4e8e3] space-y-2">
+                    <div class="text-xs font-extrabold text-[#141f1a] flex items-center gap-1.5">
+                      <span class="px-2 py-0.5 rounded bg-[#1f6f54] text-white text-[10px]">STEP 01</span>
+                      <span>看题目 · 找条件</span>
+                    </div>
+                    <div class="space-y-1.5">
+                      <div v-for="cond in curDemoModel.conditions" :key="cond.id" class="flex items-start gap-2 p-2.5 rounded-xl border text-xs" :class="cond.cls">
+                        <span class="w-4.5 h-4.5 rounded-full text-white text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5 px-1.5" :class="cond.dot">{{ cond.id }}</span>
+                        <div class="leading-relaxed"><b>条件 {{ cond.id }}：</b>{{ cond.text }}</div>
+                      </div>
+                    </div>
                   </div>
                 </div>
-                <div class="space-y-2.5 min-w-0">
-                  <button
-                    v-for="(ly, idx) in curDemoModel.layers"
-                    :key="idx"
-                    @click="demoStep = idx"
-                    class="w-full text-left p-3.5 rounded-2xl border cursor-pointer transition"
-                    :class="idx === demoStep ? 'border-[#1f6f54] bg-[#eef6f2]' : 'border-[#e4e8e3] bg-[#fafaf7] hover:bg-white'"
-                  >
-                    <div class="text-xs font-bold" :class="idx === demoStep ? 'text-[#1f6f54]' : ''">{{ ly.lv }}</div>
-                    <template v-if="idx === demoStep">
-                      <div class="text-xs text-[#b91c1c] mt-1 font-medium">{{ ly.stuck }}</div>
-                      <div class="text-xs mt-1 leading-relaxed" v-html="ly.solve"></div>
-                    </template>
-                    <div v-else class="text-xs text-[#5a6b62] mt-1 leading-relaxed" v-html="ly.solve"></div>
-                  </button>
+                <div class="space-y-4 min-w-0">
+                  <div class="space-y-2">
+                    <div class="text-xs font-extrabold text-[#141f1a] flex items-center gap-1.5">
+                      <span class="px-2 py-0.5 rounded bg-[#2563eb] text-white text-[10px]">STEP 02</span>
+                      <span>条件生条件 · 点击任意一层联动动图</span>
+                    </div>
+                    <div
+                      v-for="(ly, idx) in curDemoModel.layers"
+                      :key="idx"
+                      @click="demoStep = idx"
+                      class="w-full text-left p-3.5 rounded-2xl border cursor-pointer transition space-y-1.5"
+                      :class="idx === demoStep ? 'border-[#1f6f54] bg-[#eef6f2]' : 'border-[#e4e8e3] bg-[#fafaf7] hover:bg-white'"
+                    >
+                      <div class="flex flex-wrap items-center justify-between gap-1.5">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                          <span class="text-xs font-bold" :class="idx === demoStep ? 'text-[#1f6f54]' : ''">{{ ly.lv }}</span>
+                          <span v-for="f in ly.from" :key="f" class="px-1.5 py-0.5 rounded bg-white border border-[#d6e2dc] text-[#1f6f54] text-[10px] font-semibold">{{ f }}</span>
+                        </div>
+                        <button
+                          v-if="ly.kp"
+                          type="button"
+                          @click.stop="openKpQuick(ly.kp)"
+                          class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#e6f6ee] hover:bg-[#1f6f54] hover:text-white text-[#1f6f54] font-bold text-[10.5px] transition cursor-pointer shrink-0"
+                        >
+                          <svg class="w-3.5 h-3.5 inline-block shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3.5A1.5 1.5 0 0 1 4 2h3.5v11.5H4a1.5 1.5 0 0 0-1.5 1V3.5Z"/><path d="M13.5 3.5A1.5 1.5 0 0 0 12 2H8.5v11.5H12a1.5 1.5 0 0 1 1.5 1V3.5Z"/></svg>
+                          <span>{{ ly.kpLabel }} ↗</span>
+                        </button>
+                      </div>
+                      <template v-if="idx === demoStep">
+                        <div class="text-xs text-[#b91c1c] font-medium">{{ ly.stuck }}</div>
+                        <div class="text-xs leading-relaxed math-rich" v-html="ly.solve"></div>
+                      </template>
+                      <div v-else class="text-xs text-[#5a6b62] leading-relaxed math-rich" v-html="ly.solve"></div>
+                    </div>
+                  </div>
+                  <div class="p-3.5 rounded-2xl bg-[#fafaf7] border border-[#e4e8e3] space-y-2">
+                    <div class="text-xs font-extrabold text-[#141f1a] flex items-center gap-1.5">
+                      <span class="px-2 py-0.5 rounded bg-purple-700 text-white text-[10px]">STEP 03</span>
+                      <span>本题串联知识点（点击弹出图文精讲）</span>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                      <button
+                        v-for="k in curDemoModel.kps"
+                        :key="k.code"
+                        type="button"
+                        @click="openKpQuick(k.code)"
+                        class="px-3 py-1.5 rounded-xl border border-[#1f6f54]/35 bg-[#eef6f2] hover:bg-[#1f6f54] hover:text-white text-[#1f6f54] text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5"
+                      >
+                        <svg class="w-3.5 h-3.5 inline-block shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3.5A1.5 1.5 0 0 1 4 2h3.5v11.5H4a1.5 1.5 0 0 0-1.5 1V3.5Z"/><path d="M13.5 3.5A1.5 1.5 0 0 0 12 2H8.5v11.5H12a1.5 1.5 0 0 1 1.5 1V3.5Z"/></svg>
+                        <span class="font-mono">{{ k.code }}</span><span>{{ k.name }}</span><span class="opacity-75">→ 点我学</span>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="grid sm:grid-cols-2 gap-3">
+                    <div class="p-3.5 rounded-2xl bg-blue-50/55 border border-blue-200 text-xs leading-relaxed">
+                      <div class="font-bold text-blue-900 mb-1 flex items-center gap-1.5"><span class="px-1.5 py-0.5 rounded bg-[#a61c3c] text-white text-[10px]">STEP 04</span><span>🔑 破题关键点</span></div>
+                      <div class="text-[#1e293b]">{{ curDemoModel.keyPoint }}</div>
+                    </div>
+                    <div class="p-3.5 rounded-2xl bg-red-50/55 border border-red-200 text-xs leading-relaxed">
+                      <div class="font-bold text-[#a61c3c] mb-1">⚠️ 高频易错点</div>
+                      <div class="text-[#451a03]">{{ curDemoModel.pitfall }}</div>
+                    </div>
+                  </div>
+                  <div class="p-3.5 rounded-2xl tips-paper space-y-1">
+                    <div class="text-xs font-extrabold text-amber-900 flex items-center gap-1.5"><span class="px-2 py-0.5 rounded bg-amber-500 text-white text-[10px]">STEP 05</span><span>💬 学霸 Tips</span></div>
+                    <div class="text-xs text-amber-950 leading-relaxed font-medium">{{ curDemoModel.tips }}</div>
+                  </div>
                 </div>
               </div>
               <div class="pt-4 border-t border-[#edf0ec] space-y-3">
-                <div class="text-xs font-bold">听懂这道题后，马上用 2 道带图上海期末同题型模拟检验是否真掌握：</div>
+                <div class="text-xs font-bold">听懂这道题后，马上用 2 道上海某区期末同题型模拟检验是否真掌握：</div>
                 <div class="grid lg:grid-cols-2 gap-4">
                   <div v-for="(c, ci) in curDemoModel.checks" :key="ci" class="p-4 rounded-2xl bg-[#fafaf7] border border-[#e4e8e3] flex flex-col gap-3">
                     <div class="flex items-center justify-between gap-2"><span class="text-xs font-bold text-[#1f6f54]">同题型模拟检验 {{ ci + 1 }} / 2</span><span class="text-[11px] px-2 py-0.5 rounded bg-white border border-[#e4e8e3] text-[#5a6b62]">{{ c.src }}</span></div>
-                    <div class="exam-paper text-xs"><div class="grid sm:grid-cols-[164px_minmax(0,1fr)] gap-3 items-center"><div v-html="c.svg"></div><div class="leading-relaxed" v-html="c.q"></div></div></div>
-                    <details class="text-xs"><summary class="cursor-pointer text-[#1f6f54] font-bold">展开【答案 / 分析 / 八上详解】</summary><div class="exam-sol space-y-1 text-xs"><div><span class="sol-tag">【答案】</span><b v-html="c.ans"></b></div><div><span class="sol-tag">【分析】</span><span v-html="c.analysis"></span></div><div><span class="sol-tag">【详解】</span><span v-html="c.detail"></span></div></div></details>
+                    <div class="exam-paper text-xs">
+                      <div v-if="c.svg" class="grid sm:grid-cols-[164px_minmax(0,1fr)] gap-3 items-center"><div v-html="c.svg"></div><div class="leading-relaxed math-rich" v-html="c.q"></div></div>
+                      <div v-else class="leading-relaxed math-rich" v-html="c.q"></div>
+                    </div>
+                    <details class="text-xs"><summary class="cursor-pointer text-[#1f6f54] font-bold">展开【答案 / 分析 / 零超纲详解】</summary><div class="exam-sol space-y-1 text-xs math-rich"><div><span class="sol-tag">【答案】</span><b v-html="c.ans"></b></div><div><span class="sol-tag">【分析】</span><span v-html="c.analysis"></span></div><div><span class="sol-tag">【详解】</span><span v-html="c.detail"></span></div></div></details>
                     <div class="flex gap-2 mt-auto">
                       <button @click="toggleMark(demoMarks, curDemoModel.id + '-' + ci, 'ok')" class="flex-1 py-1.5 rounded-lg border text-xs cursor-pointer" :class="demoMarks[curDemoModel.id + '-' + ci] === 'ok' ? 'bg-emerald-600 text-white border-emerald-600 font-bold' : 'bg-white border-[#e4e8e3]'">✓ 掌握了</button>
                       <button @click="toggleMark(demoMarks, curDemoModel.id + '-' + ci, 'no')" class="flex-1 py-1.5 rounded-lg border text-xs cursor-pointer" :class="demoMarks[curDemoModel.id + '-' + ci] === 'no' ? 'bg-red-600 text-white border-red-600 font-bold' : 'bg-white border-[#e4e8e3]'">✗ 再看一遍</button>
@@ -1100,9 +1375,9 @@ onMounted(() => {
     </div>
   </div>
 
-  <!-- 通用弹窗 -->
-  <div v-if="modalType" @click.self="modalType = ''" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white border border-[#e4e8e3] rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto fade-up">
+  <!-- 通用弹窗（彻底锁定背景不穿透滚动） -->
+  <div v-if="modalType" @click.self="modalType = ''" @wheel="onBackdropWheel" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 modal-backdrop-lock">
+    <div class="bg-white border border-[#e4e8e3] rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto modal-scroll-body fade-up">
       <div class="flex items-center justify-between border-b border-[#edf0ec] pb-3">
         <b class="text-base">
           {{ modalType === 'download' ? '下载 Windows 客户端（免费体验版）' : modalType === 'buy' ? '登记内测与早鸟优先通知' : modalType === 'guide' ? '2 分钟配置 AI 接口指南（BYOK）' : modalType === 'lock' ? '完整离线工作台专属内容' : '隐私与本地数据声明' }}
@@ -1115,7 +1390,7 @@ onMounted(() => {
         <div class="p-3.5 rounded-2xl bg-[#eef6f2] text-[#141f1a] space-y-1">
           <div class="font-bold text-[#1f6f54]">在线体验版已开放精选核心必考：</div>
           <div>· 4 大全新必考精讲（21.5 判别式 / 22.1 斜边中线 / 20.7 根式化简 / 22.8 等腰等边）</div>
-          <div>· 2 大经典压轴剥洋葱 + 2 张真实实拍错题卡</div>
+          <div>· 3 道五步剥洋葱精讲 + 2 张真实实拍错题卡</div>
         </div>
         <div class="grid grid-cols-2 gap-2.5">
           <button @click="modalType = ''" class="py-2.5 rounded-xl border border-[#e4e8e3] font-semibold cursor-pointer">继续在线体验</button>
@@ -1159,14 +1434,64 @@ onMounted(() => {
   </div>
 
   <!-- 原卷实拍图全屏放大 Lightbox -->
-  <div v-if="lightbox.open" @click="lightbox.open = false" class="fixed inset-0 z-50 bg-black/82 flex flex-col items-center justify-center p-4 cursor-zoom-out">
+  <div v-if="lightbox.open" @click="lightbox.open = false" @wheel="onBackdropWheel" class="fixed inset-0 z-50 bg-black/82 flex flex-col items-center justify-center p-4 cursor-zoom-out modal-backdrop-lock">
     <div class="max-w-5xl w-full bg-white rounded-2xl p-3 shadow-2xl space-y-2 cursor-default" @click.stop>
       <div class="flex items-center justify-between px-2">
         <span class="text-xs font-bold text-[#141f1a]">{{ lightbox.caption }}</span>
         <button @click="lightbox.open = false" class="px-2.5 py-1 rounded-lg bg-[#f2f6f3] hover:bg-[#e2eae5] text-xs font-bold cursor-pointer">关闭 ×</button>
       </div>
-      <div class="overflow-auto max-h-[78vh] rounded-xl border border-[#e4e8e3] bg-[#fbf8f1] p-2">
+      <div class="overflow-auto max-h-[78vh] rounded-xl border border-[#e4e8e3] bg-[#fbf8f1] p-2 modal-scroll-body">
         <img :src="lightbox.src" alt="真实原卷裁剪放大图" class="w-full h-auto block rounded-lg" />
+      </div>
+    </div>
+  </div>
+
+  <!-- 五步剥洋葱 · 知识点图文作图痕迹速查弹层（顶底固定 + 独立滚动不穿透） -->
+  <div
+    v-if="activeKpQuick"
+    @click.self="closeKpQuick"
+    @wheel="onBackdropWheel"
+    class="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4 modal-backdrop-lock"
+  >
+    <div class="bg-white border border-[#dfe6e1] rounded-2xl shadow-2xl max-w-2xl w-full max-h-[88vh] flex flex-col overflow-hidden fade-up">
+      <div class="px-5 py-3.5 border-b border-[#edf0ec] flex items-center justify-between gap-3 bg-white shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="px-2 py-0.5 rounded-md bg-[#1f6f54] text-white font-mono text-xs font-bold shrink-0">{{ activeKpQuick.code }}</span>
+          <b class="text-base text-[#141f1a] truncate">{{ activeKpQuick.name }}</b>
+          <span v-if="activeKpQuick.chapter" class="hidden sm:inline text-xs text-[#5a6b62] shrink-0">· {{ activeKpQuick.chapter }}</span>
+        </div>
+        <button @click="closeKpQuick" aria-label="关闭" class="w-8 h-8 rounded-lg hover:bg-[#eef6f2] text-lg text-[#5a6b62] hover:text-[#141f1a] cursor-pointer shrink-0">×</button>
+      </div>
+
+      <div ref="kpScrollBody" class="p-5 space-y-3.5 overflow-y-auto modal-scroll-body flex-1">
+        <div class="p-3.5 rounded-xl bg-[#eef6f2] border border-[#cde3d7] text-xs space-y-1">
+          <div class="font-bold text-[#1f6f54]">💡 一句话讲透（学径考点精讲直达）</div>
+          <div class="text-[#141f1a] math-rich" v-html="activeKpQuick.one"></div>
+        </div>
+
+        <div v-if="activeKpQuick.svg" class="p-3.5 rounded-xl bg-white border border-[#dfe6e1] space-y-2">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-bold text-[#141f1a]">📐 图形与作图痕迹精讲（图文对照看懂）</span>
+            <span class="text-[10.5px] px-2 py-0.5 rounded-full bg-[#eef6f2] text-[#1f6f54] font-semibold">含辅助线 / 尺规痕迹</span>
+          </div>
+          <div v-html="activeKpQuick.svg"></div>
+          <div v-if="activeKpQuick.caption" class="text-[11.5px] text-[#3a4a42] leading-relaxed bg-[#fafaf7] border border-[#edf0ec] rounded-lg px-3 py-2 math-rich" v-html="activeKpQuick.caption"></div>
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-[#fafaf7] border border-[#e4e8e3] text-xs space-y-1">
+          <div class="font-bold text-[#141f1a]">📚 核心定理与要点</div>
+          <div class="text-[#3a4a42] math-rich" v-html="activeKpQuick.rule"></div>
+        </div>
+
+        <div class="p-3 rounded-xl bg-red-50/70 border border-red-200 text-xs text-red-900">
+          <div class="font-bold text-red-800 mb-0.5">⚠️ 本考点高频易错坑</div>
+          <div class="math-rich" v-html="activeKpQuick.pit"></div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3 border-t border-[#edf0ec] bg-[#fafaf7] text-[11px] text-[#5a6b62] flex items-center justify-between gap-3 shrink-0">
+        <span>在工作台内点击任意知识点可直达完整 8 块精讲 + 同类真题演练</span>
+        <button @click="closeKpQuick" class="px-3.5 py-1.5 rounded-lg bg-[#1f6f54] hover:bg-[#175741] text-white font-semibold cursor-pointer shrink-0">懂了，继续剥洋葱</button>
       </div>
     </div>
   </div>

@@ -148,19 +148,53 @@ export function svgJiangJun(step) {
   )
 }
 
-/* ============ 02 剥洋葱 2 大经典模型 ============ */
+export function svgDeltaLine(step) {
+  return (
+    '<svg viewBox="0 0 410 250" class="w-full h-auto block">' +
+    '<rect x="10" y="10" width="390" height="230" rx="14" fill="#ffffff" stroke="#e4e8e3"/>' +
+    '<text x="205" y="38" text-anchor="middle" font-size="13" font-weight="700" fill="#141f1a">含参一元二次方程 · 数轴双约束动态拆解</text>' +
+    '<text x="205" y="60" text-anchor="middle" font-size="12" fill="#5a6b62">(m − 2)x² − 4x + 1 = 0 有两个不相等的实数根</text>' +
+    '<line x1="36" y1="158" x2="374" y2="158" stroke="#334155" stroke-width="2"/>' +
+    '<polygon points="374,158 364,152 364,164" fill="#334155"/>' +
+    '<text x="374" y="180" text-anchor="middle" font-size="12" font-weight="700" fill="#334155">m</text>' +
+    (step >= 2
+      ? '<rect x="44" y="114" width="248" height="44" fill="rgba(31,111,84,0.14)"/><line x1="44" y1="114" x2="292" y2="114" stroke="#1f6f54" stroke-width="2.4"/><line x1="292" y1="114" x2="292" y2="158" stroke="#1f6f54" stroke-width="2" stroke-dasharray="5 3"/><circle cx="292" cy="158" r="5.5" fill="#fff" stroke="#1f6f54" stroke-width="2.4"/><text x="292" y="180" text-anchor="middle" font-size="12.5" font-weight="800" fill="#1f6f54">6 (空心)</text><text x="168" y="104" text-anchor="middle" font-size="12" font-weight="700" fill="#1f6f54">Δ = 24 − 4m &gt; 0 ⇒ m &lt; 6</text>'
+      : '') +
+    (step >= 1
+      ? '<circle cx="144" cy="158" r="6" fill="#fff" stroke="#dc2626" stroke-width="2.6"/><line x1="144" y1="158" x2="144" y2="195" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="3 3"/><text x="144" y="212" text-anchor="middle" font-size="12" font-weight="800" fill="#dc2626">m ≠ 2（首项必挖空！）</text>'
+      : '<circle cx="144" cy="158" r="3.5" fill="#94a3b8"/><text x="144" y="180" text-anchor="middle" font-size="12" fill="#94a3b8">2</text>') +
+    (step >= 3
+      ? '<circle cx="252" cy="158" r="5.5" fill="#2563eb"/><text x="252" y="180" text-anchor="middle" font-size="12.5" font-weight="800" fill="#2563eb">5</text><rect x="190" y="72" width="146" height="24" rx="6" fill="#eff6ff" stroke="#93c5fd"/><text x="263" y="88" text-anchor="middle" font-size="11.5" font-weight="800" fill="#1d4ed8">最大整数解 m = 5 ✓</text>'
+      : '') +
+    '</svg>'
+  )
+}
+
+/* ============ 02 五步剥洋葱 3 大经典模型（2 道几何 + 1 道代数） ============ */
 export const MODELS = [
   {
     id: 'hl',
-    name: '全等三角形 · 角平分线双垂 + HL（斜边、直角边）',
-    tag: '八上必考 · 角平分线 + 全等',
+    name: '📐 全等三角形 · 角平分线 + HL',
+    tag: '核心必考 · 角平分线 + HL（斜边、直角边）',
     problemHtml: '如图，' + C(1, 'red', 'AD 平分 ∠BAC') + '，' + C(2, 'teal', 'DE ⊥ AB 于 E，DF ⊥ AC 于 F') + '，且 ' + C(3, 'green', 'BD = CD') + '。' + C('问', 'blue', '求证：BE = CF') + '。',
-    layers: [
-      { lv: '第 1 层 · 读题', stuck: '常见卡点：上来就想证大三角形 △ABD ≌ △ACD，走入死胡同。', solve: '锁定目标线段 BE、CF（蓝粗边）所在的两个小直角三角形：Rt△BDE 和 Rt△CDF。只要证它们全等，BE = CF 自动成立。' },
-      { lv: '第 2 层 · 读条件', stuck: '常见卡点：看到 BD = CD 却忘了把已知直角条件摆进目标三角形。', solve: '把条件 ②、③ 装进目标三角形：② DE ⊥ AB、DF ⊥ AC ⇒ 两个 90° 直角；③ 斜边 BD = CD（绿边）。已有「斜边 + 直角」，只差 1 条直角边！' },
-      { lv: '第 3 层 · 条件生条件', stuck: '常见卡点：条件 ① 搁置不用，卡在“还差一条直角边去哪找”。', solve: '条件 ①「AD 平分 ∠BAC」+ 条件 ②「双垂」⇒ 角平分线上的点到角两边距离相等 ⇒ 立刻生出新条件 DE = DF（红线）！' },
-      { lv: '第 4 层 · 落定理证毕', stuck: '常见卡点：书写步骤漏写「在 Rt△ 中」的前提，白白被扣步骤分。', solve: '在 Rt△BDE 与 Rt△CDF 中，斜边 BD = CD，直角边 DE = DF ⇒ Rt△BDE ≌ Rt△CDF（HL：斜边、直角边）⇒ BE = CF，证毕！' },
+    conditions: [
+      { id: 1, cls: 'bg-red-50/80 text-red-900 border-red-200', dot: 'bg-red-600', text: 'AD 平分 ∠BAC（点 D 在角平分线上）' },
+      { id: 2, cls: 'bg-teal-50/80 text-teal-900 border-teal-200', dot: 'bg-teal-600', text: 'DE ⊥ AB、DF ⊥ AC（形成两个 90° 直角 + 角平分线双垂）' },
+      { id: 3, cls: 'bg-emerald-50/80 text-emerald-900 border-emerald-200', dot: 'bg-emerald-700', text: 'BD = CD（两小直角三角形的斜边相等）' },
     ],
+    layers: [
+      { lv: '第 1 层 · 读题锁目标', from: ['求证'], kp: '22.6', kpLabel: '22.6 HL 全等', stuck: '常见卡点：上来就想证大三角形 △ABD ≌ △ACD，条件不够走入死胡同。', solve: '锁定目标线段 BE、CF（蓝粗边）所在的两个小直角三角形：Rt△BDE 与 Rt△CDF。只要证它们全等，BE = CF 自动成立。' },
+      { lv: '第 2 层 · 装入已知条件', from: ['条件②', '条件③'], kp: '22.6', kpLabel: '22.6 HL 全等', stuck: '常见卡点：看到 BD = CD 却忘了把已知直角装进目标三角形。', solve: '② 双垂给出两个 90° 直角；③ 给出斜边 BD = CD（绿边）。已有「斜边 + 直角」，只差 1 条直角边！' },
+      { lv: '第 3 层 · 条件生条件', from: ['条件①', '条件②'], kp: '22.5', kpLabel: '22.5 角平分线', stuck: '常见卡点：条件 ① 搁置不用，卡在“还差一条直角边去哪找”。', solve: '条件 ①「AD 平分 ∠BAC」+ 条件 ②「双垂」⇒ 角平分线上的点到角两边距离相等 ⇒ 立刻生出新条件 <b>DE = DF（红线）</b>！' },
+      { lv: '第 4 层 · 落定理证毕', from: ['新条件 DE=DF', '条件③'], kp: '22.6', kpLabel: '22.6 HL 全等', stuck: '常见卡点：书写步骤漏写「在 Rt△ 中」的前提，白白被扣步骤分。', solve: '在 Rt△BDE 与 Rt△CDF 中，斜边 BD = CD，直角边 DE = DF ⇒ Rt△BDE ≌ Rt△CDF（<b>HL：斜边、直角边</b>）⇒ <b>BE = CF</b>，证毕！' },
+    ],
+    kps: [
+      { code: '22.5', name: '角平分线性质与判定' },
+      { code: '22.6', name: '全等三角形-HL（斜边、直角边）' },
+    ],
+    keyPoint: '不贪大求全，直接瞄准 BE、CF 所在的两个小直角三角形，用「角平分线双垂」生出 DE = DF，凑齐 HL（斜边、直角边）一击必杀！',
+    pitfall: '书写 HL 全等步骤时，必须先写明「在 Rt△BDE 与 Rt△CDF 中」，漏写直角前提容易被扣步骤分。',
+    tips: '“这题别被大图形骗了！要证 BE = CF，直接盯死最边上两个小直角三角形。你看斜边 BD = CD 已经白送了，再把‘角平分线+双垂’翻译成 DE = DF，斜边配直角边，HL 一秒全等收工！”',
     checks: [
       {
         src: '2025 上海某区八上期末 · 解答题型模拟',
@@ -182,15 +216,27 @@ export const MODELS = [
   },
   {
     id: 'jjym',
-    name: '将军饮马 · 最短路径',
-    tag: '八上高频 · 轴对称 + 勾股',
+    name: '📐 将军饮马 · 轴对称最短路径',
+    tag: '高频压轴 · 轴对称 + 勾股定理',
     problemHtml: '已知 ' + C(1, 'blue', '点 A、B 在直线 l 同侧') + '，到直线 l 的距离 ' + C(2, 'green', 'AC = 2、BD = 4（AC ⊥ l，BD ⊥ l）') + '，垂足间距离 ' + C(3, 'amber', 'CD = 8') + '。' + C('问', 'red', '在 l 上找点 P，求 PA + PB 最小值') + '。',
-    layers: [
-      { lv: '第 1 层 · 读题', stuck: '常见卡点：只盯着图看，没把「两段折线和最短」和「化折为直」挂钩。', solve: '圈出目标：直线 l 上动点 P，使折线 PA + PB（蓝线）最短。条件反射想「两点之间线段最短」。' },
-      { lv: '第 2 层 · 读条件', stuck: '常见卡点：漏用条件 ① 同侧限制，盲猜 CD 中点。', solve: 'AC ⊥ l，BD ⊥ l，直线 l 是天然对称轴；同侧两点没法直接连直线穿过 l，必须把其中一个点「翻」到另一侧。' },
-      { lv: '第 3 层 · 条件生条件', stuck: '常见卡点：作完对称点 A\' 写不出 PA = PA\' 的依据。', solve: '作 A 关于直线 l 的对称点 A\' ⇒ 轴对称性质生出 PA = PA\' 且 A\'C = AC = 2 ⇒ 原问题变成 PA\' + PB ⇒ 连 A\'B（红线）交 l 于 P！' },
-      { lv: '第 4 层 · 落定理求值', stuck: '常见卡点：连完直线不会构造直角三角形算长度。', solve: '过 A\' 作水平线交 BD 延长线于 E，造 Rt△A\'EB：横边 A\'E = CD = 8，竖边 BE = 4 + 2 = 6 ⇒ 勾股定理 A\'B = ' + R('6² + 8²') + ' = 10！' },
+    conditions: [
+      { id: 1, cls: 'bg-blue-50/80 text-blue-900 border-blue-200', dot: 'bg-blue-600', text: '两定点 A、B 在动点所在直线 l 的「同一侧」' },
+      { id: 2, cls: 'bg-emerald-50/80 text-emerald-900 border-emerald-200', dot: 'bg-emerald-700', text: 'AC = 2，BD = 4，且 AC ⊥ l、BD ⊥ l' },
+      { id: 3, cls: 'bg-amber-50/80 text-amber-900 border-amber-200', dot: 'bg-amber-600', text: '两垂足水平间距 CD = 8' },
     ],
+    layers: [
+      { lv: '第 1 层 · 读题认模型', from: ['求最小值'], kp: '22.9', kpLabel: '22.9 轴对称', stuck: '常见卡点：只盯着图看，没把「两段折线和最短」和「化折为直」挂钩。', solve: '圈出目标：直线 l 上动点 P，使折线 PA + PB（蓝线）最短。条件反射想「两点之间线段最短」。' },
+      { lv: '第 2 层 · 翻译同侧条件', from: ['条件①', '条件②'], kp: '22.9', kpLabel: '22.9 轴对称', stuck: '常见卡点：漏用条件 ① 同侧限制，盲猜 CD 中点。', solve: '直线 l 是天然对称轴；同侧两点没法直接连直线穿过 l，必须把其中一个点 A「翻」到直线另一侧变成 A\'！' },
+      { lv: '第 3 层 · 条件生条件', from: ['新点 A\'', '条件①'], kp: '22.9', kpLabel: '22.9 轴对称', stuck: '常见卡点：作完对称点 A\' 写不出 PA = PA\' 的依据。', solve: '作 A 关于 l 的对称点 A\' ⇒ 轴对称性质生出 <b>PA = PA\' 且 A\'C = AC = 2</b> ⇒ 原问题变成 PA\' + PB ≥ A\'B（红线）！' },
+      { lv: '第 4 层 · 造直角勾股求值', from: ['新条件 A\'C=2', '条件②', '条件③'], kp: '22.3', kpLabel: '22.3 勾股定理', stuck: '常见卡点：连完直线不会构造直角三角形算长度。', solve: '过 A\' 作水平线交 BD 延长线于 E，造 Rt△A\'EB：横边 A\'E = CD = 8，竖边 BE = 4 + 2 = 6 ⇒ 勾股定理 A\'B = ' + R('6² + 8²') + ' = <b>10</b>！' },
+    ],
+    kps: [
+      { code: '22.9', name: '轨迹·尺规作图·折叠（轴对称）' },
+      { code: '22.3', name: '勾股定理' },
+    ],
+    keyPoint: '「同侧变异侧，折线拉成直」——作点 A 关于 l 的对称点 A\'，再补一个矩形把斜线段 A\'B 放进直角边为 6 和 8 的直角三角形！',
+    pitfall: '构造直角三角形算 A\'B 时，竖直边是两段垂线相加（4 + 2 = 6），不是相减！',
+    tips: '“将军饮马记住八字口诀：‘同侧对称，异侧直连’！把 A 翻到直线下面变成 A\'，连 A\'B 就是最短距离。最后往右下补一条水平线变成直角三角形，横着 8、竖着 2+4=6，6-8-10 勾股闭眼出 10！”',
     checks: [
       {
         src: '2025 上海某区八上期末 · 压轴对称模拟',
@@ -207,6 +253,48 @@ export const MODELS = [
         ans: '<span class="whitespace-nowrap">6' + R('2') + '</span>',
         analysis: '动点在定直线 BC 上，将 E 翻折到 BC 另一侧 E\'，再用勾股定理求 E\'D。',
         detail: '① 作 E 关于 BC 的对称点 E\'（在 AB 延长线上），则 BE\' = BE = 2，PE = PE\'；② ∴ PE + PD = PE\' + PD ≥ E\'D；③ 过 E\' 作水平线交 DC 延长线于 F，在 Rt△E\'FD 中：横边 E\'F = BC = 6，竖边 DF = DC + CF = 4 + 2 = 6 ⇒ E\'D = ' + R('6² + 6²') + ' = <span class="whitespace-nowrap">6' + R('2') + '</span>。',
+      },
+    ],
+  },
+  {
+    id: 'delta215',
+    name: '⚡ 代数高频陷阱 · 含参判别式（21.5）',
+    tag: '代数高频坑 · 二次项系数≠0 + 判别式',
+    problemHtml: '已知关于 x 的 ' + C(1, 'red', '一元二次方程') + ' ' + C(2, 'teal', '(m − 2)x² − 4x + 1 = 0') + ' ' + C(3, 'green', '有两个不相等的实数根') + '。' + C('问', 'blue', '求 m 的取值范围及最大整数值') + '。',
+    conditions: [
+      { id: 1, cls: 'bg-red-50/80 text-red-900 border-red-200', dot: 'bg-red-600', text: '「一元二次方程」五字限定 → 最高次项系数绝对不能为 0' },
+      { id: 2, cls: 'bg-teal-50/80 text-teal-900 border-teal-200', dot: 'bg-teal-600', text: '系数 a = m − 2（含参！），b = −4，c = 1' },
+      { id: 3, cls: 'bg-emerald-50/80 text-emerald-900 border-emerald-200', dot: 'bg-emerald-700', text: '「有两个不相等的实数根」→ 严格要求 Δ &gt; 0（不含等号）' },
+    ],
+    layers: [
+      { lv: '第 1 层 · 读题扫雷', from: ['条件①', '条件②'], kp: '21.1', kpLabel: '21.1 首项非零', stuck: '常见卡点：跳过“一元二次方程”五个字直接算 Δ，漏掉 m ≠ 2 整问丢分！', solve: '看到 x² 前面带字母 m 且题干明说“一元二次方程”，先锁死首项非零：<b>m − 2 ≠ 0 ⇒ m ≠ 2</b>（数轴挖空红圈）。' },
+      { lv: '第 2 层 · 判别式列不等式', from: ['条件②', '条件③'], kp: '21.5', kpLabel: '21.5 根的判别式', stuck: '常见卡点：把 (−4)² 算错号，或把“不相等”误写成 Δ ≥ 0。', solve: '列判别式：Δ = (−4)² − 4(m − 2)×1 = 16 − 4m + 8 = 24 − 4m &gt; 0 ⇒ <b>m &lt; 6</b>。' },
+      { lv: '第 3 层 · 合并双条件画数轴', from: ['新条件 m≠2', '新条件 m<6'], kp: '21.5', kpLabel: '21.5 根的判别式', stuck: '常见卡点：忘了检查 m = 2 是否落在 m < 6 范围内。', solve: '2 确实在 m &lt; 6 内部，必须挖空！故取值范围为 <b>m &lt; 6 且 m ≠ 2</b>。' },
+      { lv: '第 4 层 · 锁定最大整数收尾', from: ['m<6 且 m≠2'], kp: '21.5', kpLabel: '21.5 根的判别式', stuck: '常见卡点：误把空心边界 6 当成最大整数。', solve: '因为严格小于 6（不含 6），向右紧挨着 6 的最大整数是 <b>m = 5</b>（且 5 ≠ 2 有效）。' },
+    ],
+    kps: [
+      { code: '21.1', name: '一元二次方程定义与一般形式' },
+      { code: '21.5', name: '根的判别式' },
+    ],
+    keyPoint: '双保险同步生效：先写二次项系数 a ≠ 0，再列 Δ &gt; 0，最后画数轴确认禁用点是否需要挖空！',
+    pitfall: '上海期末卷头号冤枉失分点：90% 丢分不是不会算 Δ，而是忘了把「一元二次方程」翻译成 m ≠ 2，或者分不清“两实根(≥0)”与“两不等实根(&gt;0)”！',
+    tips: '“以后只要看到「一元二次方程」而且 x² 前面挂着字母 m，别废话，草稿纸第一行先大字甩出 m−2≠0 锁死防踩坑！另外记住：写了‘不相等’才是 >0，没写‘不相等’允许两根一样必须带等号 ≥0！”',
+    checks: [
+      {
+        src: '2025 上海某区八上期末 · 含参范围模拟',
+        svg: '',
+        q: '关于 x 的一元二次方程 (k + 1)x² − 4x + 1 = 0 有两个实数根，求 k 的取值范围。',
+        ans: 'k ≤ 3 且 k ≠ −1',
+        analysis: '本题说「有两个实数根」（未说不相等），因此 Δ ≥ 0，同时补齐 k + 1 ≠ 0！',
+        detail: '① 首项非零：k + 1 ≠ 0 ⇒ k ≠ −1；② Δ = (−4)² − 4(k + 1)×1 = 12 − 4k ≥ 0 ⇒ k ≤ 3；③ 合并得 <b>k ≤ 3 且 k ≠ −1</b>。',
+      },
+      {
+        src: '2025 上海某区八上期末 · 判别式 + 分式求值模拟',
+        svg: '',
+        q: '已知方程 (m − 3)x² − 6x + 3 = 0 有两个不相等的实数根，求 m 的取值范围及最大整数 m，并求此时 ' + F('1', 'm') + ' 的值。',
+        ans: 'm &lt; 6 且 m ≠ 3；最大整数 m = 5，' + F('1', 'm') + ' = ' + F('1', '5'),
+        analysis: '先写 m − 3 ≠ 0，再由 Δ = 36 − 12(m − 3) &gt; 0 解得 m &lt; 6，最大整数取 5。',
+        detail: '① 首项非零：m ≠ 3；② Δ = 36 − 12(m − 3) = 72 − 12m &gt; 0 ⇒ m &lt; 6；③ 故范围 m &lt; 6 且 m ≠ 3，最大整数 m = 5，此时 ' + F('1', 'm') + ' = <b>' + F('1', '5') + '</b>。',
       },
     ],
   },
@@ -473,6 +561,6 @@ export const FAQS = [
   { q: '不懂技术，不会配 AI 接口（API Key）也能用吗？', a: '可以！核心复习功能（41 个知识点精讲、17 个压轴动态图解、真题题型模拟库、手动建错题本与 A4 打印）100% 离线免配置、双击即用。只有用到“拍照自动 AI 分析错题”时才需要填一次 API Key——提供 2 分钟图文视频教程，用多少付给模型厂商多少，软件零抽成。' },
   { q: '支持 Windows、Mac 还是 iPad？家里两台设备怎么算授权？', a: '桌面版优先提供 Windows 10/11 客户端（无需安装 Python/Node，双击打开）。1 个激活码支持同时绑定 2 台电脑，内置局域网服务——家里同一 Wi-Fi 下的 iPad 和手机扫码就能大屏复习或直接拍卷上传，不占用 2 台授权名额。' },
   { q: '没有账号系统，重装系统或换电脑激活码丢了怎么办？', a: '购买时激活码会自动发送到您填写的常用邮箱永久保存。换电脑后重新输入同一枚激活码即可，孩子的错题与记录存在软件目录的 user_data/ 文件夹里，拷走就能完整恢复。' },
-  { q: '内置题目和精讲内容有版权风险吗？', a: '对外发行的完整版与本体验站 100% 不包含任何第三方教辅解析截图或扫描卷。所有考点精讲、压轴分步 SVG 动图与真题题型模拟均为自主排版整理、经脚本数值验算并通过八上零超纲校验；错题实拍图已彻底脱敏。' },
+  { q: '内置题目和精讲内容有版权风险吗？', a: '对外发行的完整版与本体验站 100% 不包含任何第三方教辅解析截图或扫描卷。所有考点精讲、压轴分步 SVG 动图与真题题型模拟均为自主排版整理、经脚本数值验算并通过对应学期零超纲校验；错题实拍图已彻底脱敏。' },
   { q: '后续八年级下、九年级和六七年级怎么购买和升级？', a: '当前八年级上数学已完整就绪，后续将按年级/学期陆续推出对应离线包。正式定价与多学期组合优惠方案将于内测结束时公布，老用户升级后续年级享有专属老客折扣，全程坚持买断制、无任何自动续费订阅。' },
 ]

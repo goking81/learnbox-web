@@ -114,9 +114,95 @@ body {
 .frac > span:first-child {
   border-bottom: 1.2px solid currentColor;
   padding: 0 3px 1px;
+  width: 100%;
+  text-align: center;
+  box-sizing: border-box;
 }
 .frac > span:last-child {
   padding: 1px 3px 0;
+  width: 100%;
+  text-align: center;
+  box-sizing: border-box;
+}
+
+/* 全局印刷级真根号与上下分式（用于知识点精讲弹层与数学正文） */
+.m-frac {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  vertical-align: middle;
+  margin: 0 0.14em;
+  font-size: 0.88em;
+  line-height: 1.08;
+  text-align: center;
+}
+.m-frac > .m-num {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0 0.28em 0.08em;
+  border-bottom: 1.25px solid currentColor;
+}
+.m-frac > .m-den {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.1em 0.28em 0;
+}
+.m-sqrt {
+  display: inline-flex;
+  align-items: stretch;
+  vertical-align: -0.06em;
+  margin: 0 0.1em;
+}
+.m-sqrt-svg {
+  width: 0.72em;
+  min-height: 1.15em;
+  flex-shrink: 0;
+  display: block;
+  overflow: visible;
+}
+.m-sqrt-body {
+  display: inline-block;
+  border-top: 1.45px solid currentColor;
+  padding: 0.06em 0.22em 0 0.1em;
+  line-height: 1.18;
+}
+.m-sqrt-body sup,
+.m-frac sup,
+.math-rich sup {
+  font-size: 0.72em;
+  line-height: 0;
+  vertical-align: super;
+}
+.m-sqrt-body sub,
+.m-frac sub,
+.math-rich sub {
+  font-size: 0.72em;
+  line-height: 0;
+  vertical-align: sub;
+}
+.math-rich {
+  line-height: 1.95;
+}
+.tips-paper {
+  background: linear-gradient(135deg, #fffdf5 0%, #fef7e0 100%);
+  border: 1.5px dashed #e5b85c;
+}
+.step-pill-card {
+  transition: all 0.2s ease;
+}
+.step-pill-card:hover {
+  border-color: #1f6f54;
+  transform: translateY(-1px);
+}
+.modal-backdrop-lock {
+  overscroll-behavior: contain;
+  touch-action: none;
+}
+.modal-scroll-body {
+  overscroll-behavior: contain;
+  touch-action: pan-y;
 }
 
 /* 条件彩色高亮 + 右上角悬浮实心圆形数字角标 */
