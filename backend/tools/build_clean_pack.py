@@ -32,6 +32,8 @@ from model_examples_51 import (
     MODEL_META_FIXES,
     MODEL_SOLUTIONS_OVERRIDE,
 )
+from extra_kps_questions import EXTRA_KPS_QUESTIONS
+from math_fmt import normalize_math_syntax
 
 SRC_DB = ROOT_DIR / "data" / "learnbox.db"
 SAMPLE_20_JSON = Path(__file__).resolve().parent / "sample_20_verified.json"
@@ -120,7 +122,13 @@ def _load_pack_key(scope: str = "sh-hujiao-8a") -> str:
     return k
 
 
-def build_pack(version: str = "1.1.4") -> None:
+def _kp_sort_key(kp: str) -> int:
+    """将 '19.1' -> 1901, '21.11' -> 2111, '22.9' -> 2209，严格按教材 19 -> 20 -> 21 -> 22 章排序。"""
+    parts = kp.split(".")
+    return int(parts[0]) * 100 + int(parts[1])
+
+
+def build_pack(version: str = "1.1.5") -> None:
     if not SRC_DB.exists():
         raise FileNotFoundError(f"未找到源数据库：{SRC_DB}")
     if not SAMPLE_20_JSON.exists():
@@ -128,6 +136,10 @@ def build_pack(version: str = "1.1.4") -> None:
 
     pack_key = _load_pack_key("sh-hujiao-8a")
     sample_20 = json.loads(SAMPLE_20_JSON.read_text(encoding="utf-8"))
+    all_questions = sorted(
+        sample_20 + EXTRA_KPS_QUESTIONS,
+        key=lambda q: (_kp_sort_key(q["kp"]), q["qid"]),
+    )
 
     OUT_PACK.parent.mkdir(parents=True, exist_ok=True)
     if OUT_PACK.exists():
@@ -143,13 +155,16 @@ def build_pack(version: str = "1.1.4") -> None:
     enc_q_cnt = 0
 
     try:
-        # 1. 导出上海新教材八上 4 章 35 个纯正考点（剔除旧教材跨册 X1~X6；免费 4 考点明文，其余 31 考点 AES-256-GCM 加密）
-        kps = [
-            k for k in src.execute(
-                "SELECT * FROM knowledge_points WHERE curriculum_key='sh-hujiao-8a' ORDER BY sort_order"
-            ).fetchall()
-            if k["kp"] not in EXCLUDED_KPS
-        ]
+        # 1. 导出上海新教材八上 4 章 35 个纯正考点（严格按 19 -> 20 -> 21 -> 22 章教材顺序排序；免费 4 考点明文，其余 31 考点加密）
+        kps = sorted(
+            [
+                k for k in src.execute(
+                    "SELECT * FROM knowledge_points WHERE curriculum_key='sh-hujiao-8a'"
+                ).fetchall()
+                if k["kp"] not in EXCLUDED_KPS
+            ],
+            key=lambda row: _kp_sort_key(row["kp"]),
+        )
         assert len(kps) == 35, f"新教材八上纯正考点数应为 35，实际 {len(kps)}"
         for k in kps:
             is_free = k["kp"] in FREE_KPS
@@ -169,7 +184,7 @@ def build_pack(version: str = "1.1.4") -> None:
                     k["covers"], k["q_count"], k["level"], k["one_liner"],
                     _e(theory_txt), _e(k["formulas"]), _e(k["pitfalls"]),
                     _e(k["exam_freq"]), _e(k["ask_style"]), _e(k["solve_order"]),
-                    _e(k["mindset"]), _e(k["raw_fill"]), k["sort_order"],
+                    _e(k["mindset"]), _e(k["raw_fill"]), _kp_sort_key(k["kp"]),
                 ),
             )
 
@@ -271,8 +286,15 @@ def build_pack(version: str = "1.1.4") -> None:
                 ),
             )
 
-        # 3. 写入 20 道 SymPy 验算通过的重构母题（免费 4 考点明文体验，其余考点母题 AES-256-GCM 加密）
-        for q in sample_20:
+        # 3. 写入全部 44 道覆盖 35/35 考点的 SymPy 验算五步剥洋葱重构母题（0 空白考点！）
+        covered_kps = set()
+        for q in all_questions:
+            covered_kps.add(q["kp"])
+            svg_txt = q.get("svg_code", "")
+            assert "√" not in svg_txt, f"质量断言失败：母题 {q['qid']} SVG 含裸根号！"
+            audit_q = " ".join([q["stem_txt"], q["analysis_txt"], q["answer_txt"]])
+            for banned in ("反比例", "正比例", "坐标系", "象限", "双曲线", "函数", "解析式", "相似"):
+                assert banned not in audit_q, f"课纲红线断言失败：母题 {q['qid']} 含非八上词「{banned}」！"
             is_free_q = q["kp"] in FREE_KPS
             def _eq(val: str) -> str:
                 return val if is_free_q else encrypt_field(val, pack_key)
@@ -289,9 +311,12 @@ def build_pack(version: str = "1.1.4") -> None:
                     q["qid"], q["kp"], q["kp_name"], q.get("source_tag", "上海八上期末题型重构母题"),
                     q["section"], q["pos"], q["num"],
                     _eq(q["stem_txt"]), _eq(q["analysis_txt"]), _eq(q["answer_txt"]),
-                    _eq(q.get("svg_code", "")), _eq(rich_str),
+                    _eq(svg_txt), _eq(rich_str),
                 ),
             )
+        all_kp_codes = {k["kp"] for k in kps}
+        missing_q_kps = sorted(all_kp_codes - covered_kps, key=_kp_sort_key)
+        assert not missing_q_kps, f"质量断言失败：仍有 {len(missing_q_kps)} 个考点缺少重构例题：{missing_q_kps}"
 
         built_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         meta = [
@@ -335,9 +360,9 @@ def build_pack(version: str = "1.1.4") -> None:
             "latest_version": version,
             "download_url": "https://auth.learnbox.cc/download/LearnBox-win64.zip",
             "changelog": [
-                "v1.1.4 100% 对齐上海新教材沪教版八上四章（35 考点 + 16 压轴模型 48 道全对板带图例题，彻底移除旧教材函数/坐标系）",
-                "可拖动 SVG 动图直接内嵌至对应例题卡片（将军饮马、旋转 90°、矩形翻折、圆与中垂线轨迹），告别上下割裂",
-                "新增国内免 GitHub 高速直连下载通道，一键直接保存绿色压缩包",
+                "v1.1.5 全部 35 个上海新教材八上考点均已补齐五步剥洋葱重构母题（44 道 SymPy 验算例题，0 空白考点）",
+                "复习地图与全部考点目录严格按沪教版教材第 19 → 20 → 21 → 22 章顺序排列",
+                "全局印刷级数学公式升级：彻底清除含根号分数（如 24√13/13）与 ½ 等斜杠符号，统一渲染为标准上下分子分母",
             ],
         },
         "packs": [
@@ -347,7 +372,7 @@ def build_pack(version: str = "1.1.4") -> None:
                 "version": version,
                 "sha256": h,
                 "url": "https://auth.learnbox.cc/download/LearnBox-win64.zip",
-                "notes": "35 纯正八上新教材考点 + 16 压轴模型（48 道全对板带图/可拖动例题）+ 20 道 SymPy 验算五步剥洋葱重构母题",
+                "notes": f"35 纯正八上新教材考点（19~22章正序）+ 16 压轴模型（48 道全对板带图/可拖动例题）+ {len(all_questions)} 道全考点覆盖 SymPy 验算五步剥洋葱母题",
             }
         ],
     }
@@ -357,7 +382,7 @@ def build_pack(version: str = "1.1.4") -> None:
     SITE_MANIFEST.write_text(manifest_text, encoding="utf-8")
     print(f"✅ 混合加密合规资料包已生成：{OUT_PACK} ({OUT_PACK.stat().st_size} bytes)")
     print(
-        f"   加密分块统计：{enc_kp_cnt}/35 付费考点已加密 | {enc_model_cnt}/16 付费模型已加密（{total_model_ex}/48 全对板例题，{svg_model_ex} 幅精确 SVG 图） | {enc_q_cnt}/{len(sample_20)} 付费母题已加密"
+        f"   加密分块统计：{enc_kp_cnt}/35 付费考点已加密 | {enc_model_cnt}/16 付费模型已加密（{total_model_ex}/48 全对板例题，{svg_model_ex} 幅精确 SVG 图） | {enc_q_cnt}/{len(all_questions)} 付费母题已加密（35/35 考点 100% 覆盖）"
     )
     print(f"   SHA256={h[:16]}… | 已同步更新 {SITE_MANIFEST} | 0 第三方扫描图 | 0 非八上超纲词 | 0 明文付费内容泄漏")
 

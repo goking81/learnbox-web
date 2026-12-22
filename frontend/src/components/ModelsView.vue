@@ -74,7 +74,7 @@ onMounted(load)
     </div>
 
     <div v-if="!models.length" class="bg-white border border-[#dfe6e1] rounded-2xl p-10 text-center text-sm text-[#607268]">
-      当前学段暂无压轴模型数据，请切换至「八年级上」查看 17 个八上数学压轴模型。
+      当前学段暂无压轴模型数据，请切换至「八年级上」查看 16 个八上数学压轴模型。
     </div>
 
     <div v-else class="grid lg:grid-cols-[270px_1fr] gap-4 items-start">

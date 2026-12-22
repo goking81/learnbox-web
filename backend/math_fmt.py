@@ -149,13 +149,140 @@ def _upgrade_radicals(text: str) -> str:
     return "".join(out)
 
 
+_UNICODE_FRACS = {
+    "½": "\\frac{1}{2}",
+    "⅓": "\\frac{1}{3}",
+    "⅔": "\\frac{2}{3}",
+    "¼": "\\frac{1}{4}",
+    "¾": "\\frac{3}{4}",
+    "⅕": "\\frac{1}{5}",
+    "⅖": "\\frac{2}{5}",
+    "⅗": "\\frac{3}{5}",
+    "⅘": "\\frac{4}{5}",
+    "⅙": "\\frac{1}{6}",
+    "⅚": "\\frac{5}{6}",
+    "⅛": "\\frac{1}{8}",
+    "⅜": "\\frac{3}{8}",
+    "⅝": "\\frac{5}{8}",
+    "⅞": "\\frac{7}{8}",
+}
+
+# 单个数学项：支持 24\sqrt{13}、\sqrt{a}、2BM、3PB²、2a、x₁、13 等（不误伤 SSS/SAS 这类 3 字母全大写缩写）
+_TERM = r"(?:[0-9]*\\sqrt\{[^{}]+\}|[0-9]+[A-Za-z]{1,2}[₀₁₂0-9²³]*|[A-Za-z]{1,2}[₀₁₂0-9²³]*|[0-9]+)"
+
+
+def _read_delimited_back(s: str, end_pos: int, open_ch: str, close_ch: str) -> Tuple[str, int]:
+    """从闭括号位置 end_pos（包含 close_ch）向左匹配配对开括号，返回 (含括号文本, 起始下标)。"""
+    if end_pos < 0 or end_pos >= len(s) or s[end_pos] != close_ch:
+        return "", end_pos
+    depth = 0
+    i = end_pos
+    while i >= 0:
+        if s[i] == close_ch:
+            depth += 1
+        elif s[i] == open_ch:
+            depth -= 1
+            if depth == 0:
+                return s[i : end_pos + 1], i
+        i -= 1
+    return "", end_pos
+
+
+def _upgrade_bracket_fracs(s: str) -> str:
+    """处理含嵌套括号/方括号与幂次的复杂数学分式，如 [(a²+b²)²−(a²−b²)²]/(4a²)、(a+b)²/2、1/[n(n+1)]、1/(n(n+1))。"""
+    changed = True
+    guard = 0
+    while changed and guard < 12:
+        changed = False
+        guard += 1
+        i = 0
+        while i < len(s):
+            if s[i] == "/" and (i == 0 or s[i - 1] != "/") and (i + 1 >= len(s) or s[i + 1] != "/"):
+                # 1. 解析左侧分子（跳过前导空格仅当右侧或左侧紧邻括号）
+                l_end = i - 1
+                while l_end >= 0 and s[l_end] == " ":
+                    l_end -= 1
+                num_start = -1
+                num_expr = ""
+                has_left_group = False
+                if l_end >= 0:
+                    exp_suffix = ""
+                    scan_end = l_end
+                    while scan_end >= 0 and s[scan_end] in "²³":
+                        exp_suffix = s[scan_end] + exp_suffix
+                        scan_end -= 1
+                    if scan_end >= 0 and s[scan_end] in ")]":
+                        och = "(" if s[scan_end] == ")" else "["
+                        grp, st = _read_delimited_back(s, scan_end, och, s[scan_end])
+                        # 跳过条件标签 [c1:...] 误匹配
+                        if grp and not (och == "[" and len(grp) >= 4 and grp[1] == "c" and grp[2] in "1234" and grp[3] == ":"):
+                            if "\n" not in grp:
+                                num_start = st
+                                num_expr = (grp + exp_suffix) if exp_suffix else grp[1:-1].strip()
+                                has_left_group = True
+                    if not has_left_group:
+                        # 尝试匹配左侧单个数学项（允许紧邻空格仅当右侧将匹配括号分组）
+                        m_left = re.search(_TERM + r"$", s[: l_end + 1])
+                        if m_left:
+                            st = m_left.start()
+                            # 左侧若紧接字母/数字/下划线/斜杠（如 SSS/SAS 或 4/9/16）则跳过
+                            if st == 0 or not re.match(r"[A-Za-z0-9_/\\]", s[st - 1]):
+                                num_start = st
+                                num_expr = m_left.group(0)
+
+                # 2. 解析右侧分母
+                r_start = i + 1
+                while r_start < len(s) and s[r_start] == " ":
+                    r_start += 1
+                den_end = -1
+                den_expr = ""
+                has_right_group = False
+                if r_start < len(s) and s[r_start] in "([":
+                    cch = ")" if s[r_start] == "(" else "]"
+                    if not (s[r_start] == "[" and r_start + 3 < len(s) and s[r_start + 1] == "c" and s[r_start + 2] in "1234" and s[r_start + 3] == ":"):
+                        inner, nxt = _read_delimited(s, r_start, s[r_start], cch)
+                        if nxt > r_start + 1 and "\n" not in inner:
+                            exp_suf = ""
+                            while nxt < len(s) and s[nxt] in "²³":
+                                exp_suf += s[nxt]
+                                nxt += 1
+                            den_end = nxt
+                            den_expr = (s[r_start] + inner + cch + exp_suf) if exp_suf else inner.strip()
+                            has_right_group = True
+                if not has_right_group:
+                    m_right = re.match(_TERM, s[r_start:])
+                    if m_right:
+                        nxt = r_start + m_right.end()
+                        if nxt >= len(s) or not re.match(r"[A-Za-z0-9_/]", s[nxt]):
+                            den_end = nxt
+                            den_expr = m_right.group(0)
+
+                # 仅在至少一侧为括号/方括号分组时在此 pass 替换（普通 token/token 交由下一步保护规则）
+                if num_start >= 0 and den_end > i and (has_left_group or has_right_group):
+                    # 允许一侧为简短中文数学量（如 (180° - 顶角)/2 或 2S/(周长)），但禁止把整句中文标点吃进来
+                    has_cn_num = bool(re.search(r"[\u4e00-\u9fff]", num_expr))
+                    has_cn_den = bool(re.search(r"[\u4e00-\u9fff]", den_expr))
+                    bad_cn = (
+                        (has_cn_num and has_cn_den)
+                        or (has_cn_num and (not has_left_group or len(num_expr) > 14 or bool(re.search(r"[，。；：！？、]", num_expr))))
+                        or (has_cn_den and (not has_right_group or len(den_expr) > 14 or bool(re.search(r"[，。；：！？、]", den_expr))))
+                    )
+                    if not bad_cn:
+                        rep = f"\\frac{{{num_expr}}}{{{den_expr}}}"
+                        s = s[:num_start] + rep + s[den_end:]
+                        changed = True
+                        break
+            i += 1
+    return s
+
+
 def normalize_math_syntax(text: str) -> str:
-    """全局自动规范化：把所有历史纯文本里的 √ 与数学 / 升级为 \\sqrt{} 与 \\frac{}{}。"""
+    """全局自动规范化：把所有历史纯文本里的 √、½ 与数学 / 升级为 \\sqrt{} 与 \\frac{}{}。"""
     if not text:
         return ""
     s = text
 
-    # 保护 URL 与本地路径，避免其中的 '/' 被当作分数
+    # 保护 URL、本地路径、日期、以及 4/9/16/25 这类连续斜杠列举，避免误伤
     protected = []
 
     def _protect(m: re.Match) -> str:
@@ -163,46 +290,40 @@ def normalize_math_syntax(text: str) -> str:
         protected.append(m.group(0))
         return f"\x00P{idx}\x00"
 
-    s = re.sub(r"https?://\S+|/api/\S+|\b\d{4}/\d{1,2}/\d{1,2}\b", _protect, s)
+    s = re.sub(r"https?://\S+|/api/\S+|\b\d{4}/\d{1,2}/\d{1,2}\b|\b\d+(?:/\d+){2,}\b", _protect, s)
+
+    # 0. Unicode 分数字符 ½ ⅓ ¼ -> \frac{1}{2} 等
+    for uch, rep in _UNICODE_FRACS.items():
+        if uch in s:
+            s = s.replace(uch, rep)
 
     # 1. 先升级所有裸 √(...) 与 √3 / √20 / √a 为 \sqrt{...}
     s = _upgrade_radicals(s)
 
     # 2. (分子/分母) 整体括号分数，如 S = (1/2)ab = (1/2)ch -> \frac{1}{2}ab
     s = re.sub(
-        r"\((\s*[A-Za-z0-9₁₂²³]+)\s*/\s*([A-Za-z0-9₁₂²³]+\s*)\)",
+        r"\(\s*(" + _TERM + r")\s*/\s*(" + _TERM + r")\s*\)",
         lambda m: f"\\frac{{{m.group(1).strip()}}}{{{m.group(2).strip()}}}",
         s,
     )
 
-    # 3. 分子 / (分母表达式)，如 1/(√3 - √2) 或 1/(\sqrt{3} - \sqrt{2})
+    # 3. 含括号/方括号/幂次的复杂分式（支持嵌套括号与方括号，如 1/[n(n+1)]、(a+b)²/2、[(a²+b²)²−(a²−b²)²]/(4a²)）
+    s = _upgrade_bracket_fracs(s)
+
+    # 4. 带空格的根式除法，如 \sqrt{a} / \sqrt{b}
     s = re.sub(
-        r"([A-Za-z0-9₁₂²³]+|\\sqrt\{[^{}]+\})\s*/\s*\(([^()\n]+)\)",
-        lambda m: f"\\frac{{{m.group(1)}}}{{{m.group(2).strip()}}}",
+        r"([0-9]*\\sqrt\{[^{}]+\})\s+/\s+([0-9]*\\sqrt\{[^{}]+\})",
+        lambda m: f"\\frac{{{m.group(1)}}}{{{m.group(2)}}}",
         s,
     )
 
-    # 4. (分子表达式) / 分母，如 (a+b)/2、(x₁+x₂)/(x₁x₂)
-    s = re.sub(
-        r"\(([^()\n]+)\)\s*/\s*\(([^()\n]+)\)",
-        lambda m: f"\\frac{{{m.group(1).strip()}}}{{{m.group(2).strip()}}}",
-        s,
-    )
-    s = re.sub(
-        r"\(([^()\n]+)\)\s*/\s*([A-Za-z0-9₁₂²³]+|\\sqrt\{[^{}]+\})",
-        lambda m: f"\\frac{{{m.group(1).strip()}}}{{{m.group(2)}}}",
-        s,
-    )
-
-    # 5. 常规数学分式 token/token（如 24/5, AC/2, b/a, 1/x₁, \sqrt{3}/2），跳过计数比例如 40/68 套、3/4 题、m/s
+    # 5. 常规数学分式 token/token（如 24\sqrt{13}/13, 3\sqrt{2}/2, 2BM/\sqrt{3}, 3PB²/4, b/2a, 24/5），跳过单位与计数比例
     def _simple_frac(m: re.Match) -> str:
         num, den = m.group(1), m.group(2)
         end_pos = m.end()
         start_pos = m.start()
-        # 跳过常见物理速度单位 m/s, km/h
         if (num.lower(), den.lower()) in {("m", "s"), ("km", "h"), ("km", "s"), ("cm", "s"), ("m", "min")}:
             return m.group(0)
-        # 跳过「覆盖 40/68 套」「51/51 题」「0/4 开放」「第 1/4 步」等计数比例
         after = s[end_pos : end_pos + 4].lstrip()
         before = s[max(0, start_pos - 4) : start_pos]
         if num.isdigit() and den.isdigit():
@@ -213,7 +334,7 @@ def normalize_math_syntax(text: str) -> str:
         return f"\\frac{{{num}}}{{{den}}}"
 
     s = re.sub(
-        r"(?<![A-Za-z0-9_/\\])(\\sqrt\{[^{}]+\}|[A-Za-z]{1,2}[₀₁₂0-9²³]*|[0-9]+)/(?!/)(\\sqrt\{[^{}]+\}|[A-Za-z]{1,2}[₀₁₂0-9²³]*|[0-9]+)(?![A-Za-z0-9_/])",
+        r"(?<![A-Za-z0-9_/\\])(" + _TERM + r")/(?!/)" + r"(" + _TERM + r")(?![A-Za-z0-9_/])",
         _simple_frac,
         s,
     )

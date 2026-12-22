@@ -695,7 +695,7 @@ onBeforeUnmount(() => {
             @click="modalType = 'download'"
             class="text-[#1f6f54] font-bold hover:underline cursor-pointer shrink-0"
           >
-            国内高速直连下载客户端 →
+            下载 Windows 绿色版 →
           </button>
         </div>
       </div>
@@ -1211,10 +1211,10 @@ onBeforeUnmount(() => {
                 {{ m.name }}
               </button>
               <button
-                @click="openLock('完整离线工作台内置全部 17 个高频压轴模型（含手拉手旋转全等、一线三垂直 K 字全等、斜边中线造等腰、倍长中线等），每模型均配精确分步动图与零超纲精解。')"
+                @click="openLock('完整离线工作台内置全部 16 个高频压轴模型（含手拉手旋转全等、一线三垂直 K 字全等、斜边中线造等腰、倍长中线等），每模型均配精确分步动图与零超纲精解。')"
                 class="px-3.5 py-2 rounded-xl text-xs border border-dashed border-[#cbd5d1] text-[#64748b] bg-white cursor-pointer"
               >
-                🔒 其余 14 个压轴模型
+                🔒 其余 13 个压轴模型
               </button>
             </div>
 
@@ -1491,27 +1491,20 @@ onBeforeUnmount(() => {
         <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950">
           <b>首次运行提示：</b>独立开发者早期版本如遇 Windows SmartScreen 蓝色提示，点「更多信息」→「仍要运行」即可；所有错题与进度均保存在解压目录 <code class="px-1 rounded bg-white">user_data/</code>。
         </div>
-        <div class="flex flex-col gap-2">
+        <div class="grid grid-cols-2 gap-2.5 pt-1">
+          <button
+            @click="enterDemo('overview')"
+            class="py-2.5 rounded-xl border border-[#1f6f54] text-[#1f6f54] font-semibold cursor-pointer hover:bg-[#eef6f2] transition"
+          >
+            先在线体验工作台
+          </button>
           <a
             href="https://auth.learnbox.cc/download/LearnBox-win64.zip"
             download
-            class="w-full py-3 rounded-xl bg-[#1f6f54] text-white font-bold text-center text-sm hover:bg-[#175741] shadow-sm transition"
+            class="py-2.5 rounded-xl bg-[#1f6f54] text-white font-bold text-center hover:bg-[#175741] shadow-sm transition"
           >
-            ⬇ 立即直接下载绿色版（国内高速直连 · 无需翻墙）
+            ⬇ 直接下载绿色版
           </a>
-          <div class="grid grid-cols-2 gap-2">
-            <button @click="enterDemo('overview')" class="py-2 rounded-xl border border-[#1f6f54] text-[#1f6f54] font-semibold cursor-pointer hover:bg-[#eef6f2]">
-              先在线体验工作台
-            </button>
-            <a
-              href="https://github.com/goking81/learnbox-web/releases"
-              target="_blank"
-              rel="noopener"
-              class="py-2 rounded-xl border border-[#e4e8e3] text-[#5a6b62] text-center hover:border-[#141f1a] hover:text-[#141f1a] transition"
-            >
-              查看 SHA-256 校验与源码 ↗
-            </a>
-          </div>
         </div>
       </div>
 

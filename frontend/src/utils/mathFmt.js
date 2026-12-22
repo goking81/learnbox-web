@@ -56,42 +56,175 @@ function upgradeRadicals(text) {
   return out
 }
 
+const UNICODE_FRACS = {
+  '½': '\\frac{1}{2}',
+  '⅓': '\\frac{1}{3}',
+  '⅔': '\\frac{2}{3}',
+  '¼': '\\frac{1}{4}',
+  '¾': '\\frac{3}{4}',
+  '⅕': '\\frac{1}{5}',
+  '⅖': '\\frac{2}{5}',
+  '⅗': '\\frac{3}{5}',
+  '⅘': '\\frac{4}{5}',
+  '⅙': '\\frac{1}{6}',
+  '⅚': '\\frac{5}{6}',
+  '⅛': '\\frac{1}{8}',
+  '⅜': '\\frac{3}{8}',
+  '⅝': '\\frac{5}{8}',
+  '⅞': '\\frac{7}{8}',
+}
+
+const TERM_SRC = '(?:[0-9]*\\\\sqrt\\{[^{}]+\\}|[0-9]+[A-Za-z]{1,2}[₀₁₂0-9²³]*|[A-Za-z]{1,2}[₀₁₂0-9²³]*|[0-9]+)'
+const TERM_END_RE = new RegExp(TERM_SRC + '$')
+const TERM_START_RE = new RegExp('^' + TERM_SRC)
+const PAREN_TERM_FRAC_RE = new RegExp('\\(\\s*(' + TERM_SRC + ')\\s*\\/\\s*(' + TERM_SRC + ')\\s*\\)', 'g')
+const SIMPLE_FRAC_RE = new RegExp('(^|[^A-Za-z0-9_/\\\\])(' + TERM_SRC + ')\\/(?!\\/)(' + TERM_SRC + ')(?![A-Za-z0-9_/])', 'g')
+
+function readDelimitedBack(s, endPos, openCh, closeCh) {
+  if (endPos < 0 || endPos >= s.length || s[endPos] !== closeCh) return ['', endPos]
+  let depth = 0
+  for (let i = endPos; i >= 0; i--) {
+    if (s[i] === closeCh) depth++
+    else if (s[i] === openCh) {
+      depth--
+      if (depth === 0) return [s.slice(i, endPos + 1), i]
+    }
+  }
+  return ['', endPos]
+}
+
+function upgradeBracketFracs(s) {
+  let changed = true
+  let guard = 0
+  while (changed && guard < 12) {
+    changed = false
+    guard++
+    for (let i = 0; i < s.length; i++) {
+      if (s[i] === '/' && (i === 0 || s[i - 1] !== '/') && (i + 1 >= s.length || s[i + 1] !== '/')) {
+        let lEnd = i - 1
+        while (lEnd >= 0 && s[lEnd] === ' ') lEnd--
+        let numStart = -1
+        let numExpr = ''
+        let hasLeftGroup = false
+        if (lEnd >= 0) {
+          let expSuf = ''
+          let scanEnd = lEnd
+          while (scanEnd >= 0 && (s[scanEnd] === '²' || s[scanEnd] === '³')) {
+            expSuf = s[scanEnd] + expSuf
+            scanEnd--
+          }
+          if (scanEnd >= 0 && (s[scanEnd] === ')' || s[scanEnd] === ']')) {
+            const och = s[scanEnd] === ')' ? '(' : '['
+            const [grp, st] = readDelimitedBack(s, scanEnd, och, s[scanEnd])
+            const isCond = och === '[' && grp.length >= 4 && grp[1] === 'c' && '1234'.includes(grp[2]) && grp[3] === ':'
+            if (grp && !isCond && !grp.includes('\n')) {
+              numStart = st
+              numExpr = expSuf ? grp + expSuf : grp.slice(1, -1).trim()
+              hasLeftGroup = true
+            }
+          }
+          if (!hasLeftGroup) {
+            const mLeft = s.slice(0, lEnd + 1).match(TERM_END_RE)
+            if (mLeft) {
+              const st = lEnd + 1 - mLeft[0].length
+              if (st === 0 || !/[A-Za-z0-9_/\\]/.test(s[st - 1])) {
+                numStart = st
+                numExpr = mLeft[0]
+              }
+            }
+          }
+        }
+
+        let rStart = i + 1
+        while (rStart < s.length && s[rStart] === ' ') rStart++
+        let denEnd = -1
+        let denExpr = ''
+        let hasRightGroup = false
+        if (rStart < s.length && (s[rStart] === '(' || s[rStart] === '[')) {
+          const cch = s[rStart] === '(' ? ')' : ']'
+          const isCond = s[rStart] === '[' && rStart + 3 < s.length && s[rStart + 1] === 'c' && '1234'.includes(s[rStart + 2]) && s[rStart + 3] === ':'
+          if (!isCond) {
+            const [inner, nxt0] = readDelimited(s, rStart, s[rStart], cch)
+            let nxt = nxt0
+            if (nxt > rStart + 1 && !inner.includes('\n')) {
+              let expSuf = ''
+              while (nxt < s.length && (s[nxt] === '²' || s[nxt] === '³')) {
+                expSuf += s[nxt]
+                nxt++
+              }
+              denEnd = nxt
+              denExpr = expSuf ? s[rStart] + inner + cch + expSuf : inner.trim()
+              hasRightGroup = true
+            }
+          }
+        }
+        if (!hasRightGroup) {
+          const mRight = s.slice(rStart).match(TERM_START_RE)
+          if (mRight) {
+            const nxt = rStart + mRight[0].length
+            if (nxt >= s.length || !/[A-Za-z0-9_/]/.test(s[nxt])) {
+              denEnd = nxt
+              denExpr = mRight[0]
+            }
+          }
+        }
+
+        if (numStart >= 0 && denEnd > i && (hasLeftGroup || hasRightGroup)) {
+          const hasCnNum = /[\u4e00-\u9fff]/.test(numExpr)
+          const hasCnDen = /[\u4e00-\u9fff]/.test(denExpr)
+          const badCn =
+            (hasCnNum && hasCnDen) ||
+            (hasCnNum && (!hasLeftGroup || numExpr.length > 14 || /[，。；：！？、]/.test(numExpr))) ||
+            (hasCnDen && (!hasRightGroup || denExpr.length > 14 || /[，。；：！？、]/.test(denExpr)))
+          if (!badCn) {
+            s = s.slice(0, numStart) + `\\frac{${numExpr}}{${denExpr}}` + s.slice(denEnd)
+            changed = true
+            break
+          }
+        }
+      }
+    }
+  }
+  return s
+}
+
 export function normalizeMathSyntax(text) {
   if (!text) return ''
   let s = String(text)
   const saved = []
-  s = s.replace(/https?:\/\/\S+|\/api\/\S+|\b\d{4}\/\d{1,2}\/\d{1,2}\b/g, (m) => {
+  s = s.replace(/https?:\/\/\S+|\/api\/\S+|\b\d{4}\/\d{1,2}\/\d{1,2}\b|\b\d+(?:\/\d+){2,}\b/g, (m) => {
     const id = saved.length
     saved.push(m)
     return `\u0000P${id}\u0000`
   })
 
+  for (const [uch, rep] of Object.entries(UNICODE_FRACS)) {
+    if (s.includes(uch)) s = s.split(uch).join(rep)
+  }
+
   s = upgradeRadicals(s)
 
   // (1/2) -> \frac{1}{2}
-  s = s.replace(/\(\s*([A-Za-z0-9₁₂²³]+)\s*\/\s*([A-Za-z0-9₁₂²³]+)\s*\)/g, (_, a, b) => `\\frac{${a}}{${b}}`)
-  // 1/(√3 - √2)
-  s = s.replace(/([A-Za-z0-9₁₂²³]+|\\sqrt\{[^{}]+\})\s*\/\s*\(([^()\n]+)\)/g, (_, a, b) => `\\frac{${a}}{${b.trim()}}`)
-  // (a+b)/(c+d)
-  s = s.replace(/\(([^()\n]+)\)\s*\/\s*\(([^()\n]+)\)/g, (_, a, b) => `\\frac{${a.trim()}}{${b.trim()}}`)
-  // (a+b)/2
-  s = s.replace(/\(([^()\n]+)\)\s*\/\s*([A-Za-z0-9₁₂²³]+|\\sqrt\{[^{}]+\})/g, (_, a, b) => `\\frac{${a.trim()}}{${b}}`)
+  s = s.replace(PAREN_TERM_FRAC_RE, (_, a, b) => `\\frac{${a.trim()}}{${b.trim()}}`)
 
-  // token/token（跳过物理单位与中文计数比例）
+  // 含括号/方括号/幂次的复杂分式
+  s = upgradeBracketFracs(s)
+
+  // 带空格的根式除法：\sqrt{a} / \sqrt{b}
+  s = s.replace(/([0-9]*\\sqrt\{[^{}]+\})\s+\/\s+([0-9]*\\sqrt\{[^{}]+\})/g, (_, a, b) => `\\frac{${a}}{${b}}`)
+
+  // 常规 token/token（支持 24\sqrt{13}/13、3\sqrt{2}/2、2BM/\sqrt{3}、3PB²/4、b/2a 等，跳过单位与计数比例）
   const unitSet = new Set(['m/s', 'km/h', 'km/s', 'cm/s', 'm/min'])
-  s = s.replace(
-    /(^|[^A-Za-z0-9_/\\])(\\sqrt\{[^{}]+\}|[A-Za-z]{1,2}[₀₁₂0-9²³]*|[0-9]+)\/(?!\/)(\\sqrt\{[^{}]+\}|[A-Za-z]{1,2}[₀₁₂0-9²³]*|[0-9]+)(?![A-Za-z0-9_/])/g,
-    (full, lead, num, den, offset, src) => {
-      if (unitSet.has(`${num.toLowerCase()}/${den.toLowerCase()}`)) return full
-      if (/^\d+$/.test(num) && /^\d+$/.test(den)) {
-        const after = src.slice(offset + full.length, offset + full.length + 4).trimStart()
-        const before = src.slice(Math.max(0, offset - 4), offset + lead.length)
-        if (after && COUNT_UNITS.includes(after[0])) return full
-        if (/覆盖|已学|已做|共|第|通关|开放|检验|通过/.test(before)) return full
-      }
-      return `${lead}\\frac{${num}}{${den}}`
-    },
-  )
+  s = s.replace(SIMPLE_FRAC_RE, (full, lead, num, den, offset, src) => {
+    if (unitSet.has(`${num.toLowerCase()}/${den.toLowerCase()}`)) return full
+    if (/^\d+$/.test(num) && /^\d+$/.test(den)) {
+      const after = src.slice(offset + full.length, offset + full.length + 4).trimStart()
+      const before = src.slice(Math.max(0, offset - 4), offset + lead.length)
+      if (after && COUNT_UNITS.includes(after[0])) return full
+      if (/覆盖|已学|已做|共|第|通关|开放|检验|通过/.test(before)) return full
+    }
+    return `${lead}\\frac{${num}}{${den}}`
+  })
 
   for (let idx = 0; idx < saved.length; idx++) {
     s = s.replace(`\u0000P${idx}\u0000`, saved[idx])
