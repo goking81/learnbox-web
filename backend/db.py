@@ -174,6 +174,10 @@ CREATE TABLE IF NOT EXISTS mistakes (
     kaofa TEXT NOT NULL DEFAULT '',
     kaofa_kw_json TEXT NOT NULL DEFAULT '[]',
     img_url TEXT NOT NULL DEFAULT '',
+    source_qid TEXT NOT NULL DEFAULT '',
+    stem_txt TEXT NOT NULL DEFAULT '',
+    svg_code TEXT NOT NULL DEFAULT '',
+    rich_json TEXT NOT NULL DEFAULT '',
     same_method_json TEXT NOT NULL DEFAULT '[]',
     student_ans TEXT NOT NULL DEFAULT '',
     correct_ans TEXT NOT NULL DEFAULT '',
@@ -206,12 +210,16 @@ CREATE TABLE IF NOT EXISTS attempts (
 def init_db():
     with db_session() as conn:
         conn.executescript(SCHEMA_SQL)
-        # 兼容平滑迁移：旧库补齐 questions.svg_code 列
+        # 兼容平滑迁移：旧库补齐 questions 与 mistakes 新增列
         q_cols = {r["name"] for r in conn.execute("PRAGMA table_info(questions)").fetchall()}
         if "svg_code" not in q_cols:
             conn.execute("ALTER TABLE questions ADD COLUMN svg_code TEXT NOT NULL DEFAULT ''")
         if "rich_json" not in q_cols:
             conn.execute("ALTER TABLE questions ADD COLUMN rich_json TEXT NOT NULL DEFAULT ''")
+        m_cols = {r["name"] for r in conn.execute("PRAGMA table_info(mistakes)").fetchall()}
+        for col in ("source_qid", "stem_txt", "svg_code", "rich_json"):
+            if col not in m_cols:
+                conn.execute(f"ALTER TABLE mistakes ADD COLUMN {col} TEXT NOT NULL DEFAULT ''")
         # 初始化默认家庭与双孩档案（大宝八上 + 二宝三上）
         fam = conn.execute("SELECT id FROM families LIMIT 1").fetchone()
         if not fam:

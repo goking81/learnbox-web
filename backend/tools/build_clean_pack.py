@@ -128,7 +128,7 @@ def _kp_sort_key(kp: str) -> int:
     return int(parts[0]) * 100 + int(parts[1])
 
 
-def build_pack(version: str = "1.1.5") -> None:
+def build_pack(version: str = "1.1.6") -> None:
     if not SRC_DB.exists():
         raise FileNotFoundError(f"未找到源数据库：{SRC_DB}")
     if not SAMPLE_20_JSON.exists():
@@ -360,9 +360,9 @@ def build_pack(version: str = "1.1.5") -> None:
             "latest_version": version,
             "download_url": "https://auth.learnbox.cc/download/LearnBox-win64.zip",
             "changelog": [
-                "v1.1.5 全部 35 个上海新教材八上考点均已补齐五步剥洋葱重构母题（44 道 SymPy 验算例题，0 空白考点）",
-                "复习地图与全部考点目录严格按沪教版教材第 19 → 20 → 21 → 22 章顺序排列",
-                "全局印刷级数学公式升级：彻底清除含根号分数（如 24√13/13）与 ½ 等斜杠符号，统一渲染为标准上下分子分母",
+                "v1.1.6 修复真题库收录错题后缺题干/缺五步解析/答案显示「见解析图」问题，并自动自愈历史错题卡",
+                "升级错题本 A4 护眼打印：原错题无截图时自动排版文字题干与 SVG 图，家长参考答案页完整渲染标准答案与分步解答过程",
+                "升级 AI 识图确认页：识别结果默认展示统一印刷级数学公式（完整顶线根号、上下分式、真实上标幂次），一键切换原文微调",
             ],
         },
         "packs": [

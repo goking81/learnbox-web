@@ -236,7 +236,7 @@ function renderPlain(seg) {
   let esc = escHtml(seg)
   esc = esc.replace(/²/g, '<sup class="m-sup">2</sup>').replace(/³/g, '<sup class="m-sup">3</sup>')
   esc = esc.replace(/\^\{([^}]+)\}/g, '<sup class="m-sup">$1</sup>')
-  esc = esc.replace(/\^([0-9a-zA-Z\-]+)/g, '<sup class="m-sup">$1</sup>')
+  esc = esc.replace(/\^(-?[0-9]+|[a-zA-Z])/g, '<sup class="m-sup">$1</sup>')
   esc = esc.replace(/_\{([^}]+)\}/g, '<sub class="m-sub">$1</sub>')
   esc = esc.replace(/([A-Za-z])_([0-9])/g, '$1<sub class="m-sub">$2</sub>')
   esc = esc.replace(/₁/g, '<sub class="m-sub">1</sub>').replace(/₂/g, '<sub class="m-sub">2</sub>')

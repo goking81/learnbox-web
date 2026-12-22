@@ -352,7 +352,7 @@ def _render_plain_segment(seg: str) -> str:
     esc = html.escape(seg)
     esc = esc.replace("²", '<sup class="m-sup">2</sup>').replace("³", '<sup class="m-sup">3</sup>')
     esc = re.sub(r"\^\{([^}]+)\}", r'<sup class="m-sup">\1</sup>', esc)
-    esc = re.sub(r"\^([0-9a-zA-Z\-]+)", r'<sup class="m-sup">\1</sup>', esc)
+    esc = re.sub(r"\^(-?[0-9]+|[a-zA-Z])", r'<sup class="m-sup">\1</sup>', esc)
     esc = re.sub(r"_\{([^}]+)\}", r'<sub class="m-sub">\1</sub>', esc)
     esc = re.sub(r"([A-Za-z])_([0-9])", r'\1<sub class="m-sub">\2</sub>', esc)
     esc = esc.replace("₁", '<sub class="m-sub">1</sub>').replace("₂", '<sub class="m-sub">2</sub>')

@@ -471,6 +471,135 @@ def search_questions(
         }
 
 
+def _pick_same_method_qids(
+    conn,
+    kp: str,
+    exclude_qid: str = "",
+    kaofa_kw: Optional[List[str]] = None,
+    pack_key: Optional[str] = None,
+    limit: int = 3,
+) -> List[str]:
+    """优先从同考点匹配同考法检验题；若该考点内置母题不足 2 道，自动用同章相邻高频考点题型补齐至 2~3 道，确保永不出现 0 题。"""
+    cand_rows = conn.execute(
+        "SELECT qid, kp, year, stem_txt, analysis_txt FROM questions WHERE subject='数学' AND kp=?",
+        (kp,),
+    ).fetchall()
+    kws = [k for k in (kaofa_kw or []) if k]
+
+    def _score_rows(rows):
+        out = []
+        for r in rows:
+            if exclude_qid and r["qid"] == exclude_qid:
+                continue
+            stem_p = decrypt_field(r["stem_txt"] or "", pack_key)
+            ana_p = decrypt_field(r["analysis_txt"] or "", pack_key)
+            txt = ana_p + " " + stem_p
+            sc = sum(2 * txt.count(k) for k in kws)
+            out.append((sc, int(r["year"] or 0), r["qid"]))
+        out.sort(key=lambda t: (-t[0], -t[1], t[2]))
+        return [t[2] for t in out]
+
+    picked = _score_rows(cand_rows)[:limit]
+    if len(picked) < 2 and "." in kp:
+        ch_prefix = kp.split(".")[0] + ".%"
+        near_rows = conn.execute(
+            "SELECT qid, kp, year, stem_txt, analysis_txt FROM questions WHERE subject='数学' AND kp LIKE ? AND kp!=?",
+            (ch_prefix, kp),
+        ).fetchall()
+        for qid in _score_rows(near_rows):
+            if qid not in picked:
+                picked.append(qid)
+            if len(picked) >= min(limit, 3):
+                break
+    return picked[:limit]
+
+
+def _extract_steps_from_question(q_fmt: Dict[str, Any]) -> List[str]:
+    rich = q_fmt.get("rich") or {}
+    deds = rich.get("deductions") or []
+    if deds:
+        out = []
+        for d in deds:
+            st = d.get("stage") or ""
+            act = d.get("action") or ""
+            yld = d.get("yields") or ""
+            out.append(f"{st}：{act} ⇒ {yld}" if st else f"{act} ⇒ {yld}")
+        return out
+    ana = (q_fmt.get("analysis_txt") or "").strip()
+    return [ln.strip() for ln in ana.splitlines() if ln.strip()]
+
+
+def _heal_legacy_mistake_from_db(conn, m: Dict[str, Any], pack_key: Optional[str]) -> None:
+    """平滑自愈早期从真题库收入的残缺错题卡（无题干、答案写'见解析图'、同考法 0 题）。"""
+    needs_heal = (
+        not m.get("img_url")
+        and (not m.get("stem_txt") or m.get("correct_ans") in ("", "见解析图"))
+    )
+    src_q = None
+    if m.get("source_qid"):
+        src_q = conn.execute("SELECT * FROM questions WHERE qid=?", (m["source_qid"],)).fetchone()
+    elif needs_heal:
+        num_m = re.search(r"第\s*(\d+)\s*题", m.get("qno") or "")
+        if num_m:
+            src_q = conn.execute(
+                "SELECT * FROM questions WHERE subject='数学' AND kp=? AND num=? LIMIT 1",
+                (m["kp"], int(num_m.group(1))),
+            ).fetchone()
+        if not src_q:
+            src_q = conn.execute(
+                "SELECT * FROM questions WHERE subject='数学' AND kp=? LIMIT 1",
+                (m["kp"],),
+            ).fetchone()
+    if not src_q:
+        return
+
+    q_fmt = _format_question(src_q, pack_key)
+    if not q_fmt.get("stem_txt"):
+        return
+    rich = q_fmt.get("rich") or {}
+    steps = _extract_steps_from_question(q_fmt)
+    sm_ids = json.loads(m.get("same_method_json") or "[]")
+    if not sm_ids:
+        sm_ids = _pick_same_method_qids(conn, m["kp"], exclude_qid=src_q["qid"], pack_key=pack_key, limit=3)
+
+    new_correct = q_fmt.get("answer_txt") or m.get("correct_ans") or "见下方解题步骤"
+    new_wrong = m.get("wrong_txt") or ""
+    if "待复习解析" in new_wrong or not new_wrong:
+        new_wrong = rich.get("pitfalls") or "从题库练习中标记做错，需重点复盘本题条件拆解与易错坑。"
+    new_why = m.get("why_txt") or ""
+    if "复盘解题顺序" in new_why or not new_why:
+        new_why = rich.get("key_point") or "请对照下方五步剥洋葱解析，定位自己卡住的那一层推导。"
+    new_fix = m.get("fix_txt") or ""
+    if "解析图" in new_fix or not new_fix:
+        new_fix = rich.get("scholar_tips") or "先独立复述一遍五步思路，再完成下方同考法检验题。"
+
+    rich_str = json.dumps(rich, ensure_ascii=False) if rich else ""
+    steps_str = json.dumps(steps, ensure_ascii=False)
+    sm_str = json.dumps(sm_ids, ensure_ascii=False)
+
+    conn.execute(
+        """UPDATE mistakes
+           SET source_qid=?, stem_txt=?, svg_code=?, rich_json=?,
+               correct_ans=?, wrong_txt=?, why_txt=?, fix_txt=?,
+               steps_json=?, same_method_json=?
+           WHERE id=?""",
+        (
+            src_q["qid"], q_fmt["stem_txt"], q_fmt.get("svg_code") or "", rich_str,
+            new_correct, new_wrong, new_why, new_fix, steps_str, sm_str, m["id"],
+        ),
+    )
+    m["source_qid"] = src_q["qid"]
+    m["stem_txt"] = q_fmt["stem_txt"]
+    m["svg_code"] = q_fmt.get("svg_code") or ""
+    m["rich_json"] = rich_str
+    m["correct_ans"] = new_correct
+    m["wrong_txt"] = new_wrong
+    m["why_txt"] = new_why
+    m["fix_txt"] = new_fix
+    m["steps_json"] = steps_str
+    m["same_method_json"] = sm_str
+
+
 # ---------------- 5. 错题本 + 同考法检验 + 备选池分页 ----------------
 @app.get("/api/mistakes")
 def list_mistakes(student_id: int = 1):
@@ -488,6 +617,14 @@ def list_mistakes(student_id: int = 1):
                 (student_id,),
             ).fetchall()
         ]
+        lic = get_license_status()
+        pack_key = get_pack_key("sh-hujiao-8a") if lic["activated"] else None
+
+        # 自动修复历史从真题库录入但缺题干/缺答案的错题卡（如 M0BB2A）
+        for m in mis_rows:
+            if not m.get("img_url") and (not m.get("stem_txt") or m.get("correct_ans") in ("", "见解析图")):
+                _heal_legacy_mistake_from_db(conn, m, pack_key)
+
         att_rows = conn.execute(
             "SELECT mistake_id, target_id, result FROM attempts WHERE student_id=? AND target_type='mistake_check'",
             (student_id,),
@@ -505,8 +642,6 @@ def list_mistakes(student_id: int = 1):
         all_qids = set()
         for m in mis_rows:
             all_qids.update(json.loads(m.get("same_method_json") or "[]"))
-        lic = get_license_status()
-        pack_key = get_pack_key("sh-hujiao-8a") if lic["activated"] else None
         q_map: Dict[str, Dict[str, Any]] = {}
         if all_qids:
             ph = ",".join("?" for _ in all_qids)
@@ -527,10 +662,13 @@ def list_mistakes(student_id: int = 1):
             checks = []
             ok_cnt = 0
             done_cnt = 0
+            same_kp_used = 0
             for qid in sm_ids:
                 q_obj = q_map.get(qid)
                 if not q_obj:
                     continue
+                if q_obj["kp"] == m["kp"]:
+                    same_kp_used += 1
                 res = marks.get((m["id"], qid), "")
                 if res:
                     done_cnt += 1
@@ -542,13 +680,20 @@ def list_mistakes(student_id: int = 1):
             m["kaofa_kw"] = json.loads(m.pop("kaofa_kw_json") or "[]")
             m["steps"] = json.loads(m.pop("steps_json") or "[]")
             m["guard_hits"] = json.loads(m.pop("guard_hits_json") or "[]")
+            raw_rich = m.pop("rich_json", "") or ""
+            try:
+                parsed_rich = json.loads(raw_rich) if raw_rich else None
+                m["rich"] = parsed_rich if (isinstance(parsed_rich, dict) and parsed_rich.get("deductions")) else None
+            except Exception:
+                m["rich"] = None
             m["teach"] = bool(m["teach"])
             m["guard_passed"] = bool(m["guard_passed"])
             m["checks"] = checks
             m["status"] = status
             m["done_count"] = done_cnt
             m["ok_count"] = ok_cnt
-            m["pool_count"] = max(0, kp_counts.get(m["kp"], 0) - len(sm_ids))
+            self_used = 1 if (m.get("source_qid") and m.get("source_qid") not in sm_ids) else 0
+            m["pool_count"] = max(0, kp_counts.get(m["kp"], 0) - same_kp_used - self_used)
             out_mistakes.append(m)
 
         return {"exams": exams, "mistakes": out_mistakes}
@@ -557,18 +702,29 @@ def list_mistakes(student_id: int = 1):
 @app.get("/api/mistakes/{mistake_id}/pool")
 def get_mistake_pool(mistake_id: str, page: int = Query(1, ge=1), page_size: int = Query(8, ge=1, le=20)):
     with db_session() as conn:
-        m = conn.execute("SELECT kp, same_method_json FROM mistakes WHERE id=?", (mistake_id,)).fetchone()
+        m = conn.execute("SELECT kp, source_qid, same_method_json FROM mistakes WHERE id=?", (mistake_id,)).fetchone()
         if not m:
             raise HTTPException(404, "未找到该错题")
         excl = set(json.loads(m["same_method_json"] or "[]"))
+        if m["source_qid"]:
+            excl.add(m["source_qid"])
         rows = conn.execute(
             "SELECT * FROM questions WHERE subject='数学' AND kp=? ORDER BY CAST(year AS INTEGER) DESC, num ASC",
             (m["kp"],),
         ).fetchall()
         filtered = [r for r in rows if r["qid"] not in excl]
+        if not filtered and "." in m["kp"]:
+            ch_prefix = m["kp"].split(".")[0] + ".%"
+            near_rows = conn.execute(
+                "SELECT * FROM questions WHERE subject='数学' AND kp LIKE ? AND kp!=? ORDER BY kp ASC, num ASC",
+                (ch_prefix, m["kp"]),
+            ).fetchall()
+            filtered = [r for r in near_rows if r["qid"] not in excl]
+        lic = get_license_status()
+        pack_key = get_pack_key("sh-hujiao-8a") if lic["activated"] else None
         total = len(filtered)
         chunk = filtered[(page - 1) * page_size : page * page_size]
-        return {"total": total, "page": page, "page_size": page_size, "items": [_format_question(r) for r in chunk]}
+        return {"total": total, "page": page, "page_size": page_size, "items": [_format_question(r, pack_key) for r in chunk]}
 
 
 # ---------------- 6. 云端打卡与一键加错题 ----------------
@@ -606,11 +762,15 @@ class QuickAddMistakeIn(BaseModel):
 
 @app.post("/api/mistakes/from-question")
 def add_mistake_from_question(body: QuickAddMistakeIn):
-    """在真题库刷错题时一键加入错题本，并自动从同考点匹配 3 道同考法检验题。"""
+    """在真题库刷错题时一键加入错题本：完整保留题干/SVG/答案/五步剥洋葱解析，并自动匹配 2~3 道同考法检验题。"""
     with db_session() as conn:
         q = conn.execute("SELECT * FROM questions WHERE qid=?", (body.qid,)).fetchone()
         if not q:
             raise HTTPException(404, "题目不存在")
+        lic = get_license_status()
+        pack_key = get_pack_key(q["curriculum_key"] or "sh-hujiao-8a") if lic["activated"] else None
+        q_fmt = _format_question(q, pack_key)
+
         today = datetime.now().strftime("%Y-%m-%d")
         exam_id = f"{today}_真题库错题收录"
         conn.execute(
@@ -618,22 +778,20 @@ def add_mistake_from_question(body: QuickAddMistakeIn):
                VALUES (?, ?, '数学', ?, '真题库刷题错题本', '真题库一键收录', '', ?)""",
             (exam_id, body.student_id, today, now_iso()),
         )
-        same_rows = conn.execute(
-            """SELECT qid FROM questions WHERE subject='数学' AND kp=? AND qid!=?
-               ORDER BY CAST(year AS INTEGER) DESC LIMIT 3""",
-            (q["kp"], q["qid"]),
-        ).fetchall()
-        sm_ids = [r["qid"] for r in same_rows]
-        q_fmt = _format_question(q)
+        sm_ids = _pick_same_method_qids(conn, q["kp"], exclude_qid=q["qid"], pack_key=pack_key, limit=3)
+        rich = q_fmt.get("rich") or {}
+        steps = _extract_steps_from_question(q_fmt)
+        wrong_txt = rich.get("pitfalls") or "从历年真题库标记做错，需重点复盘本题条件拆解与易错坑。"
+        why_txt = rich.get("key_point") or "请对照下方五步剥洋葱解析，定位自己卡住的那一层推导。"
+        fix_txt = rich.get("scholar_tips") or "先独立复述一遍破题思路，再完成下方同考法检验题。"
         mid = "M" + uuid.uuid4().hex[:5].upper()
         conn.execute(
             """INSERT INTO mistakes
             (id, student_id, exam_id, subject, qno, kp, kaofa, kaofa_kw_json, img_url,
-             same_method_json, student_ans, correct_ans, wrong_txt, why_txt, fix_txt,
+             source_qid, stem_txt, svg_code, rich_json, same_method_json,
+             student_ans, correct_ans, wrong_txt, why_txt, fix_txt,
              steps_json, teach, guard_passed, guard_hits_json, created_at)
-            VALUES (?, ?, ?, '数学', ?, ?, ?, '[]', ?, ?, '刷题做错', ?, '从历年真题库标记做错，待复习解析并完成同考法检验。',
-                    '建议结合对应知识点精讲复盘解题顺序。', '先看右侧解析图，再做下方 3 道同考点检验题。',
-                    '[]', 1, 1, '[]', ?)""",
+            VALUES (?, ?, ?, '数学', ?, ?, ?, '[]', ?, ?, ?, ?, ?, ?, '刷题做错', ?, ?, ?, ?, ?, 1, 1, '[]', ?)""",
             (
                 mid,
                 body.student_id,
@@ -642,8 +800,16 @@ def add_mistake_from_question(body: QuickAddMistakeIn):
                 q["kp"],
                 f"{q['kp_name']} · 真题变式",
                 (q_fmt["q_images"][0] if q_fmt["q_images"] else ""),
+                q["qid"],
+                q_fmt.get("stem_txt") or "",
+                q_fmt.get("svg_code") or "",
+                json.dumps(rich, ensure_ascii=False) if rich else "",
                 json.dumps(sm_ids, ensure_ascii=False),
-                q_fmt["answer_safe"] or "见解析图",
+                q_fmt.get("answer_txt") or q_fmt.get("answer_safe") or "见下方解题步骤",
+                wrong_txt,
+                why_txt,
+                fix_txt,
+                json.dumps(steps, ensure_ascii=False),
                 today,
             ),
         )
@@ -977,19 +1143,10 @@ def confirm_upload(upload_id: str, body: ConfirmUploadIn):
                 crop_box_normalized(src_img, crop_dst, it.box)
                 img_url = f"/api/media/data/cropped/{mid}.jpg"
 
-            # 按考点 + 关键词自动从真题库挑 3 道同考法题
-            cand_rows = conn.execute(
-                "SELECT qid, year, stem_txt, analysis_txt FROM questions WHERE subject='数学' AND kp=?",
-                (it.kp,),
-            ).fetchall()
-            kws = [k for k in (it.kaofa_kw or []) if k]
-            scored = []
-            for r in cand_rows:
-                txt = (r["analysis_txt"] or "") + " " + (r["stem_txt"] or "")
-                sc = sum(2 * txt.count(k) for k in kws)
-                scored.append((sc, int(r["year"] or 0), r["qid"]))
-            scored.sort(key=lambda t: (-t[0], -t[1]))
-            sm_ids = [t[2] for t in scored[:3]]
+            # 按考点 + 关键词自动从真题库挑 2~3 道同考法题（含激活解密关键词加权与同章兜底）
+            lic = get_license_status()
+            pack_key = get_pack_key(stu["curriculum_key"] or "sh-hujiao-8a") if lic["activated"] else None
+            sm_ids = _pick_same_method_qids(conn, it.kp, kaofa_kw=it.kaofa_kw, pack_key=pack_key, limit=3)
 
             ok_guard, hits = check_guard(
                 [it.wrong_txt, it.why_txt, it.fix_txt] + list(it.steps or []), rules

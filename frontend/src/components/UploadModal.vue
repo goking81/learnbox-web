@@ -2,6 +2,7 @@
 import { ref, computed, watch, onUnmounted } from 'vue'
 import QRCode from 'qrcode'
 import { api } from '../api'
+import { renderMathHtml } from '../utils/mathFmt'
 
 const props = defineProps({
   open: Boolean,
@@ -163,6 +164,7 @@ async function runAnalyze() {
     items.value = (res.items || []).map((it) => ({
       ...it,
       selected: true,
+      editing: false,
       stepsText: (it.steps || []).join('\n'),
     }))
     if (!items.value.length) {
@@ -179,6 +181,7 @@ function addManualItem() {
   const f = uploadData.value?.files?.[0]
   items.value.push({
     selected: true,
+    editing: true,
     page: f?.page || 1,
     page_path: f?.path || '',
     page_url: f?.url || '',
@@ -407,26 +410,64 @@ onUnmounted(stopPoll)
               <div v-if="analyzing" class="p-8 rounded-xl border border-[#e6ece8] text-center text-xs text-[#607268]">
                 ⏳ 正在调用您配置的视觉模型识别红笔批改、题号、考点并生成八上步骤，通常需要 10–30 秒…
               </div>
-              <div v-for="(it, idx) in items" :key="idx" class="p-3.5 rounded-xl border space-y-2 text-xs"
+              <div v-for="(it, idx) in items" :key="idx" class="p-3.5 rounded-xl border space-y-2.5 text-xs"
                 :class="it.selected ? 'border-[#1f6f54] bg-[#f9faf9]' : 'border-[#e6ece8] opacity-60'">
                 <div class="flex flex-wrap items-center gap-2">
                   <input type="checkbox" v-model="it.selected" class="accent-[#1f6f54] w-4 h-4" />
                   <input v-model="it.qno" class="w-28 px-2 py-1 rounded border border-[#dfe6e1] bg-white font-bold" />
-                  <input v-model="it.kp" placeholder="考点如 21.6" class="w-24 px-2 py-1 rounded border border-[#dfe6e1] bg-white font-mono" />
+                  <input v-model="it.kp" placeholder="考点如 21.6" class="w-20 px-2 py-1 rounded border border-[#dfe6e1] bg-white font-mono" />
                   <span v-if="it.confidence < 0.8" class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold">
                     置信度 {{ Math.round(it.confidence * 100) }}% · 请复核
                   </span>
                   <span v-if="!it.guard_passed" class="px-2 py-0.5 rounded bg-red-100 text-red-700 font-semibold">
                     ⚠️ 护栏命中：{{ it.guard_hits.join('、') }}
                   </span>
+                  <button
+                    type="button"
+                    @click="it.editing = !it.editing"
+                    class="ml-auto px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer transition"
+                    :class="it.editing ? 'bg-[#1f6f54] text-white border-[#1f6f54]' : 'bg-white border-[#dfe6e1] text-[#1f6f54] hover:border-[#1f6f54]'"
+                  >
+                    {{ it.editing ? '✓ 完成微调（看印刷预览）' : '✏️ 微调原文' }}
+                  </button>
                 </div>
-                <div class="grid sm:grid-cols-2 gap-2">
-                  <input v-model="it.student_ans" placeholder="学生作答" class="px-2 py-1 rounded border border-[#dfe6e1] bg-white" />
-                  <input v-model="it.correct_ans" placeholder="正确答案" class="px-2 py-1 rounded border border-[#dfe6e1] bg-white" />
+
+                <!-- 默认：统一印刷级公式预览态（根号顶线、上下分子分母、真实幂次上标） -->
+                <div v-if="!it.editing" class="space-y-2">
+                  <div class="grid sm:grid-cols-2 gap-2">
+                    <div class="px-2.5 py-1.5 rounded-lg bg-red-50/70 border border-red-200/70 math-rich">
+                      <span class="text-red-700 font-bold mr-1">孩子作答：</span>
+                      <span v-html="renderMathHtml(it.student_ans || '未作答')"></span>
+                    </div>
+                    <div class="px-2.5 py-1.5 rounded-lg bg-emerald-50/80 border border-emerald-200/80 math-rich">
+                      <span class="text-emerald-800 font-bold mr-1">正确答案：</span>
+                      <span class="font-semibold text-emerald-900" v-html="renderMathHtml(it.correct_ans || '待补充')"></span>
+                    </div>
+                  </div>
+                  <div v-if="it.kaofa" class="px-2.5 py-1.5 rounded-lg bg-white border border-[#e6ece8] math-rich">
+                    <span class="text-[#607268] font-semibold mr-1">考法：</span>
+                    <span v-html="renderMathHtml(it.kaofa)"></span>
+                  </div>
+                  <div v-if="it.wrong_txt" class="px-2.5 py-1.5 rounded-lg bg-white border-l-3 border-red-400 math-rich">
+                    <span class="text-red-700 font-bold mr-1">错因：</span>
+                    <span v-html="renderMathHtml(it.wrong_txt)"></span>
+                  </div>
+                  <div v-if="it.stepsText" class="px-2.5 py-1.5 rounded-lg bg-white border-l-3 border-blue-500 math-rich">
+                    <div class="text-blue-800 font-bold mb-0.5">解题步骤：</div>
+                    <div v-html="renderMathHtml(it.stepsText)"></div>
+                  </div>
                 </div>
-                <input v-model="it.kaofa" placeholder="考法一句话概括（用于匹配同考法题）" class="w-full px-2 py-1 rounded border border-[#dfe6e1] bg-white" />
-                <textarea v-model="it.wrong_txt" rows="2" placeholder="错在哪…" class="w-full px-2 py-1 rounded border border-[#dfe6e1] bg-white"></textarea>
-                <textarea v-model="it.stepsText" rows="2" placeholder="解题步骤（每行一步，仅用八上工具）" class="w-full px-2 py-1 rounded border border-[#dfe6e1] bg-white"></textarea>
+
+                <!-- 展开编辑态：可随时修改原文 -->
+                <template v-else>
+                  <div class="grid sm:grid-cols-2 gap-2">
+                    <input v-model="it.student_ans" placeholder="孩子作答" class="px-2 py-1 rounded border border-[#dfe6e1] bg-white" />
+                    <input v-model="it.correct_ans" placeholder="正确答案" class="px-2 py-1 rounded border border-[#dfe6e1] bg-white" />
+                  </div>
+                  <input v-model="it.kaofa" placeholder="考法一句话概括（用于匹配同考法题）" class="w-full px-2 py-1 rounded border border-[#dfe6e1] bg-white" />
+                  <textarea v-model="it.wrong_txt" rows="2" placeholder="错在哪…" class="w-full px-2 py-1 rounded border border-[#dfe6e1] bg-white"></textarea>
+                  <textarea v-model="it.stepsText" rows="3" placeholder="解题步骤（每行一步，仅用八上工具）" class="w-full px-2 py-1 rounded border border-[#dfe6e1] bg-white"></textarea>
+                </template>
               </div>
             </div>
           </div>
