@@ -104,10 +104,22 @@ async function doCheckUpdate() {
   packTip.value = { type: '', text: '' }
   try {
     updateInfo.value = await api.checkUpdate()
-    if (!updateInfo.value.ok) {
-      packTip.value = { type: 'err', text: updateInfo.value.message || '暂未连接到更新源' }
-    } else if (!updateInfo.value.has_app_update && !(updateInfo.value.pack_updates || []).length) {
-      packTip.value = { type: 'ok', text: `当前已是最新版本（v${lic.value.app_version || '1.0.0'}），暂无新资料包。` }
+    if (!updateInfo.value.online) {
+      packTip.value = { type: 'err', text: updateInfo.value.message || '当前处于离线状态或暂未连接到更新源，本地资料包可正常离线使用。' }
+    } else if (!updateInfo.value.app_update_available && !(updateInfo.value.pack_updates || []).length) {
+      packTip.value = {
+        type: 'ok',
+        text: `✅ 当前客户端（v${updateInfo.value.app_version || lic.value.app_version || '1.1.2'}）与已安装学科资料包均为最新版本。`,
+      }
+    } else {
+      const parts = []
+      if (updateInfo.value.app_update_available) {
+        parts.push(`发现新版本客户端 v${updateInfo.value.latest_app_version}`)
+      }
+      if ((updateInfo.value.pack_updates || []).length) {
+        parts.push(`发现 ${updateInfo.value.pack_updates.length} 个学科资料包更新`)
+      }
+      packTip.value = { type: 'ok', text: `🚀 ${parts.join('，')}，请点击下方链接前往下载升级。` }
     }
   } catch (err) {
     packTip.value = { type: 'err', text: err.message }
@@ -154,7 +166,7 @@ async function onImportPackFile(e) {
               {{ lic.activated ? (lic.mode === 'dev_unlock' ? '开发全解锁' : '已激活完整版') : (lic.mode === 'expired' ? '离线凭证待续签' : '免费体验版') }}
             </span>
           </div>
-          <div class="text-xs text-[#607268] mt-0.5">按年级买断 · 一次激活反复学习 · 1 码支持 2 台电脑 · 30 天纯离线稳定使用</div>
+          <div class="text-xs text-[#607268] mt-0.5">按年级永久买断 · 一次激活反复学习 · 1 码支持 2 台电脑 · 支持连续 30 天纯离线（联网自动续签）</div>
         </div>
         <button @click="emit('close')" class="w-8 h-8 rounded-lg hover:bg-[#e8f3ee] text-lg cursor-pointer">×</button>
       </div>
@@ -167,9 +179,9 @@ async function onImportPackFile(e) {
         >
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="font-bold text-sm text-[#17261f]">
-              {{ lic.activated ? '✅ 已解锁本学期完整学习工作台' : '🔓 当前处于免费体验模式' }}
+              {{ lic.activated ? '✅ 已解锁本学期完整学习工作台（永久买断有效）' : '🔓 当前处于免费体验模式' }}
             </div>
-            <span class="font-mono text-[11px] text-[#607268]">版本 v{{ lic.app_version || '1.0.0' }}</span>
+            <span class="font-mono text-[11px] text-[#607268]">版本 v{{ lic.app_version || '1.1.2' }}</span>
           </div>
           <p class="text-[#475569] leading-relaxed">{{ lic.message }}</p>
 
@@ -185,11 +197,14 @@ async function onImportPackFile(e) {
             </div>
 
             <div class="p-2.5 rounded-lg bg-white border border-[#e6ece8]">
-              <div class="text-[10px] text-[#607268]">离线可用窗口</div>
+              <div class="text-[10px] text-[#607268]">授权有效期与离线缓冲</div>
               <div class="font-bold text-[#17261f]">
                 <template v-if="lic.activated">
-                  剩余 {{ lic.offline_days_left }} 天
+                  永久买断有效
                   <span v-if="lic.code_masked" class="font-mono font-normal text-[#607268] ml-1">({{ lic.code_masked }})</span>
+                  <div class="text-[10px] font-normal text-[#607268] mt-0.5">
+                    当前可纯离线使用 {{ lic.offline_days_left }} 天，联网自动免感续签
+                  </div>
                 </template>
                 <template v-else>
                   免费体验不限时（4 必考 + 2 动图 + 3 次拍照）
@@ -204,7 +219,7 @@ async function onImportPackFile(e) {
               :disabled="busy"
               class="px-3 py-1.5 rounded-lg bg-[#1f6f54] text-white font-semibold hover:opacity-95 disabled:opacity-50 cursor-pointer"
             >
-              🔄 联网刷新 30 天离线凭证
+              🔄 联网同步离线缓冲（续满 30 天）
             </button>
             <button
               @click="doDeactivate"
@@ -303,6 +318,45 @@ async function onImportPackFile(e) {
             :class="packTip.type === 'ok' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-amber-50 border-amber-200 text-amber-800'"
           >
             {{ packTip.text }}
+          </div>
+
+          <div
+            v-if="updateInfo?.online && (updateInfo.app_update_available || (updateInfo.pack_updates || []).length)"
+            class="p-3 rounded-lg bg-white border border-emerald-200 space-y-2"
+          >
+            <div v-if="updateInfo.app_update_available" class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div class="font-bold text-[#17261f]">客户端有新版本：v{{ updateInfo.latest_app_version }}</div>
+                <ul v-if="updateInfo.app_changelog?.length" class="list-disc pl-4 mt-1 text-[11px] text-[#475569] space-y-0.5">
+                  <li v-for="(c, i) in updateInfo.app_changelog" :key="i">{{ c }}</li>
+                </ul>
+              </div>
+              <a
+                v-if="updateInfo.app_download_url"
+                :href="updateInfo.app_download_url"
+                target="_blank"
+                rel="noopener"
+                class="px-3 py-1.5 rounded-lg bg-[#1f6f54] text-white font-semibold hover:opacity-95 shrink-0"
+              >
+                前往下载新版 →
+              </a>
+            </div>
+            <div v-for="pu in updateInfo.pack_updates || []" :key="pu.pack_id" class="pt-2 border-t border-[#e6ece8] flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span class="font-bold text-[#17261f]">{{ pu.title }}</span>
+                <span class="ml-1.5 font-mono text-[10px] text-[#1f6f54]">v{{ pu.current_version }} → v{{ pu.latest_version }}</span>
+                <div v-if="pu.notes" class="text-[11px] text-[#607268] mt-0.5">{{ pu.notes }}</div>
+              </div>
+              <a
+                v-if="pu.url"
+                :href="pu.url"
+                target="_blank"
+                rel="noopener"
+                class="px-3 py-1 rounded-lg border border-[#1f6f54] text-[#1f6f54] font-semibold hover:bg-[#e8f3ee] shrink-0"
+              >
+                获取资料包 →
+              </a>
+            </div>
           </div>
         </div>
       </div>

@@ -99,18 +99,18 @@ onMounted(async () => {
 
 <template>
   <div class="flex min-h-screen w-full bg-[#f4f6f4] text-[#17261f]">
-    <!-- 桌面端左侧主导航 -->
-    <aside class="no-print w-60 shrink-0 border-r border-[#dfe6e1] bg-white hidden md:flex flex-col">
-      <div class="px-4 py-4 border-b border-[#e6ece8] flex items-center gap-2.5">
-        <div class="w-9 h-9 rounded-xl bg-[#1f6f54] text-white flex items-center justify-center font-bold text-base shadow-sm">学</div>
+    <!-- 桌面端左侧主导航（吸顶满屏高度，底部操作区紧贴导航下方不再沉底留白） -->
+    <aside class="no-print w-60 shrink-0 border-r border-[#dfe6e1] bg-white hidden md:flex flex-col sticky top-0 h-screen overflow-y-auto">
+      <div class="px-4 py-4 border-b border-[#e6ece8] flex items-center gap-2.5 shrink-0">
+        <div class="w-9 h-9 rounded-xl bg-[#1f6f54] text-white flex items-center justify-center font-bold text-base shadow-sm font-serif">L</div>
         <div class="min-w-0">
-          <div class="font-bold text-sm tracking-wide">学径 LearnBox</div>
+          <div class="font-bold text-sm tracking-wide">LearnBox</div>
           <div class="text-[11px] text-[#607268] truncate">知识点 · 真题 · 错题闭环</div>
         </div>
       </div>
 
       <!-- 双孩档案切换器 -->
-      <div class="p-3 border-b border-[#e6ece8]">
+      <div class="p-3 border-b border-[#e6ece8] shrink-0">
         <button
           @click="toggleStudent"
           class="w-full flex items-center gap-2.5 p-2 rounded-xl border border-[#dfe6e1] bg-[#f9faf9] hover:border-[#1f6f54] text-left transition cursor-pointer"
@@ -126,7 +126,7 @@ onMounted(async () => {
       </div>
 
       <!-- 导航列表 -->
-      <nav class="flex-1 p-2.5 space-y-1 overflow-y-auto">
+      <nav class="p-2.5 space-y-1 shrink-0">
         <button
           v-for="n in navItems"
           :key="n.id"
@@ -146,8 +146,8 @@ onMounted(async () => {
         </button>
       </nav>
 
-      <!-- 底部拍照按钮与状态 -->
-      <div class="p-3 border-t border-[#e6ece8] space-y-2">
+      <!-- 紧贴「家长与 API」下方的快捷操作与授权状态区 -->
+      <div class="px-3 pt-3 pb-4 border-t border-[#e6ece8] space-y-2 shrink-0">
         <button
           @click="uploadOpen = true"
           class="w-full py-2.5 px-3 rounded-xl bg-[#1f6f54] text-white text-xs font-semibold flex items-center justify-center gap-1.5 hover:opacity-95 shadow-sm cursor-pointer"
@@ -156,18 +156,19 @@ onMounted(async () => {
         </button>
         <button
           @click="licenseOpen = true"
+          :title="boot?.license?.activated ? `永久买断有效（支持连续 30 天纯离线，当前缓冲余 ${boot?.license?.offline_days_left} 天，联网自动免感续签）` : '输入激活码解锁完整版'"
           class="w-full py-2 px-3 rounded-xl border text-[11px] font-semibold flex items-center justify-between gap-1.5 transition cursor-pointer"
           :class="boot?.license?.activated ? 'bg-emerald-50/70 border-emerald-200 text-emerald-800 hover:bg-emerald-50' : 'bg-amber-50/80 border-amber-200 text-amber-900 hover:bg-amber-100/70'"
         >
           <span class="flex items-center gap-1.5 truncate">
             <span>{{ boot?.license?.activated ? '🛡' : '🔓' }}</span>
             <span class="truncate">
-              {{ boot?.license?.activated ? `完整版 · 离线余 ${boot?.license?.offline_days_left} 天` : '免费体验版 · 去激活解锁' }}
+              {{ boot?.license?.activated ? '完整版 · 永久有效' : '免费体验版 · 去激活解锁' }}
             </span>
           </span>
           <span class="shrink-0">→</span>
         </button>
-        <div class="flex items-center justify-between px-1 text-[11px] text-[#607268]">
+        <div class="flex items-center justify-between px-1 pt-0.5 text-[11px] text-[#607268]">
           <span class="flex items-center gap-1.5">
             <span class="w-2 h-2 rounded-full bg-emerald-500"></span>本地数据隔离
           </span>
@@ -183,7 +184,7 @@ onMounted(async () => {
       <!-- 顶部条 -->
       <header class="no-print h-14 shrink-0 px-4 md:px-6 border-b border-[#dfe6e1] bg-white flex items-center gap-3 sticky top-0 z-20">
         <div class="md:hidden font-bold text-sm flex items-center gap-1.5">
-          <span class="w-6 h-6 rounded-lg bg-[#1f6f54] text-white flex items-center justify-center text-xs">学</span>学径
+          <span class="w-6 h-6 rounded-lg bg-[#1f6f54] text-white flex items-center justify-center text-xs font-serif">L</span>LearnBox
         </div>
 
         <div class="hidden sm:flex items-center gap-2 text-xs">

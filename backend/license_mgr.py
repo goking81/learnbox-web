@@ -126,7 +126,7 @@ def verify_signed_token(token: str, expected_device_id: Optional[str] = None) ->
         return False, payload, "凭证缺少有效的离线到期时间"
 
     if now > offline_until:
-        return False, payload, "30 天离线凭证已到期，请联网一键续期（无需重新付费）。"
+        return False, payload, "连续 30 天未联网的离线缓冲期已到，请联网一键免感续签（永久买断，无需重新付费）。"
 
     return True, payload, "ok"
 
@@ -207,7 +207,7 @@ def get_license_status() -> Dict[str, Any]:
             "max_devices": int(payload.get("max_devices") or 2),
             "offline_until": payload["offline_until"],
             "offline_days_left": days_left,
-            "message": f"已激活完整版（离线可用剩余 {days_left} 天，联网自动续签）。",
+            "message": f"永久买断版已激活（支持连续 30 天纯离线，当前离线缓冲余 {days_left} 天，联网自动免感续签）。",
         }
     )
     return base_info
@@ -259,7 +259,7 @@ async def activate_license(code_or_token: str, server_url: Optional[str] = None)
             ),
             encoding="utf-8",
         )
-        return {"ok": True, "message": "离线签名凭证校验通过，已解锁完整版！", "status": get_license_status()}
+        return {"ok": True, "message": "离线签名凭证校验通过，永久买断版已解锁！", "status": get_license_status()}
 
     # 通道 B：标准激活码，联网向 Cloudflare Workers 授权服务换取 30 天签名凭证
     url = (server_url or LICENSE_SERVER_URL).rstrip("/") + "/v1/activate"
@@ -297,7 +297,7 @@ async def activate_license(code_or_token: str, server_url: Optional[str] = None)
         ),
         encoding="utf-8",
     )
-    return {"ok": True, "message": "激活成功！已签发 30 天纯离线凭证。", "status": get_license_status()}
+    return {"ok": True, "message": "激活成功！永久买断版已解锁（支持连续 30 天纯离线，联网自动免感续签）。", "status": get_license_status()}
 
 
 async def try_silent_renew() -> Dict[str, Any]:

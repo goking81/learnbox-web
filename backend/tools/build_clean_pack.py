@@ -25,12 +25,14 @@ if str(BACKEND_DIR) not in sys.path:
 
 from license_mgr import FREE_KPS, FREE_MODEL_LIMIT
 from pack_crypto import encrypt_field, is_encrypted
+from model_examples_51 import MODEL_EXAMPLES_51
 
 SRC_DB = ROOT_DIR / "data" / "learnbox.db"
 SAMPLE_20_JSON = Path(__file__).resolve().parent / "sample_20_verified.json"
 PACK_KEYS_PATH = ROOT_DIR / "secrets" / "pack_keys.json"
 OUT_PACK = ROOT_DIR / "packs" / "pack_sh_8a_math.db"
 OUT_MANIFEST = ROOT_DIR / "packs" / "pack_manifest.json"
+SITE_MANIFEST = ROOT_DIR / "site" / "public" / "manifest.json"
 
 PACK_SCHEMA = """
 CREATE TABLE IF NOT EXISTS pack_meta (
@@ -112,7 +114,7 @@ def _load_pack_key(scope: str = "sh-hujiao-8a") -> str:
     return k
 
 
-def build_pack(version: str = "1.1.0") -> None:
+def build_pack(version: str = "1.1.2") -> None:
     if not SRC_DB.exists():
         raise FileNotFoundError(f"未找到源数据库：{SRC_DB}")
     if not SAMPLE_20_JSON.exists():
@@ -160,11 +162,13 @@ def build_pack(version: str = "1.1.0") -> None:
                 ),
             )
 
-        # 2. 导出 17 个压轴模型（前 2 个带互动 SVG 模型明文开放体验；其余 15 个模型正文+SVG+51题解析 AES-256-GCM 加密）
+        # 2. 导出 17 个压轴模型（前 2 个带互动 SVG 模型明文开放体验；其余 15 个模型正文+SVG+51题题干/配图/解析 AES-256-GCM 加密）
         models = src.execute(
             "SELECT * FROM yazhou_models WHERE curriculum_key='sh-hujiao-8a' ORDER BY sort_order"
         ).fetchall()
         free_viz_seen = 0
+        total_model_ex = 0
+        svg_model_ex = 0
         for idx, m in enumerate(models):
             raw_viz = m["viz_json"] or ""
             has_viz = bool(raw_viz and raw_viz != "null")
@@ -175,16 +179,30 @@ def build_pack(version: str = "1.1.0") -> None:
                 is_free_m = False
 
             raw_ex = json.loads(m["examples_json"] or "[]")
-            clean_ex = [
-                {
-                    "year": ex.get("year", "2025"),
-                    "exam": "上海某区八上期末题型模拟",
-                    "sec": ex.get("sec", "解答题"),
-                    "num": ex.get("num", ""),
-                    "images": [],  # 0 第三方原卷扫描截图
-                }
-                for ex in raw_ex
-            ]
+            ex_bank = MODEL_EXAMPLES_51.get(m["code"], [])
+            assert len(ex_bank) == len(raw_ex), (
+                f"模型 {m['code']} 例题数不匹配：题干库 {len(ex_bank)} 条，源库 {len(raw_ex)} 条"
+            )
+            clean_ex = []
+            for ex_i, ex in enumerate(raw_ex):
+                spec = ex_bank[ex_i]
+                stem_txt = (spec.get("stem") or "").strip()
+                svg_txt = (spec.get("svg") or "").strip()
+                assert stem_txt, f"安全/质量断言失败：模型 {m['code']} 第 {ex_i+1} 题缺少题干！"
+                total_model_ex += 1
+                if svg_txt:
+                    svg_model_ex += 1
+                clean_ex.append(
+                    {
+                        "year": ex.get("year", "2025"),
+                        "exam": "上海某区八上期末题型模拟",
+                        "sec": ex.get("sec", "解答题"),
+                        "num": ex.get("num", ""),
+                        "stem": stem_txt,
+                        "svg": svg_txt,
+                        "images": [],  # 0 第三方原卷扫描截图
+                    }
+                )
             clean_ex_str = json.dumps(clean_ex, ensure_ascii=False)
             sol_str = m["solutions_json"] or "{}"
 
@@ -261,6 +279,8 @@ def build_pack(version: str = "1.1.0") -> None:
             if kp_code not in FREE_KPS and st:
                 assert is_encrypted(st), f"安全断言失败：付费母题 {qid} 未加密！"
 
+        assert total_model_ex == 51, f"质量断言失败：期望 51 道压轴例题，实际 {total_model_ex}"
+
     finally:
         src.close()
         dst.close()
@@ -268,9 +288,13 @@ def build_pack(version: str = "1.1.0") -> None:
     h = hashlib.sha256(OUT_PACK.read_bytes()).hexdigest()
     manifest = {
         "app": {
-            "latest_version": "1.0.0",
-            "download_url": "https://k12.learnbox.cc/#pricing",
-            "changelog": ["v1.1.0 升级混合 AES-256-GCM 防破解加密 + 20 道 SymPy 验算重构母题样板（含精确 SVG 配图）+ 代数参数化无限加练"],
+            "latest_version": version,
+            "download_url": f"https://github.com/goking81/learnbox-web/releases/tag/v{version}",
+            "changelog": [
+                "v1.1.2 补齐全部 17 个压轴模型 51 道例题完整题干与精确 SVG 配图（全库 0 空题干）",
+                "知识点精讲升级宽屏双栏与目录折叠模式，对照演练阅读更舒展",
+                "左侧菜单吸顶并优化按钮布局，接入 k12.learnbox.cc/manifest.json 在线更新检测",
+            ],
         },
         "packs": [
             {
@@ -278,15 +302,20 @@ def build_pack(version: str = "1.1.0") -> None:
                 "title": "上海沪教版八年级上数学资料包（混合加密版）",
                 "version": version,
                 "sha256": h,
-                "url": "https://download.learnbox.cc/packs/pack_sh_8a_math.db",
-                "notes": "41 考点 + 17 压轴模型 + 20 道 SymPy 验算带图重构母题（付费分块 AES-256-GCM 加密）",
+                "url": f"https://github.com/goking81/learnbox-web/releases/tag/v{version}",
+                "notes": "41 考点 + 17 压轴模型（51 道完整带图例题）+ 20 道 SymPy 验算五步剥洋葱重构母题",
             }
         ],
     }
-    OUT_MANIFEST.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+    manifest_text = json.dumps(manifest, ensure_ascii=False, indent=2)
+    OUT_MANIFEST.write_text(manifest_text, encoding="utf-8")
+    SITE_MANIFEST.parent.mkdir(parents=True, exist_ok=True)
+    SITE_MANIFEST.write_text(manifest_text, encoding="utf-8")
     print(f"✅ 混合加密合规资料包已生成：{OUT_PACK} ({OUT_PACK.stat().st_size} bytes)")
-    print(f"   加密分块统计：{enc_kp_cnt}/41 付费考点已加密 | {enc_model_cnt}/17 付费模型已加密 | {enc_q_cnt}/{len(sample_20)} 付费母题已加密")
-    print(f"   SHA256={h[:16]}… | 0 第三方扫描图 | 0 明文付费内容泄漏")
+    print(
+        f"   加密分块统计：{enc_kp_cnt}/41 付费考点已加密 | {enc_model_cnt}/17 付费模型已加密（{total_model_ex}/51 例题完整题干，{svg_model_ex} 幅精确 SVG 图） | {enc_q_cnt}/{len(sample_20)} 付费母题已加密"
+    )
+    print(f"   SHA256={h[:16]}… | 已同步更新 {SITE_MANIFEST} | 0 第三方扫描图 | 0 明文付费内容泄漏")
 
 
 if __name__ == "__main__":

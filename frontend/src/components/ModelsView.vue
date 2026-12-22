@@ -229,6 +229,7 @@ onMounted(load)
               <span class="text-[#607268]">{{ ex.exam }} · {{ ex.sec }}第 {{ ex.num }} 题</span>
             </div>
 
+            <!-- 完整题干 + 精确 SVG 配图（先看题思考，再展开下方解答） -->
             <div v-if="ex.images?.length" class="grid gap-2">
               <img
                 v-for="u in ex.images"
@@ -240,11 +241,17 @@ onMounted(load)
                 alt="压轴真题"
               />
             </div>
+            <div
+              v-else-if="ex.stem"
+              class="p-3.5 rounded-xl border border-[#dfe6e1] bg-white text-xs md:text-sm text-[#17261f] leading-relaxed math-rich"
+              v-html="renderMathHtml(ex.stem)"
+            ></div>
+            <div v-if="ex.svg" class="py-1" v-html="ex.svg"></div>
 
             <!-- 对应八上零超纲解答 -->
-            <details class="text-xs" :open="idx === 0">
-              <summary class="cursor-pointer font-bold text-[#1f6f54] select-none">
-                查看八上零超纲分步解答
+            <details class="text-xs">
+              <summary class="cursor-pointer font-bold text-[#1f6f54] select-none px-3 py-2 rounded-lg bg-[#e8f3ee]/70 hover:bg-[#e8f3ee] transition">
+                📖 展开八上零超纲分步解答与标准答案
               </summary>
               <div class="mt-2.5 p-3.5 rounded-xl bg-white border border-[#e6ece8] space-y-2">
                 <template v-if="idx === 0 && current.solutions?.demo">

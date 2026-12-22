@@ -13,7 +13,7 @@ import os
 import sys
 from pathlib import Path
 
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.1.2"
 IS_FROZEN = bool(getattr(sys, "frozen", False))
 
 if IS_FROZEN:
@@ -47,7 +47,7 @@ PACK_STATE_FILE = USER_DATA_DIR / "pack_state.json"
 # 轻量授权服务端与资料包更新清单地址（支持环境变量覆盖；离线时静默降级）
 LICENSE_SERVER_URL = os.environ.get("LEARNBOX_LICENSE_URL", "https://auth.learnbox.cc").rstrip("/")
 UPDATE_MANIFEST_URL = os.environ.get(
-    "LEARNBOX_MANIFEST_URL", "https://download.learnbox.cc/manifest.json"
+    "LEARNBOX_MANIFEST_URL", "https://k12.learnbox.cc/manifest.json"
 ).strip()
 
 # 原 WorkBuddy 数据源（仅本地开发自用只读，打包桌面版不依赖）

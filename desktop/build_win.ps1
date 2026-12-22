@@ -56,6 +56,17 @@ Write-Host '=== [3/5] PyInstaller 打包 Windows 原生桌面版 ===' -Foregroun
 $IconPath = Join-Path $Root 'desktop\learnbox.ico'
 $FrontendDist = Join-Path $Root 'frontend\dist'
 
+# 若本机交付目录已存在用户数据（如已激活 license.json / 错题记录），先暂存备份，等打完干净公开 ZIP 后再无损还原！
+$ExistingUserDir = Join-Path $OutFolder 'user_data'
+$SavedUserBackup = Join-Path $TmpDir 'saved_local_user_data'
+if (Test-Path $SavedUserBackup) { Remove-Item -Recurse -Force $SavedUserBackup }
+$HasSavedUserData = $false
+if ((Test-Path $ExistingUserDir) -and ((Get-ChildItem -Force $ExistingUserDir | Measure-Object).Count -gt 0)) {
+    Write-Host "🔒 检测到本机已有 user_data/（含激活凭证或错题），已暂存保护并在打完公开包后自动无损还原" -ForegroundColor Yellow
+    Copy-Item -Recurse -Force $ExistingUserDir $SavedUserBackup
+    $HasSavedUserData = $true
+}
+
 $pyiArgs = @(
     '--noconfirm',
     '--clean',
@@ -116,7 +127,7 @@ if (Test-Path (Join-Path $Root 'packs\pack_manifest.json')) {
     Copy-Item -Force (Join-Path $Root 'packs\pack_manifest.json') (Join-Path $OutPacks 'pack_manifest.json')
 }
 
-$AppVer = 'v1.1.1'
+$AppVer = 'v1.1.2'
 $readme = @"
 LearnBox · 离线学习工作台（Windows 绿色便携版 $AppVer）
 ============================================================
@@ -132,12 +143,12 @@ LearnBox · 离线学习工作台（Windows 绿色便携版 $AppVer）
 - user_data/   ：孩子的全部错题、照片、做题进度、加密 API Key 与激活凭证
                  ★ 换电脑或重装系统时，只需把整个 user_data/ 文件夹拷走即可无损迁移！
 
-三、免费体验与完整版激活
+三、免费体验与永久买断激活
 - 免激活即可直接体验 4 大高频必考考点（21.5 / 22.1 / 20.7 / 22.8）+ 2 个互动压轴模型 + 3 次拍照录错题 + A4 空白重做卷打印。
-- 点击界面左下角「去激活解锁」，输入激活码或离线签名凭证（LBX1.…）即可解锁全册；支持 30 天纯离线稳定使用，1 码支持 2 台电脑。
+- 点击界面左下角「去激活解锁」，输入激活码或离线签名凭证（LBX1.…）即可解锁全册；按年级永久买断有效，支持连续 30 天纯离线使用（联网自动免感续签），1 码支持 2 台电脑。
 
 四、手机同 Wi-Fi 扫码拍卷
-- 点击工作台左下角「拍照 / 传卷录错题」，手机连同一 Wi-Fi 扫码即可直接拍试卷传回本机，拍完后在软件内用您自备的大模型接口（BYOK）完成识别。
+- 点击工作台左侧「拍照 / 传卷录错题」，手机连同一 Wi-Fi 扫码即可直接拍试卷传回本机，拍完后在软件内用您自备的大模型接口（BYOK）完成识别。
 "@
 Set-Content -Path (Join-Path $OutFolder '使用说明.txt') -Value $readme -Encoding UTF8
 
@@ -209,4 +220,13 @@ if (-not $SkipCheck) {
         Remove-Item Env:\LEARNBOX_DATA_DIR -ErrorAction SilentlyContinue
         Remove-Item -Recurse -Force $SmokeData -ErrorAction SilentlyContinue
     }
+}
+
+# 公开 ZIP 压缩与冒烟验收全部完成后，无损还原当前开发机原有的 user_data/（保持用户本地激活态与错题记录不丢失！）
+if ($HasSavedUserData -and (Test-Path $SavedUserBackup)) {
+    Get-ChildItem -Force $SavedUserBackup | ForEach-Object {
+        Copy-Item -Recurse -Force $_.FullName -Destination $OutUser
+    }
+    Remove-Item -Recurse -Force $SavedUserBackup
+    Write-Host "✅ 已自动无损还原您本机原有的 user_data/（激活状态、.device_id 与本地记录完整保留；公开 ZIP 内仍保持 100% 空白）" -ForegroundColor Green
 }
