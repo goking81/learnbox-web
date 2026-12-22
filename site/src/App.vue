@@ -23,14 +23,32 @@ const buySubmitted = ref(false)
 const openFaq = ref(0)
 const copiedDownloadUrl = ref(false)
 const DOWNLOAD_URL = 'https://auth.learnbox.cc/download/LearnBox-win64.zip'
+const SITE_URL = 'https://k12.learnbox.cc'
 
-async function copyDownloadLink() {
+function detectMobileDevice() {
+  if (typeof navigator === 'undefined') return false
+  const ua = navigator.userAgent || ''
+  if (/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile|HarmonyOS|OpenHarmony/i.test(ua)) {
+    return true
+  }
+  if (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1) {
+    return true
+  }
+  if (navigator.userAgentData && navigator.userAgentData.mobile) {
+    return true
+  }
+  return false
+}
+
+const isMobileDevice = ref(detectMobileDevice())
+
+async function copySiteLinkForPc() {
   try {
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      await navigator.clipboard.writeText(DOWNLOAD_URL)
+      await navigator.clipboard.writeText(SITE_URL)
     } else {
       const ta = document.createElement('textarea')
-      ta.value = DOWNLOAD_URL
+      ta.value = SITE_URL
       ta.style.position = 'fixed'
       ta.style.opacity = '0'
       document.body.appendChild(ta)
@@ -41,9 +59,9 @@ async function copyDownloadLink() {
     copiedDownloadUrl.value = true
     setTimeout(() => {
       copiedDownloadUrl.value = false
-    }, 2400)
+    }, 2600)
   } catch {
-    window.prompt('请长按复制下方电脑版下载链接：', DOWNLOAD_URL)
+    window.prompt('请长按复制下方网址，在 Windows 电脑浏览器打开下载：', SITE_URL)
   }
 }
 
@@ -1528,7 +1546,7 @@ onBeforeUnmount(() => {
     <div class="bg-white border border-[#e4e8e3] rounded-2xl sm:rounded-3xl max-w-lg w-full p-4 sm:p-6 shadow-2xl space-y-4 max-h-[88vh] overflow-y-auto modal-scroll-body fade-up">
       <div class="flex items-center justify-between border-b border-[#edf0ec] pb-3">
         <b class="text-sm sm:text-base">
-          {{ modalType === 'download' ? '下载 Windows 客户端（免费体验版）' : modalType === 'buy' ? '登记内测与早鸟优先通知' : modalType === 'guide' ? '2 分钟配置 AI 接口指南（BYOK）' : modalType === 'lock' ? '完整离线工作台专属内容' : '隐私与本地数据声明' }}
+          {{ modalType === 'download' ? (isMobileDevice ? '请使用 Windows 电脑下载客户端' : '下载 Windows 客户端（免费体验版）') : modalType === 'buy' ? '登记内测与早鸟优先通知' : modalType === 'guide' ? '2 分钟配置 AI 接口指南（BYOK）' : modalType === 'lock' ? '完整离线工作台专属内容' : '隐私与本地数据声明' }}
         </b>
         <button @click="modalType = ''" class="w-8 h-8 rounded-lg hover:bg-[#f2f6f3] text-lg cursor-pointer shrink-0">×</button>
       </div>
@@ -1547,37 +1565,57 @@ onBeforeUnmount(() => {
       </div>
 
       <div v-else-if="modalType === 'download'" class="space-y-3.5 text-xs leading-relaxed">
-        <!-- 手机端友好提示：复制链接到 Windows 电脑下载，或直接先在手机上在线体验 -->
-        <div class="sm:hidden p-3 rounded-2xl bg-sky-50 border border-sky-200 text-sky-950 space-y-2">
-          <div><b>📱 您当前正在手机浏览：</b>离线完整版为 Windows 电脑程序，建议先在手机点下方「先在线体验工作台」，或复制下载链接发到电脑打开：</div>
-          <button
-            @click="copyDownloadLink"
-            class="w-full py-2 rounded-xl bg-white border border-sky-300 text-sky-900 font-bold cursor-pointer"
-          >
-            {{ copiedDownloadUrl ? '✓ 已复制下载链接，去电脑浏览器粘贴即可' : '📋 一键复制电脑版下载链接' }}
-          </button>
-        </div>
-        <div class="p-3.5 rounded-2xl bg-[#eef6f2] text-[#1f6f54] font-semibold">
-          Windows 10/11 64 位绿色便携版（约 28.9 MB · 解压即双击 LearnBox.exe，免安装免配环境）
-        </div>
-        <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950">
-          <b>首次运行提示：</b>独立开发者早期版本如遇 Windows SmartScreen 蓝色提示，点「更多信息」→「仍要运行」即可；所有错题与进度均保存在解压目录 <code class="px-1 rounded bg-white">user_data/</code>。
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-          <button
-            @click="enterDemo('overview')"
-            class="py-2.5 rounded-xl border border-[#1f6f54] text-[#1f6f54] font-semibold cursor-pointer hover:bg-[#eef6f2] transition"
-          >
-            先在线体验工作台
-          </button>
-          <a
-            :href="DOWNLOAD_URL"
-            download
-            class="py-2.5 rounded-xl bg-[#1f6f54] text-white font-bold text-center hover:bg-[#175741] shadow-sm transition"
-          >
-            ⬇ 直接下载绿色版
-          </a>
-        </div>
+        <!-- 手机 / 平板设备自动识别：拦截无意义的手机端 .zip 下载，明确引导回 Windows 电脑打开 -->
+        <template v-if="isMobileDevice">
+          <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950 space-y-1.5">
+            <div class="font-bold text-sm text-amber-900">📱 检测到您正在手机 / 平板端浏览</div>
+            <div>学径离线客户端为 <b>Windows 电脑端程序（LearnBox.exe）</b>，手机端无法直接安装运行，因此已为您拦截下载以免白耗流量。</div>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-[#eef6f2] text-[#141f1a] space-y-1.5">
+            <div class="font-bold text-[#1f6f54]">如何获取电脑版（2 步搞定）：</div>
+            <div>1. 点下方按钮复制官网网址 <code class="px-1.5 py-0.5 rounded bg-white text-[#1f6f54] font-mono">k12.learnbox.cc</code>，发到电脑微信（如「文件传输助手」）。</div>
+            <div>2. 回到 <b>Windows 10/11 电脑</b>打开该网址，即可一键下载约 28.9 MB 绿色便携版，解压双击即用。</div>
+          </div>
+          <div class="grid grid-cols-1 gap-2.5 pt-1">
+            <button
+              @click="copySiteLinkForPc"
+              class="py-3 rounded-xl bg-[#1f6f54] text-white font-bold text-center hover:bg-[#175741] shadow-sm transition cursor-pointer"
+            >
+              {{ copiedDownloadUrl ? '✓ 已复制 https://k12.learnbox.cc，发到电脑打开即可' : '📋 复制网址发到电脑下载（k12.learnbox.cc）' }}
+            </button>
+            <button
+              @click="enterDemo('overview')"
+              class="py-2.5 rounded-xl border border-[#1f6f54] text-[#1f6f54] font-semibold cursor-pointer hover:bg-[#eef6f2] transition"
+            >
+              先在手机在线体验工作台 →
+            </button>
+          </div>
+        </template>
+
+        <!-- Windows 电脑端正常下载 -->
+        <template v-else>
+          <div class="p-3.5 rounded-2xl bg-[#eef6f2] text-[#1f6f54] font-semibold">
+            Windows 10/11 64 位绿色便携版（约 28.9 MB · 解压即双击 LearnBox.exe，免安装免配环境）
+          </div>
+          <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950">
+            <b>首次运行提示：</b>独立开发者早期版本如遇 Windows SmartScreen 蓝色提示，点「更多信息」→「仍要运行」即可；所有错题与进度均保存在解压目录 <code class="px-1 rounded bg-white">user_data/</code>。
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+            <button
+              @click="enterDemo('overview')"
+              class="py-2.5 rounded-xl border border-[#1f6f54] text-[#1f6f54] font-semibold cursor-pointer hover:bg-[#eef6f2] transition"
+            >
+              先在线体验工作台
+            </button>
+            <a
+              :href="DOWNLOAD_URL"
+              download
+              class="py-2.5 rounded-xl bg-[#1f6f54] text-white font-bold text-center hover:bg-[#175741] shadow-sm transition"
+            >
+              ⬇ 直接下载绿色版
+            </a>
+          </div>
+        </template>
       </div>
 
       <div v-else-if="modalType === 'buy'" class="space-y-3.5 text-xs leading-relaxed">
