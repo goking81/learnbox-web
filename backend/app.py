@@ -1,18 +1,21 @@
 # -*- coding: utf-8 -*-
 """学径（LearnBox）Web 学习工作台 · FastAPI 后端服务。"""
+import io
 import json
 import os
 import re
 import shutil
 import socket
+import sqlite3
 import uuid
-from datetime import datetime
+import zipfile
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -20,13 +23,17 @@ from config import (
     APP_VERSION,
     CROPPED_DIR,
     DATA_DIR,
+    DB_PATH,
     DEFAULT_FORBIDDEN_RULES,
     FRONTEND_DIST_DIR,
     IS_FROZEN,
+    MASTER_KEY_FILE,
+    PACK_STATE_FILE,
     PACKS_DIR,
     QIMG_CACHE_DIR,
     SOURCE_WORKBUDDY_DIR,
     UPLOAD_DIR,
+    USER_DATA_DIR,
 )
 from crypto import decrypt_secret, encrypt_secret, mask_secret
 from db import db_session, init_db, now_iso
@@ -46,6 +53,7 @@ from math_engine import SUPPORTED_ALGEBRA_KPS, generate_practice_question
 from pack_crypto import decrypt_field
 from pack_manager import (
     apply_pack_file,
+    backup_user_db,
     check_remote_updates,
     get_installed_packs,
     sync_local_packs_on_startup,
@@ -1319,6 +1327,515 @@ async def api_import_pack(file: UploadFile = File(...), expected_sha256: str = F
     except Exception as exc:
         dst.unlink(missing_ok=True)
         raise HTTPException(400, f"资料包校验或导入失败：{exc}")
+
+
+# ---------------- 8.6 考前 30 天每日 20 分钟复习清单 ----------------
+class ExamDateIn(BaseModel):
+    exam_date: str = ""
+
+
+@app.put("/api/students/{student_id}/exam-date")
+def update_student_exam_date(student_id: int, body: ExamDateIn):
+    val = (body.exam_date or "").strip()
+    if val:
+        try:
+            datetime.strptime(val, "%Y-%m-%d")
+        except ValueError:
+            raise HTTPException(400, "考试日期格式应为 YYYY-MM-DD")
+    with db_session() as conn:
+        conn.execute("UPDATE students SET exam_date=? WHERE id=?", (val, student_id))
+    return {"ok": True, "exam_date": val}
+
+
+def _build_daily_items(conn, student_id: int, curriculum_key: str, lic: dict) -> List[Dict[str, Any]]:
+    """根据薄弱度（有错题的未学高频考点 > 未学必考考点）与未通关错题，智能生成今日 3 项（约 20 分钟）任务。"""
+    items: List[Dict[str, Any]] = []
+
+    read_kps = {
+        r["target_id"]
+        for r in conn.execute(
+            "SELECT target_id FROM attempts WHERE student_id=? AND target_type='kp_read' AND result='read'",
+            (student_id,),
+        ).fetchall()
+    }
+    mc_rows = conn.execute(
+        "SELECT kp, COUNT(*) AS cnt FROM mistakes WHERE student_id=? GROUP BY kp",
+        (student_id,),
+    ).fetchall()
+    mistake_cnt_by_kp = {r["kp"]: r["cnt"] for r in mc_rows}
+
+    # 1) 挑选 1 个今日最值得补的薄弱高频考点（约 8 分钟）
+    kp_rows = conn.execute(
+        "SELECT kp, name, chapter, level, covers FROM knowledge_points WHERE curriculum_key=? ORDER BY sort_order, kp",
+        (curriculum_key,),
+    ).fetchall()
+    unlocked_kps = [dict(r) for r in kp_rows if is_kp_unlocked(r["kp"], lic)]
+    if unlocked_kps:
+        def _kp_score(k: dict):
+            m_cnt = mistake_cnt_by_kp.get(k["kp"], 0)
+            unread = 0 if k["kp"] in read_kps else 1
+            lvl = 2 if "必考" in (k["level"] or "") else (1 if "高频" in (k["level"] or "") else 0)
+            return (-m_cnt, -unread, -lvl, -(k["covers"] or 0))
+
+        unlocked_kps.sort(key=_kp_score)
+        best_kp = unlocked_kps[0]
+        m_cnt = mistake_cnt_by_kp.get(best_kp["kp"], 0)
+        reason = (
+            f"已有 {m_cnt} 道错题落在这一考点，优先补透"
+            if m_cnt > 0
+            else ("本学期必考高频考点，建议先通读 8 块精讲" if best_kp["kp"] not in read_kps else "考前巩固复盘 1 遍核心易错坑")
+        )
+        items.append(
+            {
+                "id": f"kp:{best_kp['kp']}",
+                "kind": "kp",
+                "minutes": 8,
+                "title": f"精讲补漏：{best_kp['kp']} {best_kp['name']}",
+                "subtitle": reason,
+                "target": best_kp["kp"],
+                "auto_done": best_kp["kp"] in read_kps and m_cnt == 0,
+            }
+        )
+
+    # 2) 挑选最多 2 道「未通关错题」重做检验（每道约 6 分钟）
+    m_rows = conn.execute(
+        "SELECT id, qno, kp, kaofa, same_method_json, created_at FROM mistakes WHERE student_id=? ORDER BY created_at ASC, id ASC",
+        (student_id,),
+    ).fetchall()
+    att_rows = conn.execute(
+        "SELECT mistake_id, target_id, result FROM attempts WHERE student_id=? AND target_type='mistake_check'",
+        (student_id,),
+    ).fetchall()
+    att_map: Dict[str, Dict[str, str]] = {}
+    for r in att_rows:
+        att_map.setdefault(r["mistake_id"], {})[r["target_id"]] = r["result"]
+
+    pending_mistakes = []
+    for m in m_rows:
+        sm = json.loads(m["same_method_json"] or "[]")
+        done_ok = sum(1 for qid in sm if att_map.get(m["id"], {}).get(qid) == "ok")
+        passed = bool(sm) and done_ok >= len(sm)
+        if not passed:
+            pending_mistakes.append((m, done_ok, len(sm)))
+
+    for m, done_ok, total_sm in pending_mistakes[:2]:
+        items.append(
+            {
+                "id": f"mistake:{m['id']}",
+                "kind": "mistake",
+                "minutes": 6,
+                "title": f"错题攻克：{m['qno']}（{m['kp']}）",
+                "subtitle": f"{m['kaofa'] or '同考法检验'} · 当前通关进度 {done_ok}/{total_sm or 3}",
+                "target": m["id"],
+                "auto_done": False,
+            }
+        )
+
+    # 3) 若未通关错题不足 2 道，用压轴互动模型与真题检验补足今日 20 分钟闭环
+    need = 3 - len(items)
+    if need > 0:
+        mod_rows = conn.execute(
+            "SELECT code, name, grp, sort_order FROM yazhou_models WHERE curriculum_key=? ORDER BY sort_order, code",
+            (curriculum_key,),
+        ).fetchall()
+        unlocked_mods = [dict(r) for idx, r in enumerate(mod_rows) if is_model_unlocked(idx, lic)]
+        if unlocked_mods:
+            day_idx = datetime.now().timetuple().tm_yday % len(unlocked_mods)
+            mod = unlocked_mods[day_idx]
+            items.append(
+                {
+                    "id": f"model:{mod['code']}",
+                    "kind": "model",
+                    "minutes": 6,
+                    "title": f"压轴剥洋葱：{mod['code']} {mod['name']}",
+                    "subtitle": "动手看懂 1 个压轴辅助线模型，胜过盲刷 20 道套路题",
+                    "target": mod["code"],
+                    "auto_done": False,
+                }
+            )
+            need -= 1
+    if need > 0 and unlocked_kps:
+        second_kp = unlocked_kps[min(1, len(unlocked_kps) - 1)]
+        items.append(
+            {
+                "id": f"practice:{second_kp['kp']}",
+                "kind": "practice",
+                "minutes": 6,
+                "title": f"真题验真懂：{second_kp['kp']} {second_kp['name']}",
+                "subtitle": "限时完成 2 道本考点上海期末真题模拟，核对五步解析",
+                "target": second_kp["kp"],
+                "auto_done": False,
+            }
+        )
+
+    return items
+
+
+@app.get("/api/daily-plan")
+def get_daily_plan(student_id: int = 1, refresh: int = 0):
+    today = datetime.now().strftime("%Y-%m-%d")
+    lic = get_license_status()
+    with db_session() as conn:
+        stu = conn.execute("SELECT * FROM students WHERE id=?", (student_id,)).fetchone()
+        if not stu:
+            raise HTTPException(404, "学生档案不存在")
+        ck = stu["curriculum_key"]
+        exam_date_str = (stu["exam_date"] or "").strip()
+
+        row = conn.execute(
+            "SELECT * FROM daily_plans WHERE student_id=? AND plan_date=?",
+            (student_id, today),
+        ).fetchone()
+        if not row or refresh:
+            items = _build_daily_items(conn, student_id, ck, lic)
+            completed = [] if refresh else (json.loads(row["completed_json"] or "[]") if row else [])
+            # 清理掉不在新清单里的 completed id
+            valid_ids = {it["id"] for it in items}
+            completed = [cid for cid in completed if cid in valid_ids]
+            conn.execute(
+                """INSERT INTO daily_plans (student_id, plan_date, items_json, completed_json, updated_at)
+                   VALUES (?, ?, ?, ?, ?)
+                   ON CONFLICT(student_id, plan_date)
+                   DO UPDATE SET items_json=excluded.items_json, completed_json=excluded.completed_json, updated_at=excluded.updated_at""",
+                (student_id, today, json.dumps(items, ensure_ascii=False), json.dumps(completed, ensure_ascii=False), now_iso()),
+            )
+        else:
+            items = json.loads(row["items_json"] or "[]")
+            completed = json.loads(row["completed_json"] or "[]")
+
+        # 统计累计打卡天数（至少完成 1 项的天数）
+        plan_rows = conn.execute(
+            "SELECT plan_date, completed_json FROM daily_plans WHERE student_id=? ORDER BY plan_date DESC LIMIT 60",
+            (student_id,),
+        ).fetchall()
+        checkin_days = sum(1 for r in plan_rows if len(json.loads(r["completed_json"] or "[]")) > 0)
+
+    # 计算距期末天数（若未设置，给出 30 天冲刺默认参考值）
+    days_left = 30
+    exam_date_configured = False
+    if exam_date_str:
+        try:
+            d_exam = datetime.strptime(exam_date_str, "%Y-%m-%d").date()
+            days_left = max(0, (d_exam - datetime.now().date()).days)
+            exam_date_configured = True
+        except ValueError:
+            pass
+
+    completed_set = set(completed)
+    for it in items:
+        it["done"] = it["id"] in completed_set
+
+    total_minutes = sum(int(it.get("minutes") or 6) for it in items)
+    return {
+        "ok": True,
+        "plan_date": today,
+        "exam_date": exam_date_str,
+        "exam_date_configured": exam_date_configured,
+        "days_left": days_left,
+        "checkin_days": checkin_days,
+        "total_minutes": total_minutes,
+        "done_count": sum(1 for it in items if it["done"]),
+        "total_count": len(items),
+        "items": items,
+    }
+
+
+class DailyToggleIn(BaseModel):
+    student_id: int = 1
+    item_id: str
+    done: Optional[bool] = None
+
+
+@app.post("/api/daily-plan/toggle")
+def toggle_daily_plan_item(body: DailyToggleIn):
+    today = datetime.now().strftime("%Y-%m-%d")
+    with db_session() as conn:
+        row = conn.execute(
+            "SELECT * FROM daily_plans WHERE student_id=? AND plan_date=?",
+            (body.student_id, today),
+        ).fetchone()
+        if not row:
+            raise HTTPException(404, "今日任务清单尚未初始化，请刷新后重试")
+        completed = json.loads(row["completed_json"] or "[]")
+        exists = body.item_id in completed
+        want_done = (not exists) if body.done is None else bool(body.done)
+        if want_done and not exists:
+            completed.append(body.item_id)
+        elif not want_done and exists:
+            completed = [x for x in completed if x != body.item_id]
+        conn.execute(
+            "UPDATE daily_plans SET completed_json=?, updated_at=? WHERE id=?",
+            (json.dumps(completed, ensure_ascii=False), now_iso(), row["id"]),
+        )
+    return get_daily_plan(student_id=body.student_id)
+
+
+# ---------------- 8.7 家长周报复盘数据（供前端一键生成高清 PNG 长图） ----------------
+@app.get("/api/weekly-report")
+def get_weekly_report(student_id: int = 1):
+    now = datetime.now()
+    since_dt = (now - timedelta(days=7)).strftime("%Y-%m-%d 00:00:00")
+    since_date = (now - timedelta(days=6)).strftime("%Y-%m-%d")
+    today_date = now.strftime("%Y-%m-%d")
+
+    with db_session() as conn:
+        stu = conn.execute("SELECT * FROM students WHERE id=?", (student_id,)).fetchone()
+        if not stu:
+            raise HTTPException(404, "学生档案不存在")
+        ck = stu["curriculum_key"]
+
+        kp_total = conn.execute("SELECT COUNT(*) FROM knowledge_points WHERE curriculum_key=?", (ck,)).fetchone()[0]
+        kp_name_map = {
+            r["kp"]: r["name"]
+            for r in conn.execute("SELECT kp, name FROM knowledge_points WHERE curriculum_key=?", (ck,)).fetchall()
+        }
+
+        kp_read_rows = conn.execute(
+            "SELECT target_id, updated_at FROM attempts WHERE student_id=? AND target_type='kp_read' AND result='read' ORDER BY updated_at DESC",
+            (student_id,),
+        ).fetchall()
+        kp_read_total = len(kp_read_rows)
+        kp_read_week_ids = [r["target_id"] for r in kp_read_rows if (r["updated_at"] or "") >= since_dt]
+
+        q_done_rows = conn.execute(
+            "SELECT target_id, result, updated_at FROM attempts WHERE student_id=? AND target_type='question'",
+            (student_id,),
+        ).fetchall()
+        q_done_total = len(q_done_rows)
+        q_done_week = sum(1 for r in q_done_rows if (r["updated_at"] or "") >= since_dt)
+
+        m_rows = conn.execute(
+            "SELECT id, kp, same_method_json, created_at FROM mistakes WHERE student_id=?",
+            (student_id,),
+        ).fetchall()
+        mc_rows = conn.execute(
+            "SELECT mistake_id, target_id, result, updated_at FROM attempts WHERE student_id=? AND target_type='mistake_check'",
+            (student_id,),
+        ).fetchall()
+        mc_map: Dict[str, Dict[str, Tuple[str, str]]] = {}
+        for r in mc_rows:
+            mc_map.setdefault(r["mistake_id"], {})[r["target_id"]] = (r["result"], r["updated_at"] or "")
+
+        mistakes_total = len(m_rows)
+        mistakes_passed_total = 0
+        mistakes_passed_week = 0
+        conquered_kps: List[str] = []
+        for m in m_rows:
+            sm = json.loads(m["same_method_json"] or "[]")
+            done_info = [mc_map.get(m["id"], {}).get(qid) for qid in sm]
+            if sm and all(x and x[0] == "ok" for x in done_info):
+                mistakes_passed_total += 1
+                latest_ts = max(x[1] for x in done_info if x)
+                if latest_ts >= since_dt:
+                    mistakes_passed_week += 1
+                if m["kp"] and m["kp"] not in conquered_kps:
+                    conquered_kps.append(m["kp"])
+
+        # 本周每日清单打卡天数
+        dp_rows = conn.execute(
+            "SELECT plan_date, completed_json FROM daily_plans WHERE student_id=? AND plan_date >= ?",
+            (student_id, since_date),
+        ).fetchall()
+        week_checkin_days = sum(1 for r in dp_rows if len(json.loads(r["completed_json"] or "[]")) > 0)
+        week_tasks_done = sum(len(json.loads(r["completed_json"] or "[]")) for r in dp_rows)
+
+    for k in kp_read_week_ids:
+        if k not in conquered_kps:
+            conquered_kps.append(k)
+    if not conquered_kps:
+        for r in kp_read_rows[:4]:
+            if r["target_id"] not in conquered_kps:
+                conquered_kps.append(r["target_id"])
+
+    highlight_tags = [
+        f"{k} {kp_name_map.get(k, '')}".strip()
+        for k in conquered_kps[:5]
+    ]
+
+    # 精准复习省时估算（相比盲刷题海，每补透 1 个考点或攻克 1 道错题约省 25 分钟无效刷题）
+    effective_actions = max(
+        1,
+        len(kp_read_week_ids) + mistakes_passed_week * 2 + week_tasks_done + q_done_week,
+    )
+    saved_minutes_week = min(480, effective_actions * 20)
+    saved_minutes_total = max(saved_minutes_week, (kp_read_total + mistakes_passed_total * 2 + q_done_total) * 18)
+
+    return {
+        "ok": True,
+        "student_name": stu["name"],
+        "region_grade": f"{stu['region']}{stu['textbook']} · {stu['grade_term']}数学",
+        "period_label": f"{since_date} 至 {today_date}",
+        "generated_at": today_date,
+        "kp_total": kp_total,
+        "kp_read_total": kp_read_total,
+        "kp_read_week": len(kp_read_week_ids),
+        "mistakes_total": mistakes_total,
+        "mistakes_passed_total": mistakes_passed_total,
+        "mistakes_passed_week": mistakes_passed_week,
+        "mistakes_pending": max(0, mistakes_total - mistakes_passed_total),
+        "questions_done_total": q_done_total,
+        "questions_done_week": q_done_week,
+        "week_checkin_days": week_checkin_days,
+        "week_tasks_done": week_tasks_done,
+        "saved_minutes_week": saved_minutes_week,
+        "saved_minutes_total": saved_minutes_total,
+        "highlight_tags": highlight_tags,
+    }
+
+
+# ---------------- 8.8 本地数据一键备份 / 换机无损恢复 ----------------
+@app.get("/api/backup/export")
+def export_local_backup(include_key: int = 1):
+    """将 user_data 中的核心学习数据打包为 .zip 备份（自动排除 license.json / .device_id 以保障换机授权边界）。"""
+    # 1. 先执行 SQLite WAL checkpoint，保证最新事务完整写入主 .db 文件
+    try:
+        with db_session() as conn:
+            conn.execute("PRAGMA wal_checkpoint(TRUNCATE);")
+            stu_cnt = conn.execute("SELECT COUNT(*) FROM students").fetchone()[0]
+            mistake_cnt = conn.execute("SELECT COUNT(*) FROM mistakes").fetchone()[0]
+            att_cnt = conn.execute("SELECT COUNT(*) FROM attempts").fetchone()[0]
+    except Exception as exc:
+        raise HTTPException(500, f"数据库整理失败：{exc}")
+
+    buf = io.BytesIO()
+    ts = datetime.now().strftime("%Y%m%d-%H%M")
+    meta = {
+        "format": "learnbox-backup-v1",
+        "app_version": APP_VERSION,
+        "exported_at": now_iso(),
+        "students_count": stu_cnt,
+        "mistakes_count": mistake_cnt,
+        "attempts_count": att_cnt,
+        "includes_master_key": bool(include_key and MASTER_KEY_FILE.exists()),
+    }
+
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("backup_meta.json", json.dumps(meta, ensure_ascii=False, indent=2))
+        if DB_PATH.exists():
+            zf.write(DB_PATH, arcname="learnbox.db")
+        if PACK_STATE_FILE.exists():
+            zf.write(PACK_STATE_FILE, arcname="pack_state.json")
+        if include_key and MASTER_KEY_FILE.exists():
+            zf.write(MASTER_KEY_FILE, arcname=".master.key")
+        for sub_name, sub_dir in (("uploads", UPLOAD_DIR), ("cropped", CROPPED_DIR)):
+            if sub_dir.exists():
+                for fp in sub_dir.rglob("*"):
+                    if fp.is_file():
+                        rel = fp.relative_to(sub_dir).as_posix()
+                        zf.write(fp, arcname=f"{sub_name}/{rel}")
+
+    payload = buf.getvalue()
+    fname = f"LearnBox-Backup-{ts}.zip"
+    return Response(
+        content=payload,
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f'attachment; filename="{fname}"',
+            "X-LearnBox-Backup-Mistakes": str(mistake_cnt),
+        },
+    )
+
+
+@app.post("/api/backup/import")
+async def import_local_backup(file: UploadFile = File(...)):
+    """从 .zip 备份包一键无损恢复错题、试卷原图与学习进度（恢复前自动先留一份安全快照，绝不覆盖激活凭证）。"""
+    if not file.filename or not file.filename.lower().endswith(".zip"):
+        raise HTTPException(400, "请选择后缀为 .zip 的 LearnBox 学习备份包")
+    raw = await file.read()
+    if len(raw) > 200 * 1024 * 1024:
+        raise HTTPException(400, "备份包体积超过 200 MB 上限，请检查是否选错文件")
+
+    try:
+        zf = zipfile.ZipFile(io.BytesIO(raw), "r")
+    except zipfile.BadZipFile:
+        raise HTTPException(400, "该文件不是有效的 ZIP 压缩包，已取消恢复")
+
+    with zf:
+        bad = zf.testzip()
+        if bad is not None:
+            raise HTTPException(400, f"备份压缩包损坏（条目 {bad} 校验失败），已取消恢复")
+        names = zf.namelist()
+        # 严格校验防路径穿越与结构合法性
+        for nm in names:
+            norm = nm.replace("\\", "/")
+            if norm.startswith("/") or ".." in Path(norm).parts:
+                raise HTTPException(400, f"检测到不安全压缩包路径（{nm}），已拦截")
+        if "learnbox.db" not in names:
+            raise HTTPException(400, "备份包中缺少核心数据库 learnbox.db，请确认是否选对了 LearnBox 备份包")
+
+        db_bytes = zf.read("learnbox.db")
+        if not db_bytes.startswith(b"SQLite format 3\x00"):
+            raise HTTPException(400, "备份包中的 learnbox.db 不是有效的 SQLite 数据库文件")
+
+        # 先在临时文件验证关键表结构完整，确认无损坏后再替换正式库
+        tmp_db = USER_DATA_DIR / f".restore_verify_{uuid.uuid4().hex[:8]}.db"
+        try:
+            tmp_db.write_bytes(db_bytes)
+            vconn = sqlite3.connect(str(tmp_db))
+            try:
+                tables = {r[0] for r in vconn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+                if not {"students", "mistakes", "attempts"}.issubset(tables):
+                    raise HTTPException(400, "备份数据库缺少必要学习数据表，已取消恢复")
+            finally:
+                vconn.close()
+
+            # 1. 恢复前先对当前数据库留安全快照
+            bak_path = backup_user_db(reason="before_restore")
+
+            # 2. 清理当前 WAL/SHM 并原子写入恢复后的数据库
+            for suffix in ("-wal", "-shm"):
+                p = Path(str(DB_PATH) + suffix)
+                if p.exists():
+                    p.unlink(missing_ok=True)
+            shutil.move(str(tmp_db), str(DB_PATH))
+        finally:
+            if tmp_db.exists():
+                tmp_db.unlink(missing_ok=True)
+
+        # 3. 恢复 uploads/、cropped/、pack_state.json 与可选 .master.key（严禁覆盖 license.json 与 .device_id）
+        restored_files = 0
+        for nm in names:
+            norm = nm.replace("\\", "/")
+            if norm.endswith("/"):
+                continue
+            if norm == "pack_state.json":
+                PACK_STATE_FILE.write_bytes(zf.read(nm))
+            elif norm == ".master.key":
+                MASTER_KEY_FILE.write_bytes(zf.read(nm))
+            elif norm.startswith("uploads/"):
+                rel = norm[len("uploads/"):]
+                dst = (UPLOAD_DIR / rel).resolve()
+                if str(dst).startswith(str(UPLOAD_DIR.resolve())):
+                    dst.parent.mkdir(parents=True, exist_ok=True)
+                    dst.write_bytes(zf.read(nm))
+                    restored_files += 1
+            elif norm.startswith("cropped/"):
+                rel = norm[len("cropped/"):]
+                dst = (CROPPED_DIR / rel).resolve()
+                if str(dst).startswith(str(CROPPED_DIR.resolve())):
+                    dst.parent.mkdir(parents=True, exist_ok=True)
+                    dst.write_bytes(zf.read(nm))
+                    restored_files += 1
+
+    # 4. 补齐新版本字段并同步当前学科资料包，确保旧版备份恢复到新版程序后 100% 兼容
+    init_db()
+    try:
+        sync_local_packs_on_startup()
+    except Exception:
+        pass
+
+    with db_session() as conn:
+        m_cnt = conn.execute("SELECT COUNT(*) FROM mistakes").fetchone()[0]
+        a_cnt = conn.execute("SELECT COUNT(*) FROM attempts").fetchone()[0]
+
+    return {
+        "ok": True,
+        "message": f"数据已无损恢复！共恢复 {m_cnt} 张错题卡、{a_cnt} 条学习打卡记录与 {restored_files} 张原卷图片。",
+        "mistakes_count": m_cnt,
+        "attempts_count": a_cnt,
+        "restored_files": restored_files,
+        "safety_backup": str(bak_path.name) if bak_path else "",
+    }
 
 
 # ---------------- 9. 安全静态图片代理（只读原目录 + 新工程数据目录） ----------------

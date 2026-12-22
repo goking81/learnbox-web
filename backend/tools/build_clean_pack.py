@@ -128,7 +128,7 @@ def _kp_sort_key(kp: str) -> int:
     return int(parts[0]) * 100 + int(parts[1])
 
 
-def build_pack(version: str = "1.2.0") -> None:
+def build_pack(version: str = "1.3.0") -> None:
     if not SRC_DB.exists():
         raise FileNotFoundError(f"未找到源数据库：{SRC_DB}")
     if not SAMPLE_20_JSON.exists():
@@ -360,9 +360,9 @@ def build_pack(version: str = "1.2.0") -> None:
             "latest_version": version,
             "download_url": "https://auth.learnbox.cc/download/LearnBox-win64.zip",
             "changelog": [
-                "v1.2.0 新增绿色版双轨自动升级系统：打开软件后台静默检测新版，顶部温和提示，不打扰不强制",
-                "支持软件内一键带进度条下载、SHA-256 完整性校验、原目录白名单自动替换并重启新版（绝不触碰 user_data/，升级前自动备份数据库）",
-                "支持仅更新题库时的秒级免重启热更新通道，保留手动下载覆盖备用入口",
+                "v1.3.0 新增「考前 30 天每日 20 分钟清单」：按薄弱考点与未通关错题智能编排每日 3 项精准任务，支持期末倒计时与逐项打卡",
+                "新增「家长每周学习复盘长图」：纯本地离线一键生成 2 倍超清脱敏 PNG 周报卡片，记录成长零隐私外泄",
+                "新增「本地学习数据一键备份与换机无损恢复 (.zip)」与「家长与 API 2 分钟保姆级图文教程」（新增硅基流动快捷模板）",
             ],
         },
         "packs": [

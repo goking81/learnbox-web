@@ -22,3 +22,18 @@ CREATE TABLE IF NOT EXISTS device_bindings (
 );
 
 CREATE INDEX IF NOT EXISTS idx_bindings_last_seen ON device_bindings(code, last_seen);
+
+-- 官网早鸟与 Mac/后续年级预约名单（支持邮箱/微信号，同联系方式+平台去重）
+CREATE TABLE IF NOT EXISTS waitlist (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  contact TEXT NOT NULL,
+  grade TEXT NOT NULL DEFAULT '8a',
+  platform TEXT NOT NULL DEFAULT 'windows',
+  source TEXT NOT NULL DEFAULT 'k12-site',
+  note TEXT DEFAULT '',
+  user_agent TEXT DEFAULT '',
+  created_at TEXT NOT NULL
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_waitlist_contact_platform ON waitlist(contact, platform);
+CREATE INDEX IF NOT EXISTS idx_waitlist_created_at ON waitlist(created_at);

@@ -32,6 +32,54 @@ const saveMsg = ref('')
 // 当前编辑的孩子护栏规则
 const newRule = ref('')
 
+// 保姆级配 API 图文指引折叠态
+const showGuide = ref(false)
+const guideTab = ref('dashscope')
+
+// 本地数据一键备份 / 换机恢复
+const includeMasterKey = ref(true)
+const restoring = ref(false)
+const backupMsg = ref('')
+const backupErr = ref('')
+const restoreInputRef = ref(null)
+
+function triggerExportBackup() {
+  backupErr.value = ''
+  const url = api.exportBackupUrl(includeMasterKey.value)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = ''
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  backupMsg.value = '✅ 已开始下载学习数据备份压缩包（.zip），换电脑时导入即可 100% 无损恢复！'
+  setTimeout(() => (backupMsg.value = ''), 5000)
+}
+
+async function onRestoreFileChange(ev) {
+  const file = ev.target.files?.[0]
+  ev.target.value = ''
+  if (!file) return
+  if (!window.confirm(`确认使用备份包「${file.name}」恢复数据吗？\n\n系统会在恢复前自动把您当前的数据备份一份到 user_data/backups/，且不会覆盖激活凭证。`)) {
+    return
+  }
+  restoring.value = true
+  backupMsg.value = ''
+  backupErr.value = ''
+  try {
+    const fd = new FormData()
+    fd.append('file', file)
+    const res = await api.importBackup(fd)
+    backupMsg.value = `✅ ${res.message}`
+    await loadAi()
+    emit('changed')
+  } catch (err) {
+    backupErr.value = err?.message || '恢复失败，请确认选择了有效的 LearnBox 备份 .zip 文件'
+  } finally {
+    restoring.value = false
+  }
+}
+
 async function loadAi() {
   const res = await api.getAiSettings()
   form.value.provider = res.provider || 'openai_compat'
@@ -119,6 +167,10 @@ function applyPreset(p) {
     form.value.base_url = 'https://dashscope.aliyuncs.com/compatible-mode/v1'
     form.value.vision_model = 'qwen-vl-max'
     form.value.text_model = 'qwen-max'
+  } else if (p === 'siliconflow') {
+    form.value.base_url = 'https://api.siliconflow.cn/v1'
+    form.value.vision_model = 'Qwen/Qwen2.5-VL-72B-Instruct'
+    form.value.text_model = 'Qwen/Qwen2.5-72B-Instruct'
   } else if (p === 'deepseek') {
     form.value.base_url = 'https://api.deepseek.com/v1'
     form.value.text_model = 'deepseek-chat'
@@ -167,17 +219,53 @@ onMounted(loadAi)
         </div>
 
         <!-- 快捷填充模板 -->
-        <div class="flex flex-wrap gap-1.5 text-xs">
+        <div class="flex flex-wrap items-center gap-1.5 text-xs">
           <span class="text-[#607268] py-1">快捷模板：</span>
-          <button @click="applyPreset('local_qwen')" class="px-2.5 py-1 rounded-lg border border-[#dfe6e1] hover:border-[#1f6f54] cursor-pointer">
-            本地 Qwen 4.0 / vLLM
-          </button>
           <button @click="applyPreset('dashscope')" class="px-2.5 py-1 rounded-lg border border-[#dfe6e1] hover:border-[#1f6f54] cursor-pointer">
             阿里云百炼（通义）
+          </button>
+          <button @click="applyPreset('siliconflow')" class="px-2.5 py-1 rounded-lg border border-[#dfe6e1] hover:border-[#1f6f54] cursor-pointer">
+            硅基流动
+          </button>
+          <button @click="applyPreset('local_qwen')" class="px-2.5 py-1 rounded-lg border border-[#dfe6e1] hover:border-[#1f6f54] cursor-pointer">
+            本地 Qwen / vLLM
           </button>
           <button @click="applyPreset('deepseek')" class="px-2.5 py-1 rounded-lg border border-[#dfe6e1] hover:border-[#1f6f54] cursor-pointer">
             DeepSeek
           </button>
+          <button
+            @click="showGuide = !showGuide"
+            class="ml-auto px-2.5 py-1 rounded-lg bg-[#eef6f2] text-[#1f6f54] font-bold hover:bg-[#dceee6] cursor-pointer"
+          >
+            {{ showGuide ? '收起新手教程 ▲' : '📖 2 分钟保姆级配置教程 ▼' }}
+          </button>
+        </div>
+
+        <!-- 2 分钟新手保姆级图文配置指引（可展开，零门槛引导普通家长） -->
+        <div v-if="showGuide" class="p-3.5 rounded-xl bg-[#f4faf7] border border-[#bfe0d0] text-xs space-y-2.5 leading-relaxed">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <b class="text-[#14533c]">📖 零基础家长 3 步配好「拍照识试卷」（一学期费用不到 ¥5）</b>
+            <div class="flex gap-1">
+              <button @click="guideTab = 'dashscope'" class="px-2 py-0.5 rounded-md text-[11px] cursor-pointer" :class="guideTab === 'dashscope' ? 'bg-[#1f6f54] text-white font-bold' : 'bg-white border border-[#dfe6e1]'">阿里云百炼</button>
+              <button @click="guideTab = 'siliconflow'" class="px-2 py-0.5 rounded-md text-[11px] cursor-pointer" :class="guideTab === 'siliconflow' ? 'bg-[#1f6f54] text-white font-bold' : 'bg-white border border-[#dfe6e1]'">硅基流动</button>
+              <button @click="guideTab = 'local'" class="px-2 py-0.5 rounded-md text-[11px] cursor-pointer" :class="guideTab === 'local' ? 'bg-[#1f6f54] text-white font-bold' : 'bg-white border border-[#dfe6e1]'">本地模型</button>
+            </div>
+          </div>
+          <div v-if="guideTab === 'dashscope'" class="space-y-1.5 text-[#2b3831]">
+            <div><b>第 1 步：</b>浏览器打开 <b>bailian.console.aliyun.com</b>（支付宝扫码登录，新账号自带免费额度）→ 右上角「API-KEY 管理」→「创建新的 API-KEY」并复制。</div>
+            <div><b>第 2 步：</b>点上方「<b>阿里云百炼（通义）</b>」模板按钮（会自动填好地址与 <code class="px-1 bg-white rounded">qwen-vl-max</code>），把刚复制的 Key 粘贴到下方 API Key 框。</div>
+            <div><b>第 3 步：</b>点「保存配置」→ 点「测试识图模型连通性」，看到绿色成功提示即可开始拍卷！</div>
+          </div>
+          <div v-else-if="guideTab === 'siliconflow'" class="space-y-1.5 text-[#2b3831]">
+            <div><b>第 1 步：</b>打开 <b>cloud.siliconflow.cn</b>（支持微信登录）→ 左侧「API 密钥」→ 新建并复制密钥。</div>
+            <div><b>第 2 步：</b>点上方「<b>硅基流动</b>」模板按钮（推荐识图模型 <code class="px-1 bg-white rounded">Qwen/Qwen2.5-VL-72B-Instruct</code>），粘贴密钥。</div>
+            <div><b>第 3 步：</b>点「保存配置」→「测试识图模型连通性」变绿即可使用。</div>
+          </div>
+          <div v-else class="space-y-1.5 text-[#2b3831]">
+            <div><b>第 1 步：</b>确认本地或局域网推理服务（Ollama / vLLM / LM Studio）已开启 OpenAI 兼容接口（以 <code class="px-1 bg-white rounded">/v1</code> 结尾）。</div>
+            <div><b>第 2 步：</b>填入地址与密钥（无需鉴权可填 <code class="px-1 bg-white rounded">sk-local</code>），点「🔍 拉取模型」自动列出并点选视觉模型。</div>
+            <div><b>第 3 步：</b>点「保存配置」→「测试识图模型连通性」即可完全零费用内网识卷。</div>
+          </div>
         </div>
 
         <div class="space-y-3 text-xs">
@@ -334,10 +422,53 @@ onMounted(loadAi)
           </div>
         </div>
 
-        <div class="bg-white border border-[#dfe6e1] rounded-2xl p-5 text-xs space-y-1.5 text-[#607268]">
-          <b class="text-sm text-[#17261f]">🌐 云服务器与子域名就绪（learnbox.cc）</b>
-          <div>· 推荐子域名：<code class="px-1.5 py-0.5 rounded bg-[#f4f6f4] text-[#1f6f54] font-semibold">k12.learnbox.cc</code> 或 <code class="px-1.5 py-0.5 rounded bg-[#f4f6f4] text-[#1f6f54] font-semibold">study.learnbox.cc</code></div>
-          <div>· 已在 <code class="px-1 py-0.5 rounded bg-[#f4f6f4]">D:\LearnBox-Web\deploy\</code> 预置 Docker Compose + Caddy 自动 HTTPS 证书配置，上线后手机外网打开即可直接调相机拍试卷。</div>
+        <!-- 本地数据一键备份 / 换机无损恢复 -->
+        <div class="bg-white border border-[#dfe6e1] rounded-2xl p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <b class="text-sm text-[#17261f]">💾 本地学习数据一键备份与换机恢复</b>
+            <span class="text-[11px] px-2 py-0.5 rounded-full bg-[#eef6f2] text-[#1f6f54] font-semibold">100% 离线掌控</span>
+          </div>
+          <p class="text-xs text-[#607268] leading-relaxed m-0">
+            孩子的全部错题卡、实拍试卷照片、每日打卡与已学进度全部保存在本地 <code class="px-1 bg-[#f4f6f4] rounded">user_data/</code>。定期点一次备份，换新电脑或重装系统时一键导入即可 100% 无损迁移！
+          </p>
+
+          <label class="flex items-center gap-2 text-xs text-[#2b3831] cursor-pointer">
+            <input type="checkbox" v-model="includeMasterKey" class="accent-[#1f6f54] w-4 h-4" />
+            <span>同时备份已加密的 AI 接口配置（换机恢复后免重填 API Key；不包含设备激活凭证）</span>
+          </label>
+
+          <div class="flex flex-wrap gap-2.5 pt-1">
+            <button
+              @click="triggerExportBackup"
+              class="px-4 py-2 rounded-xl bg-[#1f6f54] text-white text-xs font-bold hover:opacity-95 cursor-pointer"
+            >
+              ⬇ 一键导出全部数据备份 (.zip)
+            </button>
+            <button
+              @click="restoreInputRef?.click()"
+              :disabled="restoring"
+              class="px-4 py-2 rounded-xl border border-[#1f6f54] text-[#1f6f54] bg-white hover:bg-[#e8f3ee] text-xs font-bold cursor-pointer disabled:opacity-50"
+            >
+              {{ restoring ? '正在安全校验并恢复…' : '⬆ 从备份包一键恢复数据' }}
+            </button>
+            <input
+              ref="restoreInputRef"
+              type="file"
+              accept=".zip"
+              class="hidden"
+              @change="onRestoreFileChange"
+            />
+          </div>
+
+          <div v-if="backupMsg" class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 font-semibold">
+            {{ backupMsg }}
+          </div>
+          <div v-if="backupErr" class="p-2.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700">
+            ⚠️ {{ backupErr }}
+          </div>
+          <div class="text-[11px] text-[#607268]">
+            安全承诺：导入恢复前会自动将您当前数据库备份至 <code class="px-1 bg-[#f4f6f4] rounded">user_data/backups/</code>，绝不会误覆盖激活状态。
+          </div>
         </div>
       </div>
     </div>

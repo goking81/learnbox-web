@@ -204,13 +204,27 @@ CREATE TABLE IF NOT EXISTS attempts (
     UNIQUE(student_id, target_type, target_id, mistake_id),
     FOREIGN KEY (student_id) REFERENCES students(id)
 );
+
+CREATE TABLE IF NOT EXISTS daily_plans (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    student_id INTEGER NOT NULL,
+    plan_date TEXT NOT NULL,
+    items_json TEXT NOT NULL DEFAULT '[]',
+    completed_json TEXT NOT NULL DEFAULT '[]',
+    updated_at TEXT NOT NULL,
+    UNIQUE(student_id, plan_date),
+    FOREIGN KEY (student_id) REFERENCES students(id)
+);
 """
 
 
 def init_db():
     with db_session() as conn:
         conn.executescript(SCHEMA_SQL)
-        # 兼容平滑迁移：旧库补齐 questions 与 mistakes 新增列
+        # 兼容平滑迁移：旧库补齐 students / questions / mistakes 新增列
+        s_cols = {r["name"] for r in conn.execute("PRAGMA table_info(students)").fetchall()}
+        if "exam_date" not in s_cols:
+            conn.execute("ALTER TABLE students ADD COLUMN exam_date TEXT NOT NULL DEFAULT ''")
         q_cols = {r["name"] for r in conn.execute("PRAGMA table_info(questions)").fetchall()}
         if "svg_code" not in q_cols:
             conn.execute("ALTER TABLE questions ADD COLUMN svg_code TEXT NOT NULL DEFAULT ''")

@@ -106,4 +106,24 @@ export const api = {
     req('/api/packs/import', { method: 'POST', body: formData }),
   generatePractice: (kp) =>
     req(`/api/practice/generate?kp=${encodeURIComponent(kp)}`),
+  getDailyPlan: (studentId, refresh = false) =>
+    req(`/api/daily-plan?student_id=${studentId}${refresh ? '&refresh=1' : ''}`),
+  toggleDailyPlan: (studentId, itemId, done = null) =>
+    req('/api/daily-plan/toggle', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ student_id: studentId, item_id: itemId, done }),
+    }),
+  updateExamDate: (studentId, examDate) =>
+    req(`/api/students/${studentId}/exam-date`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ exam_date: examDate }),
+    }),
+  getWeeklyReport: (studentId) =>
+    req(`/api/weekly-report?student_id=${studentId}`),
+  exportBackupUrl: (includeKey = true) =>
+    `/api/backup/export?include_key=${includeKey ? 1 : 0}`,
+  importBackup: (formData) =>
+    req('/api/backup/import', { method: 'POST', body: formData }),
 }

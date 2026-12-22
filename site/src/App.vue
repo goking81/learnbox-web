@@ -19,43 +19,62 @@ const view = ref('landing') // 'landing' | 'demo'
 const modalType = ref('') // '' | 'download' | 'buy' | 'guide' | 'privacy' | 'lock'
 const lockText = ref('')
 const buyEmail = ref('')
+const buyGrade = ref('8a')
+const buyPlatform = ref('windows')
+const buyNote = ref('')
+const buySubmitting = ref(false)
+const buyError = ref('')
 const buySubmitted = ref(false)
+const buyAlreadyExists = ref(false)
 const openFaq = ref(0)
 const copiedDownloadUrl = ref(false)
+const copiedApiUrl = ref('')
+const guideProvider = ref('dashscope') // 'dashscope' | 'siliconflow' | 'local'
 const DOWNLOAD_URL = 'https://auth.learnbox.cc/download/LearnBox-win64.zip'
+const WAITLIST_API = 'https://auth.learnbox.cc/v1/waitlist'
 const SITE_URL = 'https://k12.learnbox.cc'
 
-function detectMobileDevice() {
-  if (typeof navigator === 'undefined') return false
+function detectDevicePlatform() {
+  if (typeof navigator === 'undefined') return 'windows'
   const ua = navigator.userAgent || ''
   if (/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile|HarmonyOS|OpenHarmony/i.test(ua)) {
-    return true
+    return 'mobile'
   }
   if (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1) {
-    return true
+    return 'mobile'
   }
   if (navigator.userAgentData && navigator.userAgentData.mobile) {
-    return true
+    return 'mobile'
   }
-  return false
+  if (/Macintosh|Mac OS X/i.test(ua)) {
+    return 'macos'
+  }
+  return 'windows'
 }
 
-const isMobileDevice = ref(detectMobileDevice())
+const devicePlatform = ref(detectDevicePlatform())
+const isMobileDevice = computed(() => devicePlatform.value === 'mobile')
+const isMacDevice = computed(() => devicePlatform.value === 'macos')
+buyPlatform.value = devicePlatform.value
+
+async function copyTextSafe(text) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    await navigator.clipboard.writeText(text)
+    return
+  }
+  const ta = document.createElement('textarea')
+  ta.value = text
+  ta.style.position = 'fixed'
+  ta.style.opacity = '0'
+  document.body.appendChild(ta)
+  ta.select()
+  document.execCommand('copy')
+  document.body.removeChild(ta)
+}
 
 async function copySiteLinkForPc() {
   try {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      await navigator.clipboard.writeText(SITE_URL)
-    } else {
-      const ta = document.createElement('textarea')
-      ta.value = SITE_URL
-      ta.style.position = 'fixed'
-      ta.style.opacity = '0'
-      document.body.appendChild(ta)
-      ta.select()
-      document.execCommand('copy')
-      document.body.removeChild(ta)
-    }
+    await copyTextSafe(SITE_URL)
     copiedDownloadUrl.value = true
     setTimeout(() => {
       copiedDownloadUrl.value = false
@@ -63,6 +82,27 @@ async function copySiteLinkForPc() {
   } catch {
     window.prompt('请长按复制下方网址，在 Windows 电脑浏览器打开下载：', SITE_URL)
   }
+}
+
+async function copyApiBaseUrl(url) {
+  try {
+    await copyTextSafe(url)
+    copiedApiUrl.value = url
+    setTimeout(() => {
+      if (copiedApiUrl.value === url) copiedApiUrl.value = ''
+    }, 2000)
+  } catch {
+    window.prompt('请复制下方 API 地址：', url)
+  }
+}
+
+function openWaitlistModal(presetPlatform = '') {
+  buySubmitted.value = false
+  buyError.value = ''
+  buyAlreadyExists.value = false
+  if (presetPlatform) buyPlatform.value = presetPlatform
+  else buyPlatform.value = devicePlatform.value
+  modalType.value = 'buy'
 }
 
 /* 五步剥洋葱 · 知识点精讲直达弹层 */
@@ -214,9 +254,37 @@ function openLock(txt) {
   modalType.value = 'lock'
 }
 
-function submitBuy() {
-  if (!buyEmail.value.trim()) return
-  buySubmitted.value = true
+async function submitBuy() {
+  const contact = buyEmail.value.trim()
+  if (!contact || contact.length < 3) {
+    buyError.value = '请填写有效的邮箱或微信号，方便正式发售或出新版时通知您'
+    return
+  }
+  buySubmitting.value = true
+  buyError.value = ''
+  try {
+    const resp = await fetch(WAITLIST_API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contact,
+        grade: buyGrade.value,
+        platform: buyPlatform.value,
+        note: buyNote.value.trim(),
+        source: isMacDevice.value ? 'k12-mac-waitlist' : isMobileDevice.value ? 'k12-mobile' : 'k12-desktop',
+      }),
+    })
+    const data = await resp.json().catch(() => ({}))
+    if (!resp.ok || !data.ok) {
+      throw new Error(data.error || `提交失败（HTTP ${resp.status}），请稍后重试`)
+    }
+    buyAlreadyExists.value = !!data.already_registered
+    buySubmitted.value = true
+  } catch (err) {
+    buyError.value = err?.message || '网络连接波动，请稍后重试'
+  } finally {
+    buySubmitting.value = false
+  }
 }
 
 function printPage() {
@@ -1036,7 +1104,7 @@ onBeforeUnmount(() => {
               <div>✅ 八年级上（已就绪） · 🔜 八年级下（开发中） · 🗓 六/七/九年级（后续陆续上线）</div>
             </div>
           </div>
-          <button @click="modalType = 'buy'; buySubmitted = false" class="w-full py-3 rounded-2xl bg-[#27936e] hover:bg-[#1f7c5c] text-white text-sm font-bold transition cursor-pointer">
+          <button @click="openWaitlistModal()" class="w-full py-3 rounded-2xl bg-[#27936e] hover:bg-[#1f7c5c] text-white text-sm font-bold transition cursor-pointer">
             登记内测与早鸟优先通知 →
           </button>
         </div>
@@ -1546,7 +1614,7 @@ onBeforeUnmount(() => {
     <div class="bg-white border border-[#e4e8e3] rounded-2xl sm:rounded-3xl max-w-lg w-full p-4 sm:p-6 shadow-2xl space-y-4 max-h-[88vh] overflow-y-auto modal-scroll-body fade-up">
       <div class="flex items-center justify-between border-b border-[#edf0ec] pb-3">
         <b class="text-sm sm:text-base">
-          {{ modalType === 'download' ? (isMobileDevice ? '请使用 Windows 电脑下载客户端' : '下载 Windows 客户端（免费体验版）') : modalType === 'buy' ? '登记内测与早鸟优先通知' : modalType === 'guide' ? '2 分钟配置 AI 接口指南（BYOK）' : modalType === 'lock' ? '完整离线工作台专属内容' : '隐私与本地数据声明' }}
+          {{ modalType === 'download' ? (isMobileDevice ? '请使用 Windows 电脑下载客户端' : isMacDevice ? 'macOS 版本筹备中 · 预约优先通知' : '下载 Windows 客户端（免费体验版）') : modalType === 'buy' ? '登记内测与早鸟优先通知' : modalType === 'guide' ? '2 分钟配好 AI 拍照识题指南（BYOK）' : modalType === 'lock' ? '完整离线工作台专属内容' : '隐私与本地数据声明' }}
         </b>
         <button @click="modalType = ''" class="w-8 h-8 rounded-lg hover:bg-[#f2f6f3] text-lg cursor-pointer shrink-0">×</button>
       </div>
@@ -1592,13 +1660,68 @@ onBeforeUnmount(() => {
           </div>
         </template>
 
-        <!-- Windows 电脑端正常下载 -->
+        <!-- macOS 电脑自动识别：友好提示 macOS 版开发中 + 一键预约，保留 Windows 下载兜底 -->
+        <template v-else-if="isMacDevice">
+          <div class="p-3.5 rounded-2xl bg-sky-50 border border-sky-200 text-sky-950 space-y-1.5">
+            <div class="font-bold text-sm text-sky-900">💻 检测到您正在使用 macOS（Mac 电脑）</div>
+            <div>当前免费体验安装包为 <b>Windows 64 位绿色便携版（LearnBox.exe）</b>，暂无法在 Mac 上直接双击运行。</div>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-[#eef6f2] text-[#141f1a] space-y-1.5">
+            <div class="font-bold text-[#1f6f54]">两个立刻可用的选择：</div>
+            <div>1. <b>马上在 Mac 浏览器里在线体验</b>：无需安装任何软件，直接完整操作考点精讲、剥洋葱动图与可拖动几何实验。</div>
+            <div>2. <b>登记 macOS 原生版预约</b>：支持 Apple Silicon（M1~M4）与 Intel Mac，留下邮箱或微信号，上线第一时间发给您！</div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+            <button
+              @click="enterDemo('overview')"
+              class="py-2.5 rounded-xl border border-[#1f6f54] text-[#1f6f54] font-semibold cursor-pointer hover:bg-[#eef6f2] transition"
+            >
+              先在线体验工作台
+            </button>
+            <button
+              @click="openWaitlistModal('macos')"
+              class="py-2.5 rounded-xl bg-[#1f6f54] text-white font-bold text-center hover:bg-[#175741] shadow-sm transition cursor-pointer"
+            >
+              🔔 预约 macOS 版优先通知 →
+            </button>
+          </div>
+          <div class="text-center pt-1">
+            <a :href="DOWNLOAD_URL" download class="text-[11px] text-[#5a6b62] hover:text-[#1f6f54] underline underline-offset-2">
+              家里另有一台 Windows 电脑？点此仍可下载 Windows 绿色版
+            </a>
+          </div>
+        </template>
+
+        <!-- Windows 电脑端正常下载 + SmartScreen 蓝框放行红圈指引图 -->
         <template v-else>
           <div class="p-3.5 rounded-2xl bg-[#eef6f2] text-[#1f6f54] font-semibold">
             Windows 10/11 64 位绿色便携版（约 28.9 MB · 解压即双击 LearnBox.exe，免安装免配环境）
           </div>
-          <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950">
-            <b>首次运行提示：</b>独立开发者早期版本如遇 Windows SmartScreen 蓝色提示，点「更多信息」→「仍要运行」即可；所有错题与进度均保存在解压目录 <code class="px-1 rounded bg-white">user_data/</code>。
+          <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950 space-y-2.5">
+            <div>
+              <b>首次运行放行指引：</b>独立开发者早期版本未购买商业签名，首次双击如遇 Windows 蓝色保护框，按图 <b>① 点「更多信息」→ ② 点「仍要运行」</b> 即可放心打开；所有错题与进度仅存解压目录 <code class="px-1 rounded bg-white">user_data/</code>。
+            </div>
+            <!-- 高保真 SmartScreen 放行 2 步示意图 -->
+            <div class="grid grid-cols-2 gap-2">
+              <div class="rounded-xl bg-[#0067b8] text-white p-2.5 space-y-1.5 text-[10px] shadow-xs">
+                <div class="font-bold text-[10.5px]">Windows 已保护你的电脑</div>
+                <div class="text-white/80 leading-tight">Microsoft Defender SmartScreen 阻止了未知应用启动。</div>
+                <div class="pt-0.5">
+                  <span class="inline-block underline underline-offset-2 font-bold px-1.5 py-0.5 rounded ring-2 ring-amber-300 bg-white/15">① 点击「更多信息」</span>
+                </div>
+                <div class="flex justify-end pt-1">
+                  <span class="px-2 py-0.5 bg-white/20 rounded text-[9.5px]">不运行</span>
+                </div>
+              </div>
+              <div class="rounded-xl bg-[#0067b8] text-white p-2.5 space-y-1.5 text-[10px] shadow-xs">
+                <div class="font-bold text-[10.5px]">应用：LearnBox.exe</div>
+                <div class="text-white/80 leading-tight">发布者：未知发布者（独立开发者绿色免安装版）</div>
+                <div class="flex items-center justify-end gap-1.5 pt-2">
+                  <span class="px-2 py-0.5 bg-white text-[#005a9e] font-bold rounded ring-2 ring-amber-300">② 点「仍要运行」</span>
+                  <span class="px-1.5 py-0.5 bg-white/20 rounded text-[9.5px]">不运行</span>
+                </div>
+              </div>
+            </div>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
             <button
@@ -1619,21 +1742,143 @@ onBeforeUnmount(() => {
       </div>
 
       <div v-else-if="modalType === 'buy'" class="space-y-3.5 text-xs leading-relaxed">
-        <p class="text-[#5a6b62]">当前处于内测阶段，正式按年级买断价格与早鸟优惠方案将于近期公布。留下常用邮箱，上线第一时间发送下载直链与早鸟权益码：</p>
+        <p class="text-[#5a6b62] m-0">
+          当前处于首批内测阶段，正式按年级买断价格与早鸟权益将于近期开放。留下您的<b>微信号或常用邮箱</b>，上线或推出新年级/Mac 版时第一时间通知您：
+        </p>
         <div v-if="!buySubmitted" class="space-y-3">
-          <input v-model="buyEmail" type="email" placeholder="name@example.com" class="w-full px-3 py-2.5 rounded-xl border border-[#dce2dd] bg-[#fafaf7]" />
-          <button @click="submitBuy" class="w-full py-2.5 rounded-xl bg-[#1f6f54] text-white font-bold cursor-pointer">登记早鸟通知（演示流程）</button>
+          <div>
+            <label class="block text-[11px] font-bold text-[#141f1a] mb-1">微信号或邮箱（用于发送早鸟通知与权益码）*</label>
+            <input
+              v-model="buyEmail"
+              type="text"
+              placeholder="例如 wxid / 微信号 或 name@example.com"
+              class="w-full px-3 py-2.5 rounded-xl border border-[#dce2dd] bg-[#fafaf7] focus:outline-none focus:border-[#1f6f54]"
+            />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-bold text-[#141f1a] mb-1">孩子所在年级</label>
+              <select v-model="buyGrade" class="w-full px-3 py-2.5 rounded-xl border border-[#dce2dd] bg-[#fafaf7]">
+                <option value="8a">上海八年级上（已上线）</option>
+                <option value="8b">上海八年级下（开发中）</option>
+                <option value="6-7">上海六 / 七年级</option>
+                <option value="9">上海九年级中考冲刺</option>
+                <option value="primary">小学阶段（三~五年级）</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-[#141f1a] mb-1">家里主要电脑系统</label>
+              <select v-model="buyPlatform" class="w-full px-3 py-2.5 rounded-xl border border-[#dce2dd] bg-[#fafaf7]">
+                <option value="windows">Windows 电脑（可立即用）</option>
+                <option value="macos">Mac 电脑（预约 macOS 版）</option>
+                <option value="mobile">手机 / iPad（家里有电脑）</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-[#141f1a] mb-1">最希望优先上的学科或功能（选填）</label>
+            <input
+              v-model="buyNote"
+              type="text"
+              placeholder="例如：八下一次函数、八上物理光路图解…"
+              class="w-full px-3 py-2 rounded-xl border border-[#dce2dd] bg-[#fafaf7] focus:outline-none focus:border-[#1f6f54]"
+            />
+          </div>
+          <div v-if="buyError" class="p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700">{{ buyError }}</div>
+          <button
+            @click="submitBuy"
+            :disabled="buySubmitting"
+            class="w-full py-2.5 rounded-xl bg-[#1f6f54] hover:bg-[#175741] text-white font-bold cursor-pointer disabled:opacity-60 transition"
+          >
+            {{ buySubmitting ? '正在安全登记…' : '确认登记早鸟优先通知 →' }}
+          </button>
+          <div class="text-[11px] text-[#7a8b82] text-center">仅用于学径版本上新与早鸟通知，绝不外泄或发送垃圾广告</div>
         </div>
-        <div v-else class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900">✅ 演示登记成功（{{ buyEmail }}）！正式发售时将第一时间通过邮箱发送下载链接与早鸟权益说明。</div>
+        <div v-else class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-950 space-y-2">
+          <div class="font-bold text-sm text-emerald-800">
+            {{ buyAlreadyExists ? '✅ 已为您更新早鸟登记信息！' : '✅ 已登记成功，您已进入首批早鸟优先名单！' }}
+          </div>
+          <div>登记联系方式：<b>{{ buyEmail }}</b></div>
+          <div class="text-[#3a4a42]">
+            {{ buyPlatform === 'macos' ? '我们已记录您的 macOS 需求，Mac 原生公证版上线后将第一时间通知您。' : '正式发售或您关注的年级上线时，将第一时间发送直链与早鸟专属权益。' }}
+          </div>
+        </div>
       </div>
 
-      <div v-else-if="modalType === 'guide'" class="space-y-3 text-xs leading-relaxed text-[#3a4a42]">
-        <p>核心复习功能 <b>100% 离线免 API Key</b>。如需开启拍照识错题，按 3 步配置即可：</p>
-        <ol class="list-decimal pl-5 space-y-2">
-          <li>前往 <b>阿里云百炼（通义千问 VL）</b>、<b>硅基流动</b> 或 <b>DeepSeek</b> 获取 API Key（用多少付给模型厂商多少，软件零抽成）。</li>
-          <li>打开学径软件 →「家长与 API」→ 选对应快捷模板 → 粘贴 API Key。</li>
-          <li>点「拉取模型」并测试绿色连通，即可开始手机扫码拍卷。</li>
-        </ol>
+      <div v-else-if="modalType === 'guide'" class="space-y-3.5 text-xs leading-relaxed text-[#3a4a42]">
+        <div class="p-3 rounded-xl bg-[#eef6f2] text-[#1f6f54] font-semibold">
+          💡 复习 35 个考点、16 个压轴模型、刷真题与打 A4 卷 <b>100% 离线免 API Key</b>；只有「手机拍照自动识卷」才需要配一次 AI 接口（拍一页试卷约几分钱，一学期不到 ¥5，软件零抽成）。
+        </div>
+
+        <!-- 厂商保姆步骤切换 -->
+        <div class="flex flex-wrap gap-1.5">
+          <button
+            @click="guideProvider = 'dashscope'"
+            class="px-3 py-1.5 rounded-lg border font-semibold cursor-pointer transition"
+            :class="guideProvider === 'dashscope' ? 'bg-[#1f6f54] text-white border-[#1f6f54]' : 'bg-white border-[#dce2dd]'"
+          >
+            推荐① 阿里云百炼（通义千问 VL）
+          </button>
+          <button
+            @click="guideProvider = 'siliconflow'"
+            class="px-3 py-1.5 rounded-lg border font-semibold cursor-pointer transition"
+            :class="guideProvider === 'siliconflow' ? 'bg-[#1f6f54] text-white border-[#1f6f54]' : 'bg-white border-[#dce2dd]'"
+          >
+            推荐② 硅基流动
+          </button>
+          <button
+            @click="guideProvider = 'local'"
+            class="px-3 py-1.5 rounded-lg border font-semibold cursor-pointer transition"
+            :class="guideProvider === 'local' ? 'bg-[#1f6f54] text-white border-[#1f6f54]' : 'bg-white border-[#dce2dd]'"
+          >
+            进阶③ 自建本地模型
+          </button>
+        </div>
+
+        <div v-if="guideProvider === 'dashscope'" class="space-y-2.5 p-3.5 rounded-2xl bg-[#fafaf7] border border-[#e4e8e3]">
+          <div class="font-bold text-[#141f1a]">阿里云百炼 3 步配置（新账号自带免费额度，识数学公式最稳）：</div>
+          <div class="space-y-2">
+            <div><span class="px-1.5 py-0.5 rounded bg-[#1f6f54] text-white font-bold mr-1">第 1 步</span>浏览器打开 <b>bailian.console.aliyun.com</b>（支付宝/淘宝扫码登录）→ 右上角「API-KEY 管理」→ 点「创建新的 API-KEY」并复制（以 <code class="px-1 bg-white rounded">sk-</code> 开头）。</div>
+            <div class="space-y-1">
+              <div><span class="px-1.5 py-0.5 rounded bg-[#1f6f54] text-white font-bold mr-1">第 2 步</span>打开 LearnBox 桌面端 → 左侧「⚙ 家长与 API」→ 直接点快捷模板「<b>阿里云百炼（通义）</b>」，自动填入：</div>
+              <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white border border-[#dfe6e1] font-mono text-[11px]">
+                <span class="truncate">https://dashscope.aliyuncs.com/compatible-mode/v1</span>
+                <button @click="copyApiBaseUrl('https://dashscope.aliyuncs.com/compatible-mode/v1')" class="shrink-0 text-[#1f6f54] font-sans font-bold cursor-pointer">
+                  {{ copiedApiUrl === 'https://dashscope.aliyuncs.com/compatible-mode/v1' ? '✓ 已复制' : '复制' }}
+                </button>
+              </div>
+              <div class="text-[11px] text-[#5a6b62]">识图模型推荐：<code class="px-1 bg-white rounded">qwen-vl-max</code> · 文本模型：<code class="px-1 bg-white rounded">qwen-max</code></div>
+            </div>
+            <div><span class="px-1.5 py-0.5 rounded bg-[#1f6f54] text-white font-bold mr-1">第 3 步</span>粘贴您的 API Key → 点「保存配置」→ 点「测试识图模型连通性」，变绿即可开始手机扫码拍卷！</div>
+          </div>
+        </div>
+
+        <div v-else-if="guideProvider === 'siliconflow'" class="space-y-2.5 p-3.5 rounded-2xl bg-[#fafaf7] border border-[#e4e8e3]">
+          <div class="font-bold text-[#141f1a]">硅基流动 3 步配置（支持微信注册，多家开源视觉模型可选）：</div>
+          <div class="space-y-2">
+            <div><span class="px-1.5 py-0.5 rounded bg-[#1f6f54] text-white font-bold mr-1">第 1 步</span>访问 <b>cloud.siliconflow.cn</b> 注册登录 → 左侧「API 密钥」→「新建 API 密钥」并复制。</div>
+            <div class="space-y-1">
+              <div><span class="px-1.5 py-0.5 rounded bg-[#1f6f54] text-white font-bold mr-1">第 2 步</span>在 LearnBox「⚙ 家长与 API」中填入 Base URL：</div>
+              <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white border border-[#dfe6e1] font-mono text-[11px]">
+                <span class="truncate">https://api.siliconflow.cn/v1</span>
+                <button @click="copyApiBaseUrl('https://api.siliconflow.cn/v1')" class="shrink-0 text-[#1f6f54] font-sans font-bold cursor-pointer">
+                  {{ copiedApiUrl === 'https://api.siliconflow.cn/v1' ? '✓ 已复制' : '复制' }}
+                </button>
+              </div>
+              <div class="text-[11px] text-[#5a6b62]">识图模型推荐：<code class="px-1 bg-white rounded">Qwen/Qwen2.5-VL-72B-Instruct</code></div>
+            </div>
+            <div><span class="px-1.5 py-0.5 rounded bg-[#1f6f54] text-white font-bold mr-1">第 3 步</span>粘贴密钥后点「🔍 拉取模型」一键点选 →「保存配置」→「测试识图模型连通性」。</div>
+          </div>
+        </div>
+
+        <div v-else class="space-y-2.5 p-3.5 rounded-2xl bg-[#fafaf7] border border-[#e4e8e3]">
+          <div class="font-bold text-[#141f1a]">自建 Ollama / vLLM / 局域网视觉模型（0 费用纯内网）：</div>
+          <div class="space-y-2">
+            <div><span class="px-1.5 py-0.5 rounded bg-[#1f6f54] text-white font-bold mr-1">第 1 步</span>确认您的本地推理服务已开启 OpenAI 兼容接口（如 <code class="px-1 bg-white rounded">http://127.0.0.1:8000/v1</code>）。</div>
+            <div><span class="px-1.5 py-0.5 rounded bg-[#1f6f54] text-white font-bold mr-1">第 2 步</span>在 LearnBox「⚙ 家长与 API」点「本地 Qwen / vLLM」模板，填入地址与密钥（无鉴权填 <code class="px-1 bg-white rounded">sk-local</code>），点「🔍 拉取模型」自动识别模型名。</div>
+            <div><span class="px-1.5 py-0.5 rounded bg-[#1f6f54] text-white font-bold mr-1">第 3 步</span>点击「保存配置」→「测试识图模型连通性」即可完全零费用内网识卷。</div>
+          </div>
+        </div>
       </div>
 
       <div v-else class="space-y-2.5 text-xs leading-relaxed text-[#3a4a42]">

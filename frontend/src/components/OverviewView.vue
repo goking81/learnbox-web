@@ -1,8 +1,74 @@
 <script setup>
-defineProps({
+import { ref, watch, onMounted } from 'vue'
+import { api } from '../api'
+
+const props = defineProps({
   data: Object,
 })
-const emit = defineEmits(['navigate', 'jump-kp', 'open-upload', 'open-license', 'switch-student'])
+const emit = defineEmits([
+  'navigate',
+  'jump-kp',
+  'jump-practice',
+  'open-upload',
+  'open-license',
+  'open-report',
+  'switch-student',
+])
+
+const dailyPlan = ref(null)
+const loadingPlan = ref(false)
+const editingDate = ref(false)
+const examDateInput = ref('')
+
+async function loadDailyPlan(refresh = false) {
+  const sid = props.data?.current_student?.id
+  if (!sid || props.data?.current_student?.curriculum_key !== 'sh-hujiao-8a') {
+    dailyPlan.value = null
+    return
+  }
+  loadingPlan.value = true
+  try {
+    const res = await api.getDailyPlan(sid, refresh)
+    dailyPlan.value = res
+    examDateInput.value = res.exam_date || ''
+  } catch {
+    // 忽略异常不阻塞主总览
+  } finally {
+    loadingPlan.value = false
+  }
+}
+
+async function toggleTask(item) {
+  const sid = props.data?.current_student?.id
+  if (!sid) return
+  try {
+    const res = await api.toggleDailyPlan(sid, item.id, !item.done)
+    dailyPlan.value = res
+  } catch {}
+}
+
+async function saveExamDate() {
+  const sid = props.data?.current_student?.id
+  if (!sid) return
+  try {
+    await api.updateExamDate(sid, examDateInput.value)
+    editingDate.value = false
+    await loadDailyPlan(false)
+  } catch {}
+}
+
+function goTask(item) {
+  if (item.kind === 'kp') emit('jump-kp', item.target)
+  else if (item.kind === 'mistake') emit('navigate', 'mistakes')
+  else if (item.kind === 'model') emit('navigate', 'models')
+  else if (item.kind === 'practice') emit('jump-practice', item.target)
+}
+
+watch(
+  () => [props.data?.current_student?.id, props.data?.license?.activated, props.data?.stats?.mistake_pending],
+  () => loadDailyPlan(false),
+)
+onMounted(() => loadDailyPlan(false))
 </script>
 
 <template>
@@ -73,11 +139,102 @@ const emit = defineEmits(['navigate', 'jump-kp', 'open-upload', 'open-license', 
             📖 进入知识点精讲
           </button>
           <button
+            @click="emit('open-report')"
+            class="px-4 py-2.5 rounded-xl bg-amber-300 text-[#17261f] text-xs font-bold shadow hover:opacity-95 cursor-pointer"
+          >
+            📊 生成本周复盘长图
+          </button>
+          <button
             @click="emit('navigate', 'models')"
             class="px-4 py-2.5 rounded-xl bg-white/15 border border-white/30 text-white text-xs font-semibold hover:bg-white/25 cursor-pointer"
           >
             📐 {{ data.stats.model_total }} 个压轴模型图解
           </button>
+        </div>
+      </div>
+
+      <!-- 考前 30 天每日 20 分钟复习清单（精准补薄弱，拒绝盲刷题海） -->
+      <div v-if="dailyPlan" class="bg-white border border-[#cfe3d8] rounded-2xl p-4 md:p-5 shadow-xs space-y-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <span class="px-2.5 py-1 rounded-xl bg-[#1f6f54] text-white text-xs font-bold">
+              🔥 考前 {{ dailyPlan.days_left }} 天 · 今日 {{ dailyPlan.total_minutes }} 分钟清单
+            </span>
+            <span class="text-xs font-bold text-[#17261f]">
+              已完成 {{ dailyPlan.done_count }} / {{ dailyPlan.total_count }} 项
+            </span>
+            <span v-if="dailyPlan.checkin_days > 0" class="text-[11px] px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 font-semibold">
+              🏅 累计打卡 {{ dailyPlan.checkin_days }} 天
+            </span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <template v-if="editingDate">
+              <input
+                v-model="examDateInput"
+                type="date"
+                class="px-2 py-1 rounded-lg border border-[#dfe6e1] text-xs bg-[#f9faf9]"
+              />
+              <button @click="saveExamDate" class="px-2.5 py-1 rounded-lg bg-[#1f6f54] text-white font-semibold cursor-pointer">保存日期</button>
+              <button @click="editingDate = false" class="px-2 py-1 rounded-lg border border-[#dfe6e1] cursor-pointer">取消</button>
+            </template>
+            <button
+              v-else
+              @click="editingDate = true"
+              class="px-2.5 py-1 rounded-lg border border-[#dfe6e1] bg-[#f9faf9] hover:border-[#1f6f54] text-[#607268] hover:text-[#1f6f54] cursor-pointer"
+            >
+              📅 {{ dailyPlan.exam_date_configured ? `期末日 ${dailyPlan.exam_date}` : '设定期末考试日' }}
+            </button>
+            <button
+              @click="loadDailyPlan(true)"
+              :disabled="loadingPlan"
+              class="px-2.5 py-1 rounded-lg border border-[#dfe6e1] bg-white hover:border-[#1f6f54] text-[#1f6f54] font-semibold cursor-pointer"
+            >
+              {{ loadingPlan ? '编排中…' : '↻ 换一组今日任务' }}
+            </button>
+          </div>
+        </div>
+
+        <div class="h-1.5 w-full rounded-full bg-[#e8f0ec] overflow-hidden">
+          <div
+            class="h-full rounded-full bg-[#1f6f54] transition-all duration-300"
+            :style="{ width: `${dailyPlan.total_count ? Math.round((dailyPlan.done_count / dailyPlan.total_count) * 100) : 0}%` }"
+          ></div>
+        </div>
+
+        <div class="grid md:grid-cols-3 gap-3">
+          <div
+            v-for="item in dailyPlan.items"
+            :key="item.id"
+            class="p-3.5 rounded-xl border transition flex flex-col justify-between gap-2.5"
+            :class="item.done ? 'bg-emerald-50/70 border-emerald-200' : 'bg-[#f9faf9] border-[#e6ece8] hover:border-[#1f6f54]'"
+          >
+            <div class="flex items-start gap-2.5">
+              <button
+                @click="toggleTask(item)"
+                class="mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center shrink-0 cursor-pointer transition text-xs font-bold"
+                :class="item.done ? 'bg-[#1f6f54] border-[#1f6f54] text-white' : 'bg-white border-[#b7c7be] hover:border-[#1f6f54]'"
+                :title="item.done ? '取消打卡' : '标记已完成'"
+              >
+                {{ item.done ? '✓' : '' }}
+              </button>
+              <div class="min-w-0 flex-1">
+                <div class="text-xs font-bold leading-snug" :class="item.done ? 'line-through text-[#607268]' : 'text-[#17261f]'">
+                  {{ item.title }}
+                </div>
+                <div class="text-[11px] text-[#607268] mt-1 leading-relaxed">{{ item.subtitle }}</div>
+              </div>
+            </div>
+            <div class="flex items-center justify-between pt-1.5 border-t border-[#e6ece8]/80 text-[11px]">
+              <span class="text-[#607268]">⏱ 约 {{ item.minutes }} 分钟</span>
+              <button
+                @click="goTask(item)"
+                class="font-bold text-[#1f6f54] hover:underline cursor-pointer"
+              >
+                {{ item.kind === 'kp' ? '去精讲 →' : item.kind === 'mistake' ? '去攻克错题 →' : item.kind === 'model' ? '看交互模型 →' : '去真题验懂 →' }}
+              </button>
+            </div>
+          </div>
         </div>
       </div>
 

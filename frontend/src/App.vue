@@ -10,6 +10,7 @@ import SettingsView from './components/SettingsView.vue'
 import UploadModal from './components/UploadModal.vue'
 import LicenseModal from './components/LicenseModal.vue'
 import UpdateModal from './components/UpdateModal.vue'
+import WeeklyReportModal from './components/WeeklyReportModal.vue'
 
 const boot = ref(null)
 const studentId = ref(null)
@@ -22,6 +23,7 @@ const zoomUrl = ref('')
 const uploadOpen = ref(false)
 const licenseOpen = ref(false)
 const updateOpen = ref(false)
+const reportOpen = ref(false)
 const updateInfo = ref(null)
 const updateBannerDismissed = ref(false)
 const licenseVersion = ref(0)
@@ -326,8 +328,10 @@ onMounted(async () => {
           :data="boot"
           @navigate="(p) => (page = p)"
           @jump-kp="jumpKp"
+          @jump-practice="goPracticeKp"
           @open-upload="uploadOpen = true"
           @open-license="licenseOpen = true"
+          @open-report="reportOpen = true"
           @switch-student="switchStudent"
         />
         <HandbookView
@@ -414,6 +418,13 @@ onMounted(async () => {
       @close="updateOpen = false"
       @dismiss="dismissUpdate"
       @reloaded="onLicenseUpdated(); updateOpen = false; updateBannerDismissed = true"
+    />
+
+    <!-- 家长每周学习复盘长图弹窗（一键生成 2x 超清脱敏 PNG） -->
+    <WeeklyReportModal
+      v-if="reportOpen"
+      :student-id="curStudent.id"
+      @close="reportOpen = false"
     />
   </div>
 </template>

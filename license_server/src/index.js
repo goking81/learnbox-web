@@ -14,7 +14,7 @@ const ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'
 const GITHUB_OWNER = 'goking81'
 const GITHUB_REPO = 'learnbox-web'
 const MANIFEST_URL = 'https://k12.learnbox.cc/manifest.json'
-const FALLBACK_VERSION = '1.1.4'
+const FALLBACK_VERSION = '1.3.0'
 
 function jsonResp(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -195,6 +195,103 @@ async function handleAdminMint(request, env) {
   return jsonResp({ ok: true, count: codes.length, codes })
 }
 
+async function handleAdminRevoke(request, env) {
+  const auth = request.headers.get('Authorization') || ''
+  if (!env.ADMIN_TOKEN || auth !== `Bearer ${env.ADMIN_TOKEN}`) {
+    return jsonResp({ error: 'Unauthorized' }, 401)
+  }
+  const body = await request.json().catch(() => ({}))
+  const code = String(body.code || '').trim().toUpperCase()
+  if (!code) return jsonResp({ error: '缺少要停用的激活码' }, 400)
+  const res = await env.DB.prepare("UPDATE licenses SET status = 'revoked' WHERE code = ?").bind(code).run()
+  return jsonResp({ ok: true, code, changed: res?.meta?.changes || 0 })
+}
+
+async function handleWaitlistSubmit(request, env) {
+  const body = await request.json().catch(() => ({}))
+  const contact = String(body.contact || body.email || '').trim()
+  const grade = String(body.grade || '8a').trim().slice(0, 32)
+  const platform = String(body.platform || 'windows').trim().toLowerCase().slice(0, 24)
+  const source = String(body.source || 'k12-site').trim().slice(0, 40)
+  const note = String(body.note || '').trim().slice(0, 200)
+  const ua = String(request.headers.get('User-Agent') || '').slice(0, 180)
+
+  if (!contact || contact.length < 3 || contact.length > 120) {
+    return jsonResp({ error: '请填写有效的邮箱或微信号（3~120 个字符）' }, 400)
+  }
+  const nowIso = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')
+
+  const existing = await env.DB.prepare(
+    'SELECT id FROM waitlist WHERE contact = ? AND platform = ?',
+  )
+    .bind(contact, platform)
+    .first()
+
+  if (existing) {
+    await env.DB.prepare(
+      'UPDATE waitlist SET grade = ?, source = ?, note = ?, user_agent = ?, created_at = ? WHERE id = ?',
+    )
+      .bind(grade, source, note, ua, nowIso, existing.id)
+      .run()
+  } else {
+    await env.DB.prepare(
+      'INSERT INTO waitlist (contact, grade, platform, source, note, user_agent, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    )
+      .bind(contact, grade, platform, source, note, ua, nowIso)
+      .run()
+  }
+
+  return jsonResp({
+    ok: true,
+    already_registered: Boolean(existing),
+    contact,
+    grade,
+    platform,
+    recorded_at: nowIso,
+  })
+}
+
+async function handleAdminWaitlist(request, env, url) {
+  const auth = request.headers.get('Authorization') || ''
+  if (!env.ADMIN_TOKEN || auth !== `Bearer ${env.ADMIN_TOKEN}`) {
+    return jsonResp({ error: 'Unauthorized' }, 401)
+  }
+  const rowsRes = await env.DB.prepare(
+    'SELECT id, contact, grade, platform, source, note, created_at FROM waitlist ORDER BY created_at DESC LIMIT 2000',
+  ).all()
+  const rows = rowsRes.results || []
+
+  if ((url.searchParams.get('format') || '').toLowerCase() === 'csv') {
+    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
+    const lines = ['id,contact,grade,platform,source,note,created_at']
+    for (const r of rows) {
+      lines.push([r.id, r.contact, r.grade, r.platform, r.source, r.note, r.created_at].map(esc).join(','))
+    }
+    return new Response('\uFEFF' + lines.join('\r\n'), {
+      status: 200,
+      headers: {
+        'Content-Type': 'text/csv; charset=utf-8',
+        'Content-Disposition': 'attachment; filename="learnbox-waitlist.csv"',
+        'Access-Control-Allow-Origin': '*',
+      },
+    })
+  }
+
+  const byPlatform = {}
+  const byGrade = {}
+  for (const r of rows) {
+    byPlatform[r.platform] = (byPlatform[r.platform] || 0) + 1
+    byGrade[r.grade] = (byGrade[r.grade] || 0) + 1
+  }
+  return jsonResp({
+    ok: true,
+    total: rows.length,
+    by_platform: byPlatform,
+    by_grade: byGrade,
+    items: rows,
+  })
+}
+
 async function handleDownload(request, url) {
   // 支持显式版本 ?v=1.1.4 或默认从 k12.learnbox.cc/manifest.json 自动取最新版本号
   let ver = (url.searchParams.get('v') || '').replace(/^v/i, '').trim()
@@ -265,6 +362,15 @@ export default {
     }
     if (request.method === 'POST' && url.pathname === '/v1/admin/mint') {
       return handleAdminMint(request, env)
+    }
+    if (request.method === 'POST' && url.pathname === '/v1/admin/revoke') {
+      return handleAdminRevoke(request, env)
+    }
+    if (request.method === 'POST' && url.pathname === '/v1/waitlist') {
+      return handleWaitlistSubmit(request, env)
+    }
+    if (request.method === 'GET' && url.pathname === '/v1/admin/waitlist') {
+      return handleAdminWaitlist(request, env, url)
     }
     return jsonResp({ error: 'Not Found' }, 404)
   },

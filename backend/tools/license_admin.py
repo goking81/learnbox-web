@@ -16,9 +16,10 @@ import base64
 import json
 import secrets
 import sys
+import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import List
+from typing import List, Optional
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -28,6 +29,8 @@ SECRETS_DIR = ROOT_DIR / "secrets"
 PRIV_PATH = SECRETS_DIR / "ed25519_private.pem"
 PUB_PATH = SECRETS_DIR / "ed25519_public.b64"
 PACK_KEYS_PATH = SECRETS_DIR / "pack_keys.json"
+ADMIN_TOKEN_PATH = SECRETS_DIR / "admin_token.txt"
+DEFAULT_SERVER = "https://auth.learnbox.cc"
 
 # 去除易混淆字符 0/O/1/I/L
 ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
@@ -141,18 +144,104 @@ def sign_token(
     return f"LBX1.{_b64u(raw)}.{_b64u(sig)}"
 
 
+def _load_admin_token() -> str:
+    if not ADMIN_TOKEN_PATH.exists():
+        raise FileNotFoundError(f"未找到管理员密钥 {ADMIN_TOKEN_PATH}")
+    tok = ADMIN_TOKEN_PATH.read_text(encoding="utf-8").strip()
+    if not tok:
+        raise ValueError("secrets/admin_token.txt 为空")
+    return tok
+
+
+def _admin_request(server: str, path: str, method: str = "GET", body: Optional[dict] = None) -> bytes:
+    tok = _load_admin_token()
+    url = server.rstrip("/") + path
+    data = json.dumps(body, ensure_ascii=False).encode("utf-8") if body is not None else None
+    req = urllib.request.Request(
+        url,
+        data=data,
+        method=method,
+        headers={
+            "Authorization": f"Bearer {tok}",
+            "Content-Type": "application/json",
+            "User-Agent": "LearnBox-Admin-CLI/1.3",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=20) as resp:
+        return resp.read()
+
+
+def cmd_cloud_mint(server: str, prefix: str, count: int, scopes: List[str], max_devices: int, note: str, out_file: str) -> None:
+    raw = _admin_request(
+        server,
+        "/v1/admin/mint",
+        method="POST",
+        body={"prefix": prefix, "count": count, "scopes": scopes, "max_devices": max_devices, "note": note},
+    )
+    res = json.loads(raw.decode("utf-8"))
+    codes = res.get("codes") or []
+    print(f"✅ 已在云端 D1 成功生成并激活入库 {len(codes)} 枚卡密（scopes={scopes}, max_devices={max_devices}）：")
+    for c in codes:
+        print("  ", c)
+    if out_file:
+        p = Path(out_file)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text("\n".join(codes) + "\n", encoding="utf-8")
+        print(f"\n📦 已导出小红书/发卡平台直接导入格式（一行一码）：{p.resolve()}")
+
+
+def cmd_revoke(server: str, code: str) -> None:
+    raw = _admin_request(server, "/v1/admin/revoke", method="POST", body={"code": code})
+    res = json.loads(raw.decode("utf-8"))
+    print(f"✅ 作废结果：{res}")
+
+
+def cmd_waitlist(server: str, csv_out: str) -> None:
+    if csv_out:
+        raw = _admin_request(server, "/v1/admin/waitlist?format=csv", method="GET")
+        p = Path(csv_out)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(raw)
+        print(f"✅ 已导出官网早鸟与 Mac 预约名单 CSV：{p.resolve()}")
+        return
+    raw = _admin_request(server, "/v1/admin/waitlist", method="GET")
+    res = json.loads(raw.decode("utf-8"))
+    print(f"📋 官网早鸟预约总人数：{res.get('total', 0)}")
+    print(f"   按设备平台分布：{json.dumps(res.get('by_platform', {}), ensure_ascii=False)}")
+    print(f"   按孩子年级分布：{json.dumps(res.get('by_grade', {}), ensure_ascii=False)}")
+    for item in (res.get("items") or [])[:20]:
+        print(f"   - [{item.get('created_at')}] {item.get('contact')} | 年级={item.get('grade')} | 平台={item.get('platform')} | 备注={item.get('note')}")
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="学径 LearnBox Ed25519 授权管理工具")
+    parser = argparse.ArgumentParser(description="学径 LearnBox Ed25519 授权与运营管理工具")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     p_kg = sub.add_parser("keygen", help="生成 Ed25519 密钥对")
     p_kg.add_argument("--force", action="store_true")
 
-    p_m = sub.add_parser("mint", help="批量生成激活码")
+    p_m = sub.add_parser("mint", help="本地离线生成激活码与 SQL")
     p_m.add_argument("--prefix", default="LBX8A")
     p_m.add_argument("--count", type=int, default=10)
     p_m.add_argument("--scope", default="sh-hujiao-8a")
     p_m.add_argument("--max-devices", type=int, default=2)
+
+    p_cm = sub.add_parser("cloud-mint", help="直接调 auth.learnbox.cc 批量铸码入库并导出小红书自动发货卡密 .txt")
+    p_cm.add_argument("--server", default=DEFAULT_SERVER)
+    p_cm.add_argument("--prefix", default="LBX8A")
+    p_cm.add_argument("--count", type=int, default=20)
+    p_cm.add_argument("--scopes", default="sh-hujiao-8a")
+    p_cm.add_argument("--max-devices", type=int, default=2)
+    p_cm.add_argument("--note", default="xhs_shop_batch")
+    p_cm.add_argument("--out", default="", help="导出纯净卡密文本路径（一行一码，如 secrets/xhs_batch.txt）")
+
+    p_rv = sub.add_parser("revoke", help="作废指定激活码（如退款订单）")
+    p_rv.add_argument("--server", default=DEFAULT_SERVER)
+    p_rv.add_argument("--code", required=True)
+
+    p_wl = sub.add_parser("waitlist", help="查看官网早鸟/Mac预约统计或导出 CSV")
+    p_wl.add_argument("--server", default=DEFAULT_SERVER)
+    p_wl.add_argument("--csv", default="", help="导出 CSV 路径（如 secrets/waitlist.csv）")
 
     p_s = sub.add_parser("sign", help="签发 30 天离线签名凭证 LBX1.<payload>.<sig>")
     p_s.add_argument("--code", required=True)
@@ -174,6 +263,13 @@ def main() -> None:
         print(f"   SHA-prefix = {k[:8]}…")
     elif args.cmd == "mint":
         cmd_mint(args.prefix, args.count, args.scope, args.max_devices)
+    elif args.cmd == "cloud-mint":
+        scopes = [s.strip() for s in args.scopes.split(",") if s.strip()]
+        cmd_cloud_mint(args.server, args.prefix, args.count, scopes, args.max_devices, args.note, args.out)
+    elif args.cmd == "revoke":
+        cmd_revoke(args.server, args.code)
+    elif args.cmd == "waitlist":
+        cmd_waitlist(args.server, args.csv)
     elif args.cmd == "sign":
         scopes = [s.strip() for s in args.scopes.split(",") if s.strip()]
         tok = sign_token(args.code, args.device, scopes, args.days, args.max_devices)
