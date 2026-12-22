@@ -334,8 +334,8 @@ defineExpose({ reload: load })
         <div class="overflow-y-auto mt-2.5 space-y-3 pr-0.5 flex-1">
           <div v-for="g in grouped" :key="g.exam.id">
             <div class="text-[11px] font-bold text-[#607268] px-1.5 mb-1.5 flex items-center gap-1.5">
-              <span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700">{{ g.exam.date }}</span>
-              <span class="truncate">{{ g.exam.title }}</span>
+              <span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 whitespace-nowrap shrink-0">{{ g.exam.date }}</span>
+              <span class="truncate min-w-0">{{ g.exam.title }}</span>
             </div>
             <button
               v-for="m in g.items"
@@ -380,72 +380,74 @@ defineExpose({ reload: load })
           </span>
         </div>
 
-        <!-- 原题图/原题题干 + 错因分析 -->
-        <div class="grid md:grid-cols-[minmax(260px,390px)_1fr] gap-5 items-start">
-          <div>
-            <template v-if="current.img_url">
+        <!-- 顶部通栏：原错题（原卷裁剪图 或 题库文字题干+SVG）+ 作答与答案对比，彻底告别左侧下方大块留白 -->
+        <div class="space-y-4">
+          <div class="rounded-xl border border-[#dfe6e1] bg-[#f9faf9] p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-bold text-[#1f6f54]">
+                {{ current.img_url ? '📷 原错题实拍裁剪（点击可高清放大）' : '📝 原错题题干（来自内置题库）' }}
+              </span>
+              <div class="flex flex-wrap items-center gap-2 text-xs">
+                <span class="px-2.5 py-1 rounded-lg bg-red-50 border border-red-200/70 text-red-700 math-rich">
+                  <b>孩子作答：</b><span v-html="renderMathHtml(current.student_ans || '未填')"></span>
+                </span>
+                <span class="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200/80 text-emerald-700 math-rich">
+                  <b>正确答案：</b><span class="font-semibold" v-html="renderMathHtml(current.correct_ans || '见下方步骤')"></span>
+                </span>
+              </div>
+            </div>
+
+            <div v-if="current.img_url" class="flex justify-center bg-white rounded-xl border border-[#e6ece8] p-2">
               <img
                 :src="current.img_url"
                 @click="emit('zoom-img', current.img_url)"
-                class="w-full rounded-xl border border-[#dfe6e1] bg-white cursor-zoom-in"
+                class="max-w-full max-h-[280px] object-contain rounded-lg cursor-zoom-in"
                 alt="错题原图"
               />
-              <div class="text-[11px] text-[#607268] text-center mt-1.5">点击图片可高清放大</div>
-            </template>
-            <div v-else-if="current.rich?.stem_tagged || current.stem_txt" class="p-4 rounded-xl border border-[#dfe6e1] bg-[#f9faf9] space-y-2.5">
-              <div class="flex items-center justify-between text-[11px] font-bold text-[#1f6f54]">
-                <span>📝 原错题题干（来自内置题库）</span>
-                <span class="font-mono text-[#607268]">{{ current.kp }}</span>
-              </div>
+            </div>
+            <div v-else-if="current.rich?.stem_tagged || current.stem_txt" class="p-3.5 rounded-xl bg-white border border-[#e6ece8] space-y-2.5">
               <div
                 class="text-xs md:text-sm text-[#17261f] leading-relaxed math-rich"
                 v-html="renderMathHtml(current.rich?.stem_tagged || current.stem_txt)"
               ></div>
               <div v-if="current.svg_code" class="pt-1" v-html="current.svg_code"></div>
             </div>
-            <div v-else class="p-8 rounded-xl border border-dashed border-[#cbd5e1] text-center text-xs text-[#607268]">
+            <div v-else class="p-6 rounded-xl border border-dashed border-[#cbd5e1] text-center text-xs text-[#607268] bg-white">
               暂无原卷截图
             </div>
           </div>
 
-          <div class="space-y-2.5 text-xs md:text-sm leading-relaxed min-w-0">
-            <div class="flex flex-wrap gap-2 text-xs">
-              <span class="px-2.5 py-1 rounded-lg bg-red-50 text-red-700 math-rich">
-                <b>孩子作答：</b><span v-html="renderMathHtml(current.student_ans || '未填')"></span>
-              </span>
-              <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 math-rich">
-                <b>正确答案：</b><span v-html="renderMathHtml(current.correct_ans || '见下方步骤')"></span>
-              </span>
-            </div>
-
-            <div v-if="current.wrong_txt" class="p-3 rounded-xl border-l-4 border-red-400 bg-[#f9faf9]">
-              <div class="text-xs font-bold text-red-700 mb-0.5">错在哪 / 高频易错点</div>
+          <!-- 三栏横排错因诊断（宽屏一屏尽收眼底） -->
+          <div class="grid md:grid-cols-3 gap-3 text-xs md:text-sm leading-relaxed">
+            <div v-if="current.wrong_txt" class="p-3.5 rounded-xl border-l-4 border-red-400 bg-[#f9faf9]">
+              <div class="text-xs font-bold text-red-700 mb-1">错在哪 / 高频易错点</div>
               <div class="text-xs md:text-sm math-rich" v-html="renderMathHtml(current.wrong_txt)"></div>
             </div>
 
-            <div v-if="current.why_txt" class="p-3 rounded-xl border-l-4 border-amber-400 bg-[#f9faf9]">
-              <div class="text-xs font-bold text-amber-800 mb-0.5">为什么错 / 破题关键</div>
+            <div v-if="current.why_txt" class="p-3.5 rounded-xl border-l-4 border-amber-400 bg-[#f9faf9]">
+              <div class="text-xs font-bold text-amber-800 mb-1">为什么错 / 破题关键</div>
               <div class="text-xs md:text-sm math-rich" v-html="renderMathHtml(current.why_txt)"></div>
             </div>
 
-            <div v-if="current.fix_txt" class="p-3 rounded-xl border-l-4 border-emerald-500 bg-[#f9faf9]">
-              <div class="text-xs font-bold text-emerald-800 mb-0.5">下次怎么改 / 学霸思路</div>
+            <div v-if="current.fix_txt" class="p-3.5 rounded-xl border-l-4 border-emerald-500 bg-[#f9faf9]">
+              <div class="text-xs font-bold text-emerald-800 mb-1">下次怎么改 / 学霸思路</div>
               <div class="text-xs md:text-sm math-rich" v-html="renderMathHtml(current.fix_txt)"></div>
             </div>
+          </div>
 
-            <QuestionOnionCard
-              v-if="current.rich?.deductions?.length"
-              :rich="current.rich"
-              :answer-txt="current.correct_ans"
-              :default-open="true"
-              @jump-kp="(k) => emit('jump-kp', k)"
-            />
-            <div v-else-if="current.steps?.length" class="p-3 rounded-xl border-l-4 border-blue-500 bg-[#f9faf9]">
-              <div class="text-xs font-bold text-blue-800 mb-1">解题步骤（仅用八上工具）</div>
-              <ol class="list-decimal pl-5 space-y-1 text-xs md:text-sm math-rich">
-                <li v-for="(s, idx) in current.steps" :key="idx" v-html="renderMathHtml(s)"></li>
-              </ol>
-            </div>
+          <!-- 全宽五步剥洋葱解析 / 解题步骤 -->
+          <QuestionOnionCard
+            v-if="current.rich?.deductions?.length"
+            :rich="current.rich"
+            :answer-txt="current.correct_ans"
+            :default-open="true"
+            @jump-kp="(k) => emit('jump-kp', k)"
+          />
+          <div v-else-if="current.steps?.length" class="p-4 rounded-xl border-l-4 border-blue-500 bg-[#f9faf9]">
+            <div class="text-xs font-bold text-blue-800 mb-1.5">解题步骤（仅用八上工具）</div>
+            <ol class="list-decimal pl-5 space-y-1.5 text-xs md:text-sm math-rich">
+              <li v-for="(s, idx) in current.steps" :key="idx" v-html="renderMathHtml(s)"></li>
+            </ol>
           </div>
         </div>
 

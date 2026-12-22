@@ -128,7 +128,7 @@ def _kp_sort_key(kp: str) -> int:
     return int(parts[0]) * 100 + int(parts[1])
 
 
-def build_pack(version: str = "1.1.6") -> None:
+def build_pack(version: str = "1.1.7") -> None:
     if not SRC_DB.exists():
         raise FileNotFoundError(f"未找到源数据库：{SRC_DB}")
     if not SAMPLE_20_JSON.exists():
@@ -360,9 +360,8 @@ def build_pack(version: str = "1.1.6") -> None:
             "latest_version": version,
             "download_url": "https://auth.learnbox.cc/download/LearnBox-win64.zip",
             "changelog": [
-                "v1.1.6 修复真题库收录错题后缺题干/缺五步解析/答案显示「见解析图」问题，并自动自愈历史错题卡",
-                "升级错题本 A4 护眼打印：原错题无截图时自动排版文字题干与 SVG 图，家长参考答案页完整渲染标准答案与分步解答过程",
-                "升级 AI 识图确认页：识别结果默认展示统一印刷级数学公式（完整顶线根号、上下分式、真实上标幂次），一键切换原文微调",
+                "v1.1.7 彻底修复 Qwen4/DeepSeek 等推理模型识别密排试卷时触发「Expecting value: line 1 column 1」的问题（放宽输出上限、支持自动降级思考链、修复反斜杠转义与截断抢救），第 2 页 6 题仅 10.9 秒一次识别通过",
+                "优化错题攻克详情页布局：原错题改为顶部全宽展示、错因三联卡横向并排、五步剥洋葱解析全宽展开，彻底消除左下角大片留白与左侧日期折行",
             ],
         },
         "packs": [

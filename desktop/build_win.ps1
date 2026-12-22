@@ -127,7 +127,7 @@ if (Test-Path (Join-Path $Root 'packs\pack_manifest.json')) {
     Copy-Item -Force (Join-Path $Root 'packs\pack_manifest.json') (Join-Path $OutPacks 'pack_manifest.json')
 }
 
-$AppVer = 'v1.1.6'
+$AppVer = 'v1.1.7'
 $readme = @"
 LearnBox · 离线学习工作台（Windows 绿色便携版 $AppVer）
 ============================================================
