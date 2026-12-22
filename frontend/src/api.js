@@ -94,6 +94,14 @@ export const api = {
   renewLicense: () => req('/api/license/renew', { method: 'POST' }),
   deactivateLicense: () => req('/api/license/deactivate', { method: 'POST' }),
   checkUpdate: () => req('/api/update/check'),
+  getUpdateStatus: () => req('/api/update/status'),
+  startUpdateDownload: (payload) =>
+    req('/api/update/download', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  applyStagedUpdate: () => req('/api/update/apply', { method: 'POST' }),
   importPack: (formData) =>
     req('/api/packs/import', { method: 'POST', body: formData }),
   generatePractice: (kp) =>

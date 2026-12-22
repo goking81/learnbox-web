@@ -128,7 +128,7 @@ def _kp_sort_key(kp: str) -> int:
     return int(parts[0]) * 100 + int(parts[1])
 
 
-def build_pack(version: str = "1.1.8") -> None:
+def build_pack(version: str = "1.2.0") -> None:
     if not SRC_DB.exists():
         raise FileNotFoundError(f"未找到源数据库：{SRC_DB}")
     if not SAMPLE_20_JSON.exists():
@@ -360,9 +360,9 @@ def build_pack(version: str = "1.1.8") -> None:
             "latest_version": version,
             "download_url": "https://auth.learnbox.cc/download/LearnBox-win64.zip",
             "changelog": [
-                "v1.1.8 新增拍照上传单次 6 页 / 单张 15 MB 保护上限与明确中文超限原因提示，防止批量传图超时或白耗 API 费用",
-                "升级多页试卷逐页容错隔离与「仅重试第 X 页」功能，任意单页异常均完整保留其余已识别页",
-                "AI 识图客户端支持 8192 → 4096 自动降级兼容旧小模型、截断抢救提示及余额不足 / 密钥无效 / 限流 / 超时全场景人话诊断",
+                "v1.2.0 新增绿色版双轨自动升级系统：打开软件后台静默检测新版，顶部温和提示，不打扰不强制",
+                "支持软件内一键带进度条下载、SHA-256 完整性校验、原目录白名单自动替换并重启新版（绝不触碰 user_data/，升级前自动备份数据库）",
+                "支持仅更新题库时的秒级免重启热更新通道，保留手动下载覆盖备用入口",
             ],
         },
         "packs": [

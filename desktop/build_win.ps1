@@ -107,6 +107,7 @@ $pyiArgs = @(
     '--hidden-import', 'license_mgr',
     '--hidden-import', 'pack_crypto',
     '--hidden-import', 'pack_manager',
+    '--hidden-import', 'self_updater',
     '--hidden-import', 'math_engine',
     '--hidden-import', 'math_fmt',
     (Join-Path $Root 'desktop\desktop_main.py')
@@ -127,7 +128,7 @@ if (Test-Path (Join-Path $Root 'packs\pack_manifest.json')) {
     Copy-Item -Force (Join-Path $Root 'packs\pack_manifest.json') (Join-Path $OutPacks 'pack_manifest.json')
 }
 
-$AppVer = 'v1.1.8'
+$AppVer = 'v1.2.0'
 $readme = @"
 LearnBox · 离线学习工作台（Windows 绿色便携版 $AppVer）
 ============================================================
@@ -163,7 +164,11 @@ $ZipMB = [math]::Round((Get-Item $ZipPath).Length / 1MB, 1)
 
 $ExeSha  = (Get-FileHash -Path $ExePath -Algorithm SHA256).Hash.ToLower()
 $ZipSha  = (Get-FileHash -Path $ZipPath -Algorithm SHA256).Hash.ToLower()
+$ZipSize = (Get-Item $ZipPath).Length
 $PackSha = (Get-FileHash -Path (Join-Path $OutPacks 'pack_sh_8a_math.db') -Algorithm SHA256).Hash.ToLower()
+
+# 将最终 ZIP 的 SHA-256 与体积以纯 UTF-8（无 BOM）回写到 manifest.json（供客户端自动升级强校验！）
+& $VenvPy -c "import json, sys; from pathlib import Path; sha, sz = sys.argv[1], int(sys.argv[2]); [ (p.write_text(json.dumps({**d, 'app': {**d['app'], 'sha256': sha, 'size_bytes': sz}}, ensure_ascii=False, indent=2), encoding='utf-8')) for p in [Path(x) for x in sys.argv[3:]] if p.exists() and (d := json.loads(p.read_text(encoding='utf-8'))) ]" $ZipSha $ZipSize (Join-Path $Root 'packs\pack_manifest.json') (Join-Path $Root 'site\public\manifest.json') (Join-Path $OutPacks 'pack_manifest.json')
 
 $verifyTxt = @"
 LearnBox · 发版透明度与杀软白名单校验单（$AppVer）

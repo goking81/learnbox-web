@@ -7,7 +7,7 @@ const props = defineProps({
   license: Object,
   installedPacks: Object,
 })
-const emit = defineEmits(['close', 'updated'])
+const emit = defineEmits(['close', 'updated', 'open-update'])
 
 const codeInput = ref('')
 const busy = ref(false)
@@ -331,15 +331,22 @@ async function onImportPackFile(e) {
                   <li v-for="(c, i) in updateInfo.app_changelog" :key="i">{{ c }}</li>
                 </ul>
               </div>
-              <a
-                v-if="updateInfo.app_download_url"
-                :href="updateInfo.app_download_url"
-                target="_blank"
-                rel="noopener"
-                class="px-3 py-1.5 rounded-lg bg-[#1f6f54] text-white font-semibold hover:opacity-95 shrink-0"
-              >
-                前往下载新版 →
-              </a>
+              <div class="flex flex-wrap gap-2 shrink-0">
+                <button
+                  @click="emit('open-update', updateInfo)"
+                  class="px-3.5 py-1.5 rounded-lg bg-[#1f6f54] text-white font-semibold hover:opacity-95 cursor-pointer"
+                >
+                  🚀 一键原地升级并重启
+                </button>
+                <a
+                  v-if="updateInfo.app_download_url"
+                  :href="updateInfo.app_download_url"
+                  download
+                  class="px-3 py-1.5 rounded-lg border border-[#dfe6e1] bg-white text-[#607268] hover:border-[#1f6f54] hover:text-[#1f6f54]"
+                >
+                  手动下载
+                </a>
+              </div>
             </div>
             <div v-for="pu in updateInfo.pack_updates || []" :key="pu.pack_id" class="pt-2 border-t border-[#e6ece8] flex flex-wrap items-center justify-between gap-2">
               <div>

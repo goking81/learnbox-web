@@ -180,8 +180,9 @@ def main() -> int:
     url = f"http://127.0.0.1:{port}/"
     try:
         import webview
+        from self_updater import register_shutdown_callback
 
-        webview.create_window(
+        win = webview.create_window(
             title="LearnBox · 离线学习工作台",
             url=url,
             width=1360,
@@ -189,6 +190,16 @@ def main() -> int:
             min_size=(960, 640),
             text_select=True,
         )
+
+        def _graceful_shutdown():
+            _log("收到原地自升级指令，正在优雅关闭窗口并释放程序文件锁…")
+            try:
+                win.destroy()
+            except Exception:
+                pass
+            server.should_exit = True
+
+        register_shutdown_callback(_graceful_shutdown)
         webview.start(gui="edgechromium", debug=False)
     except Exception as exc:
         _log(f"WebView2 窗口异常，回退系统浏览器打开: {exc}")

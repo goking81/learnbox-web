@@ -50,6 +50,12 @@ from pack_manager import (
     get_installed_packs,
     sync_local_packs_on_startup,
 )
+from self_updater import (
+    apply_staged_app_update,
+    get_update_status,
+    start_app_download,
+    start_pack_hot_update,
+)
 
 app = FastAPI(title="LearnBox K12 学习工作台 API", version="1.0.0")
 app.add_middleware(
@@ -1268,6 +1274,37 @@ def api_license_deactivate():
 @app.get("/api/update/check")
 async def api_check_update():
     return await check_remote_updates()
+
+
+@app.get("/api/update/status")
+def api_update_status():
+    return get_update_status()
+
+
+class UpdateDownloadIn(BaseModel):
+    mode: str = "app"  # 'app' | 'pack'
+    download_url: str
+    target_version: str = ""
+    expected_sha256: str = ""
+    pack_id: str = ""
+
+
+@app.post("/api/update/download")
+def api_update_download(body: UpdateDownloadIn):
+    try:
+        if body.mode == "pack":
+            return start_pack_hot_update(body.pack_id, body.download_url, body.target_version, body.expected_sha256)
+        return start_app_download(body.download_url, body.target_version, body.expected_sha256)
+    except Exception as exc:
+        raise HTTPException(400, str(exc))
+
+
+@app.post("/api/update/apply")
+def api_update_apply():
+    try:
+        return apply_staged_app_update()
+    except Exception as exc:
+        raise HTTPException(400, str(exc))
 
 
 @app.post("/api/packs/import")

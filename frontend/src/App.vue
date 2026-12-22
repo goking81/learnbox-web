@@ -9,6 +9,7 @@ import MistakesView from './components/MistakesView.vue'
 import SettingsView from './components/SettingsView.vue'
 import UploadModal from './components/UploadModal.vue'
 import LicenseModal from './components/LicenseModal.vue'
+import UpdateModal from './components/UpdateModal.vue'
 
 const boot = ref(null)
 const studentId = ref(null)
@@ -20,8 +21,17 @@ const practiceQuery = ref('')
 const zoomUrl = ref('')
 const uploadOpen = ref(false)
 const licenseOpen = ref(false)
+const updateOpen = ref(false)
+const updateInfo = ref(null)
+const updateBannerDismissed = ref(false)
 const licenseVersion = ref(0)
 const mistakesRef = ref(null)
+
+const hasPendingUpdate = computed(() => {
+  const u = updateInfo.value
+  if (!u || !u.online) return false
+  return !!(u.app_update_available || (u.pack_updates && u.pack_updates.length))
+})
 
 const curStudent = computed(() => boot.value?.current_student || { id: 1, name: '大宝', avatar: '👧', region: '上海', textbook: '沪教版', grade_term: '八年级上', curriculum_key: 'sh-hujiao-8a' })
 
@@ -86,6 +96,35 @@ function onUploadDone() {
   mistakesRef.value?.reload?.()
 }
 
+function openUpdateFromLicense(info) {
+  licenseOpen.value = false
+  updateInfo.value = info
+  updateOpen.value = true
+}
+
+function dismissUpdate(ver) {
+  updateOpen.value = false
+  updateBannerDismissed.value = true
+  try {
+    if (ver) sessionStorage.setItem('lbx_dismiss_ver', String(ver))
+  } catch {}
+}
+
+async function silentCheckUpdateOnStartup() {
+  try {
+    const res = await api.checkUpdate()
+    if (res?.online && (res.app_update_available || (res.pack_updates || []).length)) {
+      const dismissed = sessionStorage.getItem('lbx_dismiss_ver') || ''
+      updateInfo.value = res
+      if (dismissed && dismissed === String(res.latest_app_version || '')) {
+        updateBannerDismissed.value = true
+      }
+    }
+  } catch {
+    // 离线或弱网静默忽略，绝不打扰学习
+  }
+}
+
 onMounted(async () => {
   const sp = new URLSearchParams(window.location.search)
   const qStu = parseInt(sp.get('student') || '', 10)
@@ -93,6 +132,9 @@ onMounted(async () => {
   if (sp.get('snap') === '1') {
     page.value = 'mistakes'
     uploadOpen.value = true
+  } else {
+    // 启动 2.5 秒后后台静默检测新版（离线静默跳过）
+    setTimeout(silentCheckUpdateOnStartup, 2500)
   }
 })
 </script>
@@ -233,6 +275,34 @@ onMounted(async () => {
         </button>
       </header>
 
+      <!-- 顶部温和更新提醒条（发现新版时浮现，绝不强制打断学习） -->
+      <div
+        v-if="hasPendingUpdate && !updateBannerDismissed"
+        class="no-print px-4 md:px-6 py-2 bg-[#e8f3ee] border-b border-[#bfe0d0] flex flex-wrap items-center justify-between gap-2 text-xs text-[#14533c]"
+      >
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="shrink-0">✨</span>
+          <span class="truncate">
+            <b>发现 LearnBox 新版本 v{{ updateInfo.latest_app_version }}</b>
+            <span class="hidden sm:inline text-[#1f6f54] ml-1.5">· 支持原目录一键无损升级重启，孩子错题与永久激活 100% 保留</span>
+          </span>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button
+            @click="updateOpen = true"
+            class="px-3 py-1 rounded-lg bg-[#1f6f54] text-white font-semibold hover:opacity-95 cursor-pointer"
+          >
+            查看更新并升级 →
+          </button>
+          <button
+            @click="dismissUpdate(updateInfo.latest_app_version)"
+            class="px-2 py-1 rounded-lg text-[#607268] hover:text-[#17261f] cursor-pointer"
+          >
+            本次忽略
+          </button>
+        </div>
+      </div>
+
       <!-- 手机端横向导航条 -->
       <div class="no-print md:hidden flex overflow-x-auto whitespace-nowrap gap-1.5 px-3 py-2 border-b border-[#dfe6e1] bg-white text-xs">
         <button @click="toggleStudent" class="px-2.5 py-1.5 rounded-lg border border-[#dfe6e1] bg-[#f9faf9]">
@@ -334,6 +404,16 @@ onMounted(async () => {
       :installed-packs="boot?.installed_packs"
       @close="licenseOpen = false"
       @updated="onLicenseUpdated"
+      @open-update="openUpdateFromLicense"
+    />
+
+    <!-- 绿色便携版双轨自动升级弹窗（带进度条 + SHA-256 校验 + 原地安全自替换） -->
+    <UpdateModal
+      :open="updateOpen"
+      :info="updateInfo"
+      @close="updateOpen = false"
+      @dismiss="dismissUpdate"
+      @reloaded="onLicenseUpdated(); updateOpen = false; updateBannerDismissed = true"
     />
   </div>
 </template>

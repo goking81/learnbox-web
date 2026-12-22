@@ -19,7 +19,7 @@ from typing import Any, Dict, List, Optional
 
 import httpx
 
-from config import APP_VERSION, BACKUPS_DIR, DB_PATH, PACKS_DIR, PACK_STATE_FILE, UPDATE_MANIFEST_URL
+from config import APP_VERSION, BACKUPS_DIR, DB_PATH, IS_FROZEN, PACKS_DIR, PACK_STATE_FILE, UPDATE_MANIFEST_URL
 from db import db_session, init_db
 
 
@@ -253,10 +253,13 @@ async def check_remote_updates() -> Dict[str, Any]:
     installed = get_installed_packs()
     result: Dict[str, Any] = {
         "online": False,
+        "is_desktop": IS_FROZEN,
         "app_version": APP_VERSION,
         "app_update_available": False,
         "latest_app_version": APP_VERSION,
         "app_download_url": "",
+        "app_sha256": "",
+        "app_size_bytes": 0,
         "app_changelog": [],
         "installed_packs": installed,
         "pack_updates": [],
@@ -302,6 +305,8 @@ async def check_remote_updates() -> Dict[str, Any]:
         latest_app = manifest.get("app", {}).get("latest_version", APP_VERSION)
         result["latest_app_version"] = latest_app
         result["app_download_url"] = manifest.get("app", {}).get("download_url", "")
+        result["app_sha256"] = manifest.get("app", {}).get("sha256", "")
+        result["app_size_bytes"] = int(manifest.get("app", {}).get("size_bytes") or 0)
         result["app_changelog"] = manifest.get("app", {}).get("changelog", [])
         result["app_update_available"] = _ver_tuple(latest_app) > _ver_tuple(APP_VERSION)
 
