@@ -30,7 +30,7 @@ const kpScrollBody = ref(null)
 const landingModelIdx = ref(0)
 const landingStep = ref(0)
 const landingMarks = reactive({})
-const landingDragCode = ref('M14') // 'M14' (将军饮马) | 'M07' (反比例面积法)
+const landingDragCode = ref('M14') // 'M14' (将军饮马) | 'M15_rotate' (旋转90°) | 'M15_fold' (矩形翻折)
 const demoDragCode = ref('M14')
 const mistakePhase = ref(2) // 默认展示 M001 真实实拍错题卡
 
@@ -316,10 +316,10 @@ onBeforeUnmount(() => {
                   </div>
                   <button @click="enterDemo('overview')" class="text-left px-2.5 py-1.5 rounded-lg bg-[#1f6f54] text-white text-[11px] font-semibold cursor-pointer">复习总览</button>
                   <button @click="enterDemo('handbook')" class="text-left px-2.5 py-1.5 rounded-lg text-[11px] text-[#3a4a42] hover:bg-[#f4f7f4] flex items-center justify-between cursor-pointer">
-                    <span>考点精讲</span><span class="text-[9px] px-1.5 py-0.5 rounded bg-[#f1f4f1] text-[#5a6b62]">41</span>
+                    <span>考点精讲</span><span class="text-[9px] px-1.5 py-0.5 rounded bg-[#f1f4f1] text-[#5a6b62]">35</span>
                   </button>
                   <button @click="enterDemo('onion')" class="text-left px-2.5 py-1.5 rounded-lg text-[11px] text-[#3a4a42] hover:bg-[#f4f7f4] flex items-center justify-between cursor-pointer">
-                    <span>压轴剥洋葱</span><span class="text-[9px] px-1.5 py-0.5 rounded bg-[#f1f4f1] text-[#5a6b62]">17</span>
+                    <span>压轴剥洋葱</span><span class="text-[9px] px-1.5 py-0.5 rounded bg-[#f1f4f1] text-[#5a6b62]">16</span>
                   </button>
                   <button @click="enterDemo('mistakes')" class="text-left px-2.5 py-1.5 rounded-lg text-[11px] text-[#3a4a42] hover:bg-[#f4f7f4] flex items-center justify-between cursor-pointer">
                     <span>错题攻克</span><span class="text-[9px] px-1.5 py-0.5 rounded bg-red-50 text-red-700 font-bold">11待通</span>
@@ -339,8 +339,8 @@ onBeforeUnmount(() => {
                   </div>
 
                   <div class="grid grid-cols-4 gap-2 text-left">
-                    <div class="bg-white rounded-lg border border-[#e4e8e3] p-2"><div class="text-[9px] text-[#5a6b62]">本学期考点</div><div class="text-sm font-extrabold text-[#1f6f54]">41 <span class="text-[10px] font-normal">个</span></div></div>
-                    <div class="bg-white rounded-lg border border-[#e4e8e3] p-2"><div class="text-[9px] text-[#5a6b62]">压轴模型</div><div class="text-sm font-extrabold text-[#1d4ed8]">17 <span class="text-[10px] font-normal">个</span></div></div>
+                    <div class="bg-white rounded-lg border border-[#e4e8e3] p-2"><div class="text-[9px] text-[#5a6b62]">新教材考点</div><div class="text-sm font-extrabold text-[#1f6f54]">35 <span class="text-[10px] font-normal">个</span></div></div>
+                    <div class="bg-white rounded-lg border border-[#e4e8e3] p-2"><div class="text-[9px] text-[#5a6b62]">压轴模型</div><div class="text-sm font-extrabold text-[#1d4ed8]">16 <span class="text-[10px] font-normal">个</span></div></div>
                     <div class="bg-white rounded-lg border border-[#e4e8e3] p-2"><div class="text-[9px] text-[#5a6b62]">题型样本</div><div class="text-sm font-extrabold text-[#b45309]">68 <span class="text-[10px] font-normal">套</span></div></div>
                     <div class="bg-white rounded-lg border border-[#e4e8e3] p-2"><div class="text-[9px] text-[#5a6b62]">错题攻克</div><div class="text-sm font-extrabold text-[#b91c1c]">11 <span class="text-[10px] font-normal">待通</span></div></div>
                   </div>
@@ -376,14 +376,14 @@ onBeforeUnmount(() => {
         <!-- 4 张核心指标卡 -->
         <div class="grid grid-cols-2 md:grid-cols-4 gap-3.5 text-left pt-2">
           <div class="bg-white/95 border border-[#e4e8e3] rounded-2xl p-5 shadow-[0_6px_20px_-14px_rgba(20,31,26,0.12)]">
-            <div class="text-2xl font-extrabold text-[#1f6f54]">41 个</div>
-            <div class="text-xs font-bold mt-1 text-[#141f1a]">本学期全考点精讲</div>
-            <div class="text-[11px] text-[#5a6b62] mt-0.5">8 块结构 + 学霸小抄</div>
+            <div class="text-2xl font-extrabold text-[#1f6f54]">35 个</div>
+            <div class="text-xs font-bold mt-1 text-[#141f1a]">新教材全册核心考点</div>
+            <div class="text-[11px] text-[#5a6b62] mt-0.5">19~22 章 8 块精讲 · 严贴课标</div>
           </div>
           <div class="bg-white/95 border border-[#e4e8e3] rounded-2xl p-5 shadow-[0_6px_20px_-14px_rgba(20,31,26,0.12)]">
-            <div class="text-2xl font-extrabold text-[#141f1a]">17 模型</div>
-            <div class="text-xs font-bold mt-1 text-[#141f1a]">压轴分步动态图解</div>
-            <div class="text-[11px] text-[#5a6b62] mt-0.5">0 相似 / 0 三角比 / 0 建系</div>
+            <div class="text-2xl font-extrabold text-[#141f1a]">16 模型</div>
+            <div class="text-xs font-bold mt-1 text-[#141f1a]">压轴可拖动动态图解</div>
+            <div class="text-[11px] text-[#5a6b62] mt-0.5">0 相似 / 0 坐标系 / 0 超纲</div>
           </div>
           <div class="bg-white/95 border border-[#e4e8e3] rounded-2xl p-5 shadow-[0_6px_20px_-14px_rgba(20,31,26,0.12)]">
             <div class="text-2xl font-extrabold text-[#141f1a]">30 天</div>
@@ -650,32 +650,39 @@ onBeforeUnmount(() => {
       </div>
     </section>
 
-    <!-- 02.5 旗舰互动演示：亲手拖动 SVG 动点，3 秒顿悟几何与函数本质 -->
+    <!-- 02.5 旗舰互动演示：100% 紧贴上海新教材八上第 22 章可拖动 SVG 实验 -->
     <section id="play-drag" class="max-w-6xl mx-auto px-4 md:px-6 py-12 space-y-6 w-full">
       <div class="flex flex-wrap items-end justify-between gap-4">
         <div class="max-w-3xl space-y-2.5">
           <div class="eyebrow text-sm text-[#1f6f54]">Interactive SVG Lab · Drag to Understand.</div>
           <h2 class="song-bold text-3xl md:text-[36px] leading-[1.3] tracking-tight text-[#141f1a] m-0">
-            告别<span class="line-through decoration-[#a61c3c]/60 decoration-2 text-[#8a9991] mx-1 font-normal">死背结论</span>，亲手<span class="text-[#a61c3c] mx-1">拖动动点</span>，3 秒看透<span class="song-italic text-[#1f6f54] ml-1">几何与函数本质</span>。
+            告别<span class="line-through decoration-[#a61c3c]/60 decoration-2 text-[#8a9991] mx-1 font-normal">死背结论</span>，亲手<span class="text-[#a61c3c] mx-1">拖动动点</span>，3 秒看透<span class="song-italic text-[#1f6f54] ml-1">几何压轴本质</span>。
           </h2>
           <p class="text-sm text-[#5a6b62] leading-relaxed m-0">
-            无需安装任何画板插件，直接按住图中红点 <b class="text-[#141f1a]">P</b> 拖动（支持电脑鼠标与手机触屏），亲自验证「将军饮马最短路径」与「反比例函数矩形面积恒定」：
+            100% 紧扣上海新教材八上第 22 章，无需安装画板插件——直接按住图中红点拖动（电脑鼠标与手机触屏通用），亲手验证「将军饮马最短路径」与「直角三角形 90° 旋转/折叠不变量」：
           </p>
         </div>
         <div class="flex flex-wrap gap-2">
           <button
             @click="landingDragCode = 'M14'"
-            class="text-xs px-4 py-2 rounded-xl border cursor-pointer transition"
+            class="text-xs px-3.5 py-2 rounded-xl border cursor-pointer transition"
             :class="landingDragCode === 'M14' ? 'bg-[#1f6f54] text-white border-[#1f6f54] font-bold shadow-xs' : 'bg-white border-[#e4e8e3] text-[#141f1a] hover:border-[#1f6f54] font-medium'"
           >
-            ① 几何最值 · 将军饮马（拖点 P）
+            ① 将军饮马（拖点 P 找最短路）
           </button>
           <button
-            @click="landingDragCode = 'M07'"
-            class="text-xs px-4 py-2 rounded-xl border cursor-pointer transition"
-            :class="landingDragCode === 'M07' ? 'bg-[#1f6f54] text-white border-[#1f6f54] font-bold shadow-xs' : 'bg-white border-[#e4e8e3] text-[#141f1a] hover:border-[#1f6f54] font-medium'"
+            @click="landingDragCode = 'M15_rotate'"
+            class="text-xs px-3.5 py-2 rounded-xl border cursor-pointer transition"
+            :class="landingDragCode === 'M15_rotate' ? 'bg-[#1f6f54] text-white border-[#1f6f54] font-bold shadow-xs' : 'bg-white border-[#e4e8e3] text-[#141f1a] hover:border-[#1f6f54] font-medium'"
           >
-            ② 函数图像 · 反比例面积法（拖点 P）
+            ② 旋转 90°（拖点 E 看 F 轨迹）
+          </button>
+          <button
+            @click="landingDragCode = 'M15_fold'"
+            class="text-xs px-3.5 py-2 rounded-xl border cursor-pointer transition"
+            :class="landingDragCode === 'M15_fold' ? 'bg-[#1f6f54] text-white border-[#1f6f54] font-bold shadow-xs' : 'bg-white border-[#e4e8e3] text-[#141f1a] hover:border-[#1f6f54] font-medium'"
+          >
+            ③ 矩形折叠（0°→180° 翻折）
           </button>
         </div>
       </div>
@@ -683,12 +690,12 @@ onBeforeUnmount(() => {
       <div class="bg-white border border-[#e4e8e3] rounded-3xl p-5 md:p-7 shadow-[0_18px_48px_-26px_rgba(20,31,26,0.2)] space-y-4">
         <InteractiveModelLab :model-code="landingDragCode" />
         <div class="pt-3 border-t border-[#edf0ec] flex flex-wrap items-center justify-between gap-3 text-xs text-[#5a6b62]">
-          <span>✨ 桌面离线完整版内置 <b class="text-[#141f1a]">10 个互动压轴模型</b>（另含折叠翻折、90° 旋转拖点、三条基本轨迹描点留痕等），纯离线丝滑拖动。</span>
+          <span>✨ 桌面离线完整版将可拖动图解<b class="text-[#141f1a]">直接内嵌到对应压轴例题中</b>（共 16 大压轴模型 48 道全对板带图题），纯离线丝滑拖动。</span>
           <button
             @click="modalType = 'download'"
             class="text-[#1f6f54] font-bold hover:underline cursor-pointer shrink-0"
           >
-            下载离线客户端体验全部模型 →
+            国内高速直连下载客户端 →
           </button>
         </div>
       </div>
@@ -942,7 +949,7 @@ onBeforeUnmount(() => {
               <span class="text-xs text-white/75">无订阅续费 · 正式定价即将公布</span>
             </div>
             <ul class="space-y-2.5 text-xs md:text-sm text-white/90 list-none pl-0 m-0">
-              <li>✓ <b>解锁对应学期完整知识图谱</b>：41 考点 8 块精讲 + 17 压轴分步动图 + 高频真题题型演练</li>
+              <li>✓ <b>解锁对应学期完整知识图谱</b>：35 个新教材考点 8 块精讲 + 16 大压轴可拖动动图（48 道全对板题型）</li>
               <li>✓ <b>一次买断，反复学习</b>：同一学期离线永久可用，不按月按年重复扣费</li>
               <li>✓ 无限次手机扫码拍卷 + BYOK 自配 AI 错题诊断与同考法配题 + A4 空白卷打印</li>
               <li>✓ 1 枚激活码绑 2 台电脑（同 Wi-Fi 手机/iPad 免费连），支持 30 天纯离线，换机自动释放名额</li>
@@ -1045,7 +1052,7 @@ onBeforeUnmount(() => {
         <div class="mt-auto p-3.5 border-t border-[#edf0ec] space-y-2 hidden md:block">
           <div class="p-3 rounded-2xl bg-[#eef6f2] border border-[#cde6da] text-[11px] text-[#141f1a] space-y-1.5">
             <div class="font-bold text-[#1f6f54]">体验完觉得顺手？</div>
-            <div class="text-[#3a4a42] leading-relaxed">桌面版离线解锁全册 41 考点、17 压轴模型与手机扫码拍卷。</div>
+            <div class="text-[#3a4a42] leading-relaxed">桌面版离线解锁全册 35 个新教材考点、16 个压轴模型与手机扫码拍卷。</div>
             <button @click="exitDemo('pricing')" class="w-full py-2 rounded-xl bg-[#1f6f54] hover:bg-[#175741] text-white font-bold text-xs mt-1 cursor-pointer">了解桌面完整版 →</button>
           </div>
           <button @click="exitDemo()" class="w-full text-center text-xs text-[#5a6b62] hover:text-[#141f1a] py-1 cursor-pointer">← 返回产品介绍页</button>
@@ -1080,8 +1087,8 @@ onBeforeUnmount(() => {
             </div>
 
             <div class="grid grid-cols-2 md:grid-cols-4 gap-3.5">
-              <div class="bg-white rounded-2xl border border-[#e4e8e3] p-4"><div class="text-xs text-[#5a6b62]">精选必考体验</div><div class="text-2xl font-extrabold text-[#1f6f54] mt-1">{{ masteredCount }} / 4 <span class="text-xs font-normal text-[#5a6b62]">已掌握</span></div><div class="text-[11px] text-[#5a6b62] mt-0.5">完整离线版含 41 个</div></div>
-              <div class="bg-white rounded-2xl border border-[#e4e8e3] p-4"><div class="text-xs text-[#5a6b62]">五步剥洋葱模型</div><div class="text-2xl font-extrabold text-[#1d4ed8] mt-1">3 <span class="text-xs font-normal text-[#5a6b62]">个可操作</span></div><div class="text-[11px] text-[#5a6b62] mt-0.5">完整离线版含 17 模型</div></div>
+              <div class="bg-white rounded-2xl border border-[#e4e8e3] p-4"><div class="text-xs text-[#5a6b62]">精选必考体验</div><div class="text-2xl font-extrabold text-[#1f6f54] mt-1">{{ masteredCount }} / 4 <span class="text-xs font-normal text-[#5a6b62]">已掌握</span></div><div class="text-[11px] text-[#5a6b62] mt-0.5">完整离线版含 35 个新教材考点</div></div>
+              <div class="bg-white rounded-2xl border border-[#e4e8e3] p-4"><div class="text-xs text-[#5a6b62]">五步剥洋葱模型</div><div class="text-2xl font-extrabold text-[#1d4ed8] mt-1">3 <span class="text-xs font-normal text-[#5a6b62]">个可操作</span></div><div class="text-[11px] text-[#5a6b62] mt-0.5">完整离线版含 16 模型 48 题</div></div>
               <div class="bg-white rounded-2xl border border-[#e4e8e3] p-4"><div class="text-xs text-[#5a6b62]">真实实拍错题通关</div><div class="text-2xl font-extrabold mt-1" :class="remainingMistakes === 0 ? 'text-emerald-600' : 'text-red-600'">{{ clearedCount }} / 2 <span class="text-xs font-normal text-[#5a6b62]">已通关</span></div><div class="text-[11px] text-[#5a6b62] mt-0.5">3 题全对即自动通关</div></div>
               <div class="bg-white rounded-2xl border border-[#e4e8e3] p-4"><div class="text-xs text-[#5a6b62]">课内零超纲护栏</div><div class="text-2xl font-extrabold text-[#141f1a] mt-1">100%</div><div class="text-[11px] text-[#5a6b62] mt-0.5">0 相似 / 0 三角比 / 0 建系</div></div>
             </div>
@@ -1116,7 +1123,7 @@ onBeforeUnmount(() => {
                     <button
                       v-for="n in g[1]"
                       :key="n"
-                      @click="openLock(`考点「${n}」位于完整离线工作台（共 41 个考点精讲 + 68 套上海期末题型统计驱动）。`)"
+                      @click="openLock(`考点「${n}」位于完整离线工作台（共 35 个上海新教材八上考点精讲 + 68 套期末题型统计驱动）。`)"
                       class="px-2.5 py-1 rounded-lg bg-[#f4f6f4] border border-[#e4e8e3] text-[11px] text-[#7a8b82] hover:border-[#94a3b8] cursor-pointer"
                     >
                       🔒 {{ n }}
@@ -1336,14 +1343,21 @@ onBeforeUnmount(() => {
                 class="px-3.5 py-2 rounded-xl text-xs border cursor-pointer transition"
                 :class="demoDragCode === 'M14' ? 'bg-[#1f6f54] text-white border-[#1f6f54] font-bold' : 'bg-white border-[#e4e8e3] hover:border-[#1f6f54]'"
               >
-                ① 几何最值 · 将军饮马（拖动动点 P）
+                ① 将军饮马（拖动河岸动点 P）
               </button>
               <button
-                @click="demoDragCode = 'M07'"
+                @click="demoDragCode = 'M15_rotate'"
                 class="px-3.5 py-2 rounded-xl text-xs border cursor-pointer transition"
-                :class="demoDragCode === 'M07' ? 'bg-[#1f6f54] text-white border-[#1f6f54] font-bold' : 'bg-white border-[#e4e8e3] hover:border-[#1f6f54]'"
+                :class="demoDragCode === 'M15_rotate' ? 'bg-[#1f6f54] text-white border-[#1f6f54] font-bold' : 'bg-white border-[#e4e8e3] hover:border-[#1f6f54]'"
               >
-                ② 函数图像 · 反比例面积法（沿双曲线拖点 P）
+                ② 旋转 90°（沿斜边拖点 E 看 F）
+              </button>
+              <button
+                @click="demoDragCode = 'M15_fold'"
+                class="px-3.5 py-2 rounded-xl text-xs border cursor-pointer transition"
+                :class="demoDragCode === 'M15_fold' ? 'bg-[#1f6f54] text-white border-[#1f6f54] font-bold' : 'bg-white border-[#e4e8e3] hover:border-[#1f6f54]'"
+              >
+                ③ 矩形翻折（0°→180° 演示）
               </button>
             </div>
             <div class="bg-white border border-[#e4e8e3] rounded-3xl p-5 md:p-6">
@@ -1470,19 +1484,34 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <div v-else-if="modalType === 'download'" class="space-y-3 text-xs leading-relaxed">
-        <div class="p-3.5 rounded-2xl bg-[#eef6f2] text-[#1f6f54] font-semibold">Windows 10/11 64 位绿色便携版（约 29 MB · 解压即双击 LearnBox.exe，免安装免配环境）</div>
-        <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950"><b>首次运行提示：</b>独立开发者早期版本如遇 Windows SmartScreen 蓝色提示，点「更多信息」→「仍要运行」即可（发布页附完整 SHA-256 校验值）。</div>
-        <div class="grid grid-cols-2 gap-2.5">
-          <button @click="enterDemo('overview')" class="py-2.5 rounded-xl border border-[#1f6f54] text-[#1f6f54] font-bold cursor-pointer">先在线体验工作台</button>
+      <div v-else-if="modalType === 'download'" class="space-y-3.5 text-xs leading-relaxed">
+        <div class="p-3.5 rounded-2xl bg-[#eef6f2] text-[#1f6f54] font-semibold">
+          Windows 10/11 64 位绿色便携版（约 28.9 MB · 解压即双击 LearnBox.exe，免安装免配环境）
+        </div>
+        <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950">
+          <b>首次运行提示：</b>独立开发者早期版本如遇 Windows SmartScreen 蓝色提示，点「更多信息」→「仍要运行」即可；所有错题与进度均保存在解压目录 <code class="px-1 rounded bg-white">user_data/</code>。
+        </div>
+        <div class="flex flex-col gap-2">
           <a
-            href="https://github.com/goking81/learnbox-web/releases"
-            target="_blank"
-            rel="noopener"
-            class="py-2.5 rounded-xl bg-[#1f6f54] text-white font-bold text-center hover:bg-[#175741] transition"
+            href="https://auth.learnbox.cc/download/LearnBox-win64.zip"
+            download
+            class="w-full py-3 rounded-xl bg-[#1f6f54] text-white font-bold text-center text-sm hover:bg-[#175741] shadow-sm transition"
           >
-            前往下载绿色版 →
+            ⬇ 立即直接下载绿色版（国内高速直连 · 无需翻墙）
           </a>
+          <div class="grid grid-cols-2 gap-2">
+            <button @click="enterDemo('overview')" class="py-2 rounded-xl border border-[#1f6f54] text-[#1f6f54] font-semibold cursor-pointer hover:bg-[#eef6f2]">
+              先在线体验工作台
+            </button>
+            <a
+              href="https://github.com/goking81/learnbox-web/releases"
+              target="_blank"
+              rel="noopener"
+              class="py-2 rounded-xl border border-[#e4e8e3] text-[#5a6b62] text-center hover:border-[#141f1a] hover:text-[#141f1a] transition"
+            >
+              查看 SHA-256 校验与源码 ↗
+            </a>
+          </div>
         </div>
       </div>
 

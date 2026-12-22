@@ -118,7 +118,7 @@ onMounted(loadList)
     </div>
 
     <div v-if="!list.length && !loading" class="bg-white border border-[#dfe6e1] rounded-2xl p-10 text-center text-sm text-[#607268]">
-      当前学段（{{ curriculumKey }}）的知识点精讲尚未迁入，请切换至「八年级上」查看完整 41 个数学考点。
+      当前学段（{{ curriculumKey }}）的知识点精讲尚未迁入，请切换至「八年级上」查看完整 {{ list.length || 35 }} 个新教材数学考点。
     </div>
 
     <div
@@ -222,7 +222,7 @@ onMounted(loadList)
             <div class="text-3xl">🔒</div>
             <div class="text-base font-bold text-[#17261f]">「{{ detail.kp }} {{ detail.name }}」为完整版考点内容</div>
             <p class="text-xs text-[#607268] max-w-md mx-auto leading-relaxed">
-              免费体验版已完整开放 4 大高频必考考点（21.5 / 22.1 / 20.7 / 22.8）与 2 个互动压轴模型，让您亲手体验这套「拆解真题 → 定位断层 → 同类检验」闭环。激活完整版后即可离线解锁全部 41 个考点精讲与 17 个压轴模型。
+              免费体验版已完整开放 4 大高频必考考点（21.5 / 22.1 / 20.7 / 22.8）与 2 个互动压轴模型，让您亲手体验这套「拆解真题 → 定位断层 → 同类检验」闭环。激活完整版后即可离线解锁全部 {{ list.length || 35 }} 个新教材八上考点精讲与 16 个压轴模型。
             </p>
             <div class="pt-1 flex flex-wrap justify-center gap-2">
               <button

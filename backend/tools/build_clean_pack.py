@@ -25,7 +25,13 @@ if str(BACKEND_DIR) not in sys.path:
 
 from license_mgr import FREE_KPS, FREE_MODEL_LIMIT
 from pack_crypto import encrypt_field, is_encrypted
-from model_examples_51 import MODEL_EXAMPLES_51
+from model_examples_51 import (
+    EXCLUDED_KPS,
+    EXCLUDED_MODELS,
+    MODEL_EXAMPLES_51,
+    MODEL_META_FIXES,
+    MODEL_SOLUTIONS_OVERRIDE,
+)
 
 SRC_DB = ROOT_DIR / "data" / "learnbox.db"
 SAMPLE_20_JSON = Path(__file__).resolve().parent / "sample_20_verified.json"
@@ -114,7 +120,7 @@ def _load_pack_key(scope: str = "sh-hujiao-8a") -> str:
     return k
 
 
-def build_pack(version: str = "1.1.3") -> None:
+def build_pack(version: str = "1.1.4") -> None:
     if not SRC_DB.exists():
         raise FileNotFoundError(f"未找到源数据库：{SRC_DB}")
     if not SAMPLE_20_JSON.exists():
@@ -137,15 +143,20 @@ def build_pack(version: str = "1.1.3") -> None:
     enc_q_cnt = 0
 
     try:
-        # 1. 导出 41 个完整考点（免费 4 考点明文；其余 37 考点正文 AES-256-GCM 加密，仅保留目录与一句话预览）
-        kps = src.execute(
-            "SELECT * FROM knowledge_points WHERE curriculum_key='sh-hujiao-8a' ORDER BY sort_order"
-        ).fetchall()
+        # 1. 导出上海新教材八上 4 章 35 个纯正考点（剔除旧教材跨册 X1~X6；免费 4 考点明文，其余 31 考点 AES-256-GCM 加密）
+        kps = [
+            k for k in src.execute(
+                "SELECT * FROM knowledge_points WHERE curriculum_key='sh-hujiao-8a' ORDER BY sort_order"
+            ).fetchall()
+            if k["kp"] not in EXCLUDED_KPS
+        ]
+        assert len(kps) == 35, f"新教材八上纯正考点数应为 35，实际 {len(kps)}"
         for k in kps:
             is_free = k["kp"] in FREE_KPS
             def _e(val: str) -> str:
                 return val if is_free else encrypt_field(val, pack_key)
 
+            theory_txt = (k["theory"] or "").replace("只能说明形状相同（相似），大小不一定相同", "只能说明形状相同，大小不一定相等")
             if not is_free:
                 enc_kp_cnt += 1
             dst.execute(
@@ -156,20 +167,25 @@ def build_pack(version: str = "1.1.3") -> None:
                 (
                     k["curriculum_key"], k["subject"], k["kp"], k["chapter"], k["name"],
                     k["covers"], k["q_count"], k["level"], k["one_liner"],
-                    _e(k["theory"]), _e(k["formulas"]), _e(k["pitfalls"]),
+                    _e(theory_txt), _e(k["formulas"]), _e(k["pitfalls"]),
                     _e(k["exam_freq"]), _e(k["ask_style"]), _e(k["solve_order"]),
                     _e(k["mindset"]), _e(k["raw_fill"]), k["sort_order"],
                 ),
             )
 
-        # 2. 导出 17 个压轴模型（前 2 个带互动 SVG 模型明文开放体验；其余 15 个模型正文+SVG+51题题干/配图/解析 AES-256-GCM 加密）
-        models = src.execute(
-            "SELECT * FROM yazhou_models WHERE curriculum_key='sh-hujiao-8a' ORDER BY sort_order"
-        ).fetchall()
+        # 2. 导出上海新教材八上 16 个纯正压轴模型（剔除旧教材函数 M07；全部 48 题严格对板 + 零超纲 + 内嵌可拖动 lab 标记）
+        models = [
+            m for m in src.execute(
+                "SELECT * FROM yazhou_models WHERE curriculum_key='sh-hujiao-8a' ORDER BY sort_order"
+            ).fetchall()
+            if m["code"] not in EXCLUDED_MODELS
+        ]
+        assert len(models) == 16, f"新教材八上压轴模型数应为 16，实际 {len(models)}"
         free_viz_seen = 0
         total_model_ex = 0
         svg_model_ex = 0
         for idx, m in enumerate(models):
+            code = m["code"]
             raw_viz = m["viz_json"] or ""
             has_viz = bool(raw_viz and raw_viz != "null")
             if has_viz and free_viz_seen < FREE_MODEL_LIMIT:
@@ -179,32 +195,60 @@ def build_pack(version: str = "1.1.3") -> None:
                 is_free_m = False
 
             raw_ex = json.loads(m["examples_json"] or "[]")
-            ex_bank = MODEL_EXAMPLES_51.get(m["code"], [])
-            assert len(ex_bank) == len(raw_ex), (
-                f"模型 {m['code']} 例题数不匹配：题干库 {len(ex_bank)} 条，源库 {len(raw_ex)} 条"
-            )
+            ex_bank = MODEL_EXAMPLES_51.get(code, [])
+            assert len(ex_bank) == 3, f"模型 {code} 题干库应为 3 题，实际 {len(ex_bank)}"
             clean_ex = []
-            for ex_i, ex in enumerate(raw_ex):
-                spec = ex_bank[ex_i]
+            for ex_i, spec in enumerate(ex_bank):
+                base_meta = raw_ex[ex_i] if ex_i < len(raw_ex) else {}
                 stem_txt = (spec.get("stem") or "").strip()
                 svg_txt = (spec.get("svg") or "").strip()
-                assert stem_txt, f"安全/质量断言失败：模型 {m['code']} 第 {ex_i+1} 题缺少题干！"
+                lab_code = (spec.get("lab") or "").strip()
+                assert stem_txt, f"安全/质量断言失败：模型 {code} 第 {ex_i+1} 题缺少题干！"
+                assert "√" not in svg_txt, f"质量断言失败：模型 {code} 第 {ex_i+1} 题 SVG 含裸根号！"
                 total_model_ex += 1
                 if svg_txt:
                     svg_model_ex += 1
-                clean_ex.append(
-                    {
-                        "year": ex.get("year", "2025"),
-                        "exam": "上海某区八上期末题型模拟",
-                        "sec": ex.get("sec", "解答题"),
-                        "num": ex.get("num", ""),
-                        "stem": stem_txt,
-                        "svg": svg_txt,
-                        "images": [],  # 0 第三方原卷扫描截图
-                    }
-                )
+                item_ex = {
+                    "year": base_meta.get("year", "2025"),
+                    "exam": "上海某区八上期末题型模拟",
+                    "sec": base_meta.get("sec", "解答题"),
+                    "num": base_meta.get("num", 25 + ex_i),
+                    "stem": stem_txt,
+                    "svg": svg_txt,
+                    "images": [],  # 0 第三方原卷扫描截图
+                }
+                if lab_code:
+                    item_ex["lab"] = lab_code
+                clean_ex.append(item_ex)
             clean_ex_str = json.dumps(clean_ex, ensure_ascii=False)
-            sol_str = m["solutions_json"] or "{}"
+
+            sol_obj = json.loads(m["solutions_json"] or "{}")
+            ov = MODEL_SOLUTIONS_OVERRIDE.get(code)
+            if ov:
+                if "_override_prac_1" in ov:
+                    pracs = list(sol_obj.get("prac") or [])
+                    while len(pracs) < 2:
+                        pracs.append({})
+                    pracs[1] = ov["_override_prac_1"]
+                    sol_obj["prac"] = pracs
+                else:
+                    sol_obj = ov
+            sol_str = json.dumps(sol_obj, ensure_ascii=False)
+
+            fixes = MODEL_META_FIXES.get(code, {})
+            m_name = fixes.get("name", m["name"])
+            m_see = fixes.get("see", m["see"])
+            m_cond = fixes.get("cond", m["cond"])
+            m_infer = fixes.get("infer", m["infer"])
+            m_chain = fixes.get("chain", m["chain"])
+            m_like = fixes.get("like_txt", m["like_txt"])
+            m_tip = fixes.get("tip", m["tip"])
+            m_start = fixes.get("start_txt", m["start_txt"])
+
+            # 新教材八上净零超纲断言（严禁出现反比例/正比例/坐标系/象限/函数/相似）
+            audit_blob = " ".join([m_name, m_see, m_cond, m_infer, m_chain, m_like, m_tip, m_start, clean_ex_str, sol_str])
+            for banned in ("反比例", "正比例", "坐标系", "象限", "双曲线", "函数", "解析式", "相似"):
+                assert banned not in audit_blob, f"课纲红线断言失败：模型 {code} 含非八上新教材词「{banned}」！"
 
             def _em(val: str) -> str:
                 return val if is_free_m else encrypt_field(val, pack_key)
@@ -218,10 +262,10 @@ def build_pack(version: str = "1.1.3") -> None:
                  chain, like_txt, tip, start_txt, viz_json, examples_json, solutions_json)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
-                    m["code"], m["curriculum_key"], m["subject"], m["sort_order"], m["name"],
-                    m["grp"], m["see"],
-                    _em(m["cond"]), _em(m["infer"]), _em(m["chain"]),
-                    _em(m["like_txt"]), _em(m["tip"]), _em(m["start_txt"]),
+                    code, m["curriculum_key"], m["subject"], m["sort_order"], m_name,
+                    m["grp"], m_see,
+                    _em(m_cond), _em(m_infer), _em(m_chain),
+                    _em(m_like), _em(m_tip), _em(m_start),
                     _em(raw_viz) if raw_viz else None,
                     _em(clean_ex_str), _em(sol_str),
                 ),
@@ -279,7 +323,7 @@ def build_pack(version: str = "1.1.3") -> None:
             if kp_code not in FREE_KPS and st:
                 assert is_encrypted(st), f"安全断言失败：付费母题 {qid} 未加密！"
 
-        assert total_model_ex == 51, f"质量断言失败：期望 51 道压轴例题，实际 {total_model_ex}"
+        assert total_model_ex == 48, f"质量断言失败：期望 48 道新教材八上压轴例题，实际 {total_model_ex}"
 
     finally:
         src.close()
@@ -289,21 +333,21 @@ def build_pack(version: str = "1.1.3") -> None:
     manifest = {
         "app": {
             "latest_version": version,
-            "download_url": f"https://github.com/goking81/learnbox-web/releases/tag/v{version}",
+            "download_url": "https://auth.learnbox.cc/download/LearnBox-win64.zip",
             "changelog": [
-                "v1.1.3 新增 4 大可自由拖动动点 SVG 几何与函数实验室（将军饮马、反比例面积法、三条基本轨迹、折叠与90°旋转）",
-                "在线更新检测放宽至 12 秒超时并自动重试，清晰区分超时与离线提示",
-                "完整保留 41 考点、17 模型 51 道完整带图例题与 20 道五步剥洋葱重构母题",
+                "v1.1.4 100% 对齐上海新教材沪教版八上四章（35 考点 + 16 压轴模型 48 道全对板带图例题，彻底移除旧教材函数/坐标系）",
+                "可拖动 SVG 动图直接内嵌至对应例题卡片（将军饮马、旋转 90°、矩形翻折、圆与中垂线轨迹），告别上下割裂",
+                "新增国内免 GitHub 高速直连下载通道，一键直接保存绿色压缩包",
             ],
         },
         "packs": [
             {
                 "pack_id": "pack_sh_8a_math",
-                "title": "上海沪教版八年级上数学资料包（混合加密版）",
+                "title": "上海新教材沪教版八年级上数学资料包（混合加密版）",
                 "version": version,
                 "sha256": h,
-                "url": f"https://github.com/goking81/learnbox-web/releases/tag/v{version}",
-                "notes": "41 考点 + 17 压轴模型（51 道完整带图例题）+ 20 道 SymPy 验算五步剥洋葱重构母题",
+                "url": "https://auth.learnbox.cc/download/LearnBox-win64.zip",
+                "notes": "35 纯正八上新教材考点 + 16 压轴模型（48 道全对板带图/可拖动例题）+ 20 道 SymPy 验算五步剥洋葱重构母题",
             }
         ],
     }
@@ -313,9 +357,9 @@ def build_pack(version: str = "1.1.3") -> None:
     SITE_MANIFEST.write_text(manifest_text, encoding="utf-8")
     print(f"✅ 混合加密合规资料包已生成：{OUT_PACK} ({OUT_PACK.stat().st_size} bytes)")
     print(
-        f"   加密分块统计：{enc_kp_cnt}/41 付费考点已加密 | {enc_model_cnt}/17 付费模型已加密（{total_model_ex}/51 例题完整题干，{svg_model_ex} 幅精确 SVG 图） | {enc_q_cnt}/{len(sample_20)} 付费母题已加密"
+        f"   加密分块统计：{enc_kp_cnt}/35 付费考点已加密 | {enc_model_cnt}/16 付费模型已加密（{total_model_ex}/48 全对板例题，{svg_model_ex} 幅精确 SVG 图） | {enc_q_cnt}/{len(sample_20)} 付费母题已加密"
     )
-    print(f"   SHA256={h[:16]}… | 已同步更新 {SITE_MANIFEST} | 0 第三方扫描图 | 0 明文付费内容泄漏")
+    print(f"   SHA256={h[:16]}… | 已同步更新 {SITE_MANIFEST} | 0 第三方扫描图 | 0 非八上超纲词 | 0 明文付费内容泄漏")
 
 
 if __name__ == "__main__":

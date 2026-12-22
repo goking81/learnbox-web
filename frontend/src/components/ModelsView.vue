@@ -4,7 +4,7 @@ import { api } from '../api'
 import { renderMathHtml } from '../utils/mathFmt'
 import InteractiveModelLab from './InteractiveModelLab.vue'
 
-const DRAGGABLE_CODES = new Set(['M14', 'M07', 'M16', 'M15'])
+const DRAGGABLE_CODES = new Set(['M14', 'M16', 'M15'])
 
 const props = defineProps({
   curriculumKey: String,
@@ -15,10 +15,10 @@ const models = ref([])
 const activeCode = ref('')
 const vizStep = ref(1)
 const svgWrap = ref(null)
-const vizTab = ref('drag') // 'drag' | 'step' (当模型同时支持可拖动实验与分步图解时)
 
 const current = computed(() => models.value.find((m) => m.code === activeCode.value) || models.value[0] || null)
-const hasDragLab = computed(() => !!(current.value && !current.value.locked && DRAGGABLE_CODES.has(current.value.code)))
+// 若该模型已把专属可拖动实验直接内嵌至下方例题卡片（M15），顶部不再重复堆叠同类动图
+const showTopViz = computed(() => !!(current.value?.viz && !current.value.locked && current.value.code !== 'M15'))
 
 async function load() {
   const res = await api.listModels(props.curriculumKey)
@@ -35,7 +35,6 @@ async function load() {
 function selectModel(code) {
   activeCode.value = code
   vizStep.value = 1
-  vizTab.value = DRAGGABLE_CODES.has(code) ? 'drag' : 'step'
   nextTick(syncSvgStages)
 }
 
@@ -66,11 +65,11 @@ onMounted(load)
   <div class="max-w-[1440px] mx-auto space-y-4">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div>
-        <h2 class="text-lg font-bold">压轴题专项突破 · 17 大高频模型（51 道真题）</h2>
-        <p class="text-xs text-[#607268] mt-0.5">全部采用上海八上已学工具讲解（全等/勾股/面积法/等腰/方程），0 超纲</p>
+        <h2 class="text-lg font-bold">压轴题专项突破 · {{ models.length || 16 }} 大高频模型（{{ (models.length || 16) * 3 }} 道全对板题型）</h2>
+        <p class="text-xs text-[#607268] mt-0.5">100% 对齐上海新教材沪教版八上四章（19 实数 / 20 二次根式 / 21 一元二次方程 / 22 直角三角形），0 超纲</p>
       </div>
       <span class="text-xs px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">
-        🛡 51/51 题零超纲认证
+        🛡 {{ (models.length || 16) * 3 }}/{{ (models.length || 16) * 3 }} 题新教材零超纲认证
       </span>
     </div>
 
@@ -81,7 +80,7 @@ onMounted(load)
     <div v-else class="grid lg:grid-cols-[270px_1fr] gap-4 items-start">
       <!-- 左侧 17 模型导航 -->
       <div class="bg-white border border-[#dfe6e1] rounded-2xl p-3 lg:sticky lg:top-4 max-h-[80vh] overflow-y-auto space-y-1.5">
-        <div class="text-xs font-bold text-[#607268] px-2 pb-1.5 border-b border-[#e6ece8]">17 个核心压轴模型</div>
+        <div class="text-xs font-bold text-[#607268] px-2 pb-1.5 border-b border-[#e6ece8]">{{ models.length }} 个核心压轴模型</div>
         <button
           v-for="m in models"
           :key="m.code"
@@ -118,13 +117,13 @@ onMounted(load)
               <div class="text-3xl">🔒</div>
               <div class="text-base font-bold text-[#17261f]">「{{ current.code }} {{ current.name }}」为完整版压轴模型</div>
               <p class="text-xs text-[#607268] max-w-md mx-auto leading-relaxed">
-                免费体验版已开放 2 个带互动分步图解的经典几何压轴模型。激活完整版后即可离线解锁全部 17 个八上高频压轴模型与 51 道零超纲分步详解。
+                免费体验版已开放 2 个经典几何压轴模型。激活完整版后即可离线解锁全部 {{ models.length }} 个上海新教材八上高频压轴模型与 {{ models.length * 3 }} 道零超纲分步详解。
               </p>
               <button
                 @click="emit('open-license')"
                 class="px-5 py-2.5 rounded-xl bg-[#1f6f54] text-white text-xs font-semibold shadow-xs hover:opacity-95 cursor-pointer"
               >
-                🔑 输入激活码解锁全部 17 模型 →
+                🔑 输入激活码解锁全部 {{ models.length }} 模型 →
               </button>
             </div>
           </div>
@@ -160,86 +159,62 @@ onMounted(load)
           </template>
         </div>
 
-        <!-- 可拖动 SVG 交互实验室 + 分步画辅助线图解 -->
-        <div v-if="hasDragLab || current.viz" class="bg-white border border-blue-200 rounded-2xl p-5 space-y-4">
-          <div v-if="hasDragLab && current.viz" class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#e6ece8]">
-            <div class="inline-flex rounded-xl border border-[#dfe6e1] bg-[#f9faf9] p-0.5 text-xs">
-              <button
-                @click="vizTab = 'drag'"
-                class="px-3 py-1 rounded-lg transition cursor-pointer"
-                :class="vizTab === 'drag' ? 'bg-[#1f6f54] text-white font-semibold shadow-xs' : 'text-[#607268] hover:text-[#17261f]'"
-              >
-                🖐 动手拖动实验
-              </button>
-              <button
-                @click="vizTab = 'step'; nextTick(syncSvgStages)"
-                class="px-3 py-1 rounded-lg transition cursor-pointer"
-                :class="vizTab === 'step' ? 'bg-[#1f6f54] text-white font-semibold shadow-xs' : 'text-[#607268] hover:text-[#17261f]'"
-              >
-                🎬 分步画辅助线
-              </button>
+        <!-- 通用概念分步画辅助线图解（仅对无内嵌可拖动题图的模型在顶部展示） -->
+        <div v-if="showTopViz" class="bg-white border border-blue-200 rounded-2xl p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span class="text-xs px-2 py-0.5 rounded bg-blue-100 text-blue-800 font-bold mr-2">交互图解</span>
+              <b class="text-sm">{{ current.viz.title }}</b>
             </div>
-            <span class="text-[11px] text-[#607268]">先动手拖动感受不变量，再切分步看标准书写顺序</span>
+            <span class="text-xs text-[#607268]">{{ current.viz.hint }}</span>
           </div>
 
-          <InteractiveModelLab v-if="hasDragLab && (!current.viz || vizTab === 'drag')" :model-code="current.code" />
-
-          <template v-else-if="current.viz">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <span class="text-xs px-2 py-0.5 rounded bg-blue-100 text-blue-800 font-bold mr-2">交互图解</span>
-                <b class="text-sm">{{ current.viz.title }}</b>
-              </div>
-              <span class="text-xs text-[#607268]">{{ current.viz.hint }}</span>
-            </div>
-
-            <div class="grid md:grid-cols-[1.2fr_1fr] gap-4 items-start">
-              <div class="space-y-3">
-                <div
-                  ref="svgWrap"
-                  class="bg-[#f8fbff] border border-blue-100 rounded-xl p-3 flex items-center justify-center"
-                  v-html="`<svg viewBox='${current.viz.viewBox}' class='w-full max-w-lg h-auto'>${current.viz.svg}</svg>`"
-                />
-                <div class="flex items-center justify-between">
-                  <button
-                    @click="setVizStep(vizStep - 1)"
-                    :disabled="vizStep <= 1"
-                    class="px-3.5 py-1.5 rounded-xl border border-[#dfe6e1] text-xs font-semibold disabled:opacity-40 cursor-pointer hover:bg-[#e8f3ee]"
-                  >
-                    ← 上一步
-                  </button>
-                  <span class="text-xs font-semibold text-[#1f6f54]">
-                    第 {{ vizStep }} / {{ current.viz.steps?.length || 1 }} 步
-                  </span>
-                  <button
-                    @click="setVizStep(vizStep + 1)"
-                    :disabled="vizStep >= (current.viz.steps?.length || 1)"
-                    class="px-3.5 py-1.5 rounded-xl bg-[#1f6f54] text-white text-xs font-semibold disabled:opacity-40 cursor-pointer hover:opacity-95"
-                  >
-                    下一步（画辅助线）→
-                  </button>
-                </div>
-              </div>
-
-              <div class="space-y-2">
+          <div class="grid md:grid-cols-[1.2fr_1fr] gap-4 items-start">
+            <div class="space-y-3">
+              <div
+                ref="svgWrap"
+                class="bg-[#f8fbff] border border-blue-100 rounded-xl p-3 flex items-center justify-center"
+                v-html="`<svg viewBox='${current.viz.viewBox}' class='w-full max-w-lg h-auto'>${current.viz.svg}</svg>`"
+              />
+              <div class="flex items-center justify-between">
                 <button
-                  v-for="(st, idx) in current.viz.steps"
-                  :key="idx"
-                  @click="setVizStep(idx + 1)"
-                  class="w-full text-left p-3 rounded-xl border text-xs transition cursor-pointer"
-                  :class="idx + 1 === vizStep ? 'border-[#1f6f54] bg-[#e8f3ee] font-semibold' : idx + 1 < vizStep ? 'border-[#e6ece8] bg-[#f9faf9]' : 'border-[#e6ece8] opacity-55'"
+                  @click="setVizStep(vizStep - 1)"
+                  :disabled="vizStep <= 1"
+                  class="px-3.5 py-1.5 rounded-xl border border-[#dfe6e1] text-xs font-semibold disabled:opacity-40 cursor-pointer hover:bg-[#e8f3ee]"
                 >
-                  <span class="inline-block w-5 h-5 rounded-full text-center leading-5 mr-2 text-[11px]" :class="idx + 1 <= vizStep ? 'bg-[#1f6f54] text-white' : 'bg-gray-200 text-gray-600'">
-                    {{ idx + 1 }}
-                  </span>
-                  <span>{{ st }}</span>
+                  ← 上一步
                 </button>
-                <div v-if="current.viz.answer" class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 font-semibold">
-                  ✅ 结论：{{ current.viz.answer }}
-                </div>
+                <span class="text-xs font-semibold text-[#1f6f54]">
+                  第 {{ vizStep }} / {{ current.viz.steps?.length || 1 }} 步
+                </span>
+                <button
+                  @click="setVizStep(vizStep + 1)"
+                  :disabled="vizStep >= (current.viz.steps?.length || 1)"
+                  class="px-3.5 py-1.5 rounded-xl bg-[#1f6f54] text-white text-xs font-semibold disabled:opacity-40 cursor-pointer hover:opacity-95"
+                >
+                  下一步（画辅助线）→
+                </button>
               </div>
             </div>
-          </template>
+
+            <div class="space-y-2">
+              <button
+                v-for="(st, idx) in current.viz.steps"
+                :key="idx"
+                @click="setVizStep(idx + 1)"
+                class="w-full text-left p-3 rounded-xl border text-xs transition cursor-pointer"
+                :class="idx + 1 === vizStep ? 'border-[#1f6f54] bg-[#e8f3ee] font-semibold' : idx + 1 < vizStep ? 'border-[#e6ece8] bg-[#f9faf9]' : 'border-[#e6ece8] opacity-55'"
+              >
+                <span class="inline-block w-5 h-5 rounded-full text-center leading-5 mr-2 text-[11px]" :class="idx + 1 <= vizStep ? 'bg-[#1f6f54] text-white' : 'bg-gray-200 text-gray-600'">
+                  {{ idx + 1 }}
+                </span>
+                <span>{{ st }}</span>
+              </button>
+              <div v-if="current.viz.answer" class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 font-semibold">
+                ✅ 结论：{{ current.viz.answer }}
+              </div>
+            </div>
+          </div>
         </div>
 
         <!-- 示范例题 + 2 道跟练真题（原卷切图 / 零超纲分步解答） -->
@@ -260,7 +235,7 @@ onMounted(load)
               <span class="text-[#607268]">{{ ex.exam }} · {{ ex.sec }}第 {{ ex.num }} 题</span>
             </div>
 
-            <!-- 完整题干 + 精确 SVG 配图（先看题思考，再展开下方解答） -->
+            <!-- 完整题干 + 直接内嵌对应可拖动交互图（或静态精确 SVG 配图），彻底消除重复图 -->
             <div v-if="ex.images?.length" class="grid gap-2">
               <img
                 v-for="u in ex.images"
@@ -277,7 +252,8 @@ onMounted(load)
               class="p-3.5 rounded-xl border border-[#dfe6e1] bg-white text-xs md:text-sm text-[#17261f] leading-relaxed math-rich"
               v-html="renderMathHtml(ex.stem)"
             ></div>
-            <div v-if="ex.svg" class="py-1" v-html="ex.svg"></div>
+            <InteractiveModelLab v-if="ex.lab" :model-code="ex.lab" />
+            <div v-else-if="ex.svg" class="py-1" v-html="ex.svg"></div>
 
             <!-- 对应八上零超纲解答 -->
             <details class="text-xs">

@@ -2,14 +2,19 @@
  * 学径 LearnBox · 轻量授权服务端（Cloudflare Workers + D1 + 原生 Web Crypto Ed25519）
  *
  * 零账号体系、零第三方依赖、免费额度即可承载数万家长：
- * - POST /v1/activate    校验激活码 → 自动回收超 30 天未续期设备 → 校验 ≤ 2 台 → 签发 30 天 Ed25519 离线凭证
- * - POST /v1/renew       客户端静默续签下一个 30 天离线窗口
- * - POST /v1/admin/mint  批量生成激活码（需 Authorization: Bearer <ADMIN_TOKEN>）
- * - GET  /health         健康检查
+ * - POST /v1/activate              校验激活码 → 自动回收超 30 天未续期设备 → 校验 ≤ 2 台 → 签发 30 天 Ed25519 离线凭证
+ * - POST /v1/renew                 客户端静默续签下一个 30 天离线窗口
+ * - POST /v1/admin/mint            批量生成激活码（需 Authorization: Bearer <ADMIN_TOKEN>）
+ * - GET  /download/LearnBox-win64.zip  国内高速直连下载通道（Cloudflare 边缘节点流式代理最新桌面绿色版，无需直连 GitHub）
+ * - GET  /health                   健康检查
  */
 
 const OFFLINE_DAYS = 30
 const ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'
+const GITHUB_OWNER = 'goking81'
+const GITHUB_REPO = 'learnbox-web'
+const MANIFEST_URL = 'https://k12.learnbox.cc/manifest.json'
+const FALLBACK_VERSION = '1.1.4'
 
 function jsonResp(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -190,6 +195,57 @@ async function handleAdminMint(request, env) {
   return jsonResp({ ok: true, count: codes.length, codes })
 }
 
+async function handleDownload(request, url) {
+  // 支持显式版本 ?v=1.1.4 或默认从 k12.learnbox.cc/manifest.json 自动取最新版本号
+  let ver = (url.searchParams.get('v') || '').replace(/^v/i, '').trim()
+  if (!ver || !/^\d+\.\d+\.\d+$/.test(ver)) {
+    ver = FALLBACK_VERSION
+    try {
+      const mResp = await fetch(MANIFEST_URL, {
+        headers: { 'User-Agent': 'LearnBox-Download-Proxy/1.0' },
+        cf: { cacheTtl: 180, cacheEverything: true },
+      })
+      if (mResp.ok) {
+        const mJson = await mResp.json()
+        const lv = String(mJson?.app?.latest_version || '').replace(/^v/i, '').trim()
+        if (/^\d+\.\d+\.\d+$/.test(lv)) ver = lv
+      }
+    } catch {}
+  }
+
+  const fileName = `LearnBox-v${ver}-win64.zip`
+  const upstreamUrl = `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}/releases/download/v${ver}/${fileName}`
+  const isHead = request.method === 'HEAD'
+
+  const upstream = await fetch(upstreamUrl, {
+    method: isHead ? 'HEAD' : 'GET',
+    redirect: 'follow',
+    headers: { 'User-Agent': 'LearnBox-Download-Proxy/1.0' },
+    cf: { cacheTtl: 3600, cacheEverything: true },
+  })
+
+  if (!upstream.ok) {
+    return jsonResp(
+      { error: `安装包暂未就绪（v${ver}，上游返回 HTTP ${upstream.status}），请稍后重试。` },
+      upstream.status === 404 ? 404 : 502,
+    )
+  }
+
+  const headers = new Headers()
+  headers.set('Content-Type', 'application/zip')
+  headers.set('Content-Disposition', `attachment; filename="${fileName}"`)
+  headers.set('Cache-Control', 'public, max-age=3600')
+  headers.set('Access-Control-Allow-Origin', '*')
+  headers.set('X-LearnBox-Version', ver)
+  const cl = upstream.headers.get('Content-Length')
+  if (cl) headers.set('Content-Length', cl)
+
+  return new Response(isHead ? null : upstream.body, {
+    status: 200,
+    headers,
+  })
+}
+
 export default {
   async fetch(request, env) {
     if (request.method === 'OPTIONS') return jsonResp({ ok: true })
@@ -197,6 +253,9 @@ export default {
 
     if (url.pathname === '/health') {
       return jsonResp({ ok: true, service: 'learnbox-license-api' })
+    }
+    if ((request.method === 'GET' || request.method === 'HEAD') && (url.pathname === '/download/LearnBox-win64.zip' || url.pathname === '/download/latest')) {
+      return handleDownload(request, url)
     }
     if (request.method === 'POST' && url.pathname === '/v1/activate') {
       return handleActivateOrRenew(request, env, false)

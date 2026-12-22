@@ -1,21 +1,21 @@
 {
   "app": {
-    "latest_version": "1.1.3",
-    "download_url": "https://github.com/goking81/learnbox-web/releases/tag/v1.1.3",
+    "latest_version": "1.1.4",
+    "download_url": "https://auth.learnbox.cc/download/LearnBox-win64.zip",
     "changelog": [
-      "v1.1.3 新增 4 大可自由拖动动点 SVG 几何与函数实验室（将军饮马、反比例面积法、三条基本轨迹、折叠与90°旋转）",
-      "在线更新检测放宽至 12 秒超时并自动重试，清晰区分超时与离线提示",
-      "完整保留 41 考点、17 模型 51 道完整带图例题与 20 道五步剥洋葱重构母题"
+      "v1.1.4 100% 对齐上海新教材沪教版八上四章（35 考点 + 16 压轴模型 48 道全对板带图例题，彻底移除旧教材函数/坐标系）",
+      "可拖动 SVG 动图直接内嵌至对应例题卡片（将军饮马、旋转 90°、矩形翻折、圆与中垂线轨迹），告别上下割裂",
+      "新增国内免 GitHub 高速直连下载通道，一键直接保存绿色压缩包"
     ]
   },
   "packs": [
     {
       "pack_id": "pack_sh_8a_math",
-      "title": "上海沪教版八年级上数学资料包（混合加密版）",
-      "version": "1.1.3",
-      "sha256": "39b8bd8f2153cae0837b14d665b8793170bca4f82fd90a1f87e330cf860721c6",
-      "url": "https://github.com/goking81/learnbox-web/releases/tag/v1.1.3",
-      "notes": "41 考点 + 17 压轴模型（51 道完整带图例题）+ 20 道 SymPy 验算五步剥洋葱重构母题"
+      "title": "上海新教材沪教版八年级上数学资料包（混合加密版）",
+      "version": "1.1.4",
+      "sha256": "7c966ee83c79ffd70a5318b76c3cd9b040f23f41fa45d3d368e3f1f3633e1034",
+      "url": "https://auth.learnbox.cc/download/LearnBox-win64.zip",
+      "notes": "35 纯正八上新教材考点 + 16 压轴模型（48 道全对板带图/可拖动例题）+ 20 道 SymPy 验算五步剥洋葱重构母题"
     }
   ]
 }

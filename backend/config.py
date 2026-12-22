@@ -13,7 +13,7 @@ import os
 import sys
 from pathlib import Path
 
-APP_VERSION = "1.1.3"
+APP_VERSION = "1.1.4"
 IS_FROZEN = bool(getattr(sys, "frozen", False))
 
 if IS_FROZEN:

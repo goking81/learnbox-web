@@ -59,7 +59,7 @@ const emit = defineEmits(['navigate', 'jump-kp', 'open-upload', 'open-license', 
             <span>68 套真题驱动</span>
           </div>
           <h1 class="text-xl md:text-2xl font-bold leading-snug">
-            先学透本学期 41 个考点，再对照历年真题演练，最后用错题本清零盲点
+            先学透本学期 {{ data.stats.kp_total }} 个新教材考点，再对照真题题型演练，最后用错题本清零盲点
           </h1>
           <p class="text-xs md:text-sm text-white/90 mt-2 max-w-2xl">
             全程开启「八上不超纲护栏」：所有精讲、压轴图解与 AI 错因解析仅使用上海八上已学工具（全等、勾股、二次根式、一元二次方程）。
@@ -76,7 +76,7 @@ const emit = defineEmits(['navigate', 'jump-kp', 'open-upload', 'open-license', 
             @click="emit('navigate', 'models')"
             class="px-4 py-2.5 rounded-xl bg-white/15 border border-white/30 text-white text-xs font-semibold hover:bg-white/25 cursor-pointer"
           >
-            📐 17 个压轴模型图解
+            📐 {{ data.stats.model_total }} 个压轴模型图解
           </button>
         </div>
       </div>
@@ -98,7 +98,7 @@ const emit = defineEmits(['navigate', 'jump-kp', 'open-upload', 'open-license', 
         >
           <div class="text-xs text-[#607268]">压轴专题模型</div>
           <div class="text-2xl font-bold text-[#2563eb] mt-1">{{ data.stats.model_total }} 个</div>
-          <div class="text-xs text-[#607268] mt-1">51 道真题零超纲详解 + 分步图解</div>
+          <div class="text-xs text-[#607268] mt-1">{{ data.stats.model_total * 3 }} 道全对板题型零超纲详解 + 交互图解</div>
         </button>
 
         <button
@@ -177,7 +177,7 @@ const emit = defineEmits(['navigate', 'jump-kp', 'open-upload', 'open-license', 
             </div>
             <div class="p-3 rounded-xl bg-[#f9faf9] border border-[#e6ece8]">
               <div class="text-xs font-bold text-[#2563eb]">2. 攻克压轴模型</div>
-              <div class="text-xs text-[#607268] mt-1">17 个上海八上高频压轴模型，看分步辅助线图解，攻克填空 18 题与解答 25 题。</div>
+              <div class="text-xs text-[#607268] mt-1">{{ data.stats.model_total }} 个上海新教材八上高频压轴模型，题干内嵌可拖动交互图解，攻克填空与解答压轴题。</div>
               <button @click="emit('navigate', 'models')" class="mt-2 text-xs font-semibold text-[#2563eb] hover:underline cursor-pointer">
                 打开压轴模型图解 →
               </button>

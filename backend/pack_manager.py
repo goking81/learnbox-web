@@ -110,6 +110,30 @@ def apply_pack_file(pack_db_path: Path, expected_sha256: str = "") -> Dict[str, 
         src.close()
 
     with db_session() as conn:
+        # 清理当前学段中已从新版资料包淘汰的旧考点/旧模型/旧题（绝不动用户错题 mistakes/attempts/students！）
+        cur_ck = meta.get("curriculum_key", "sh-hujiao-8a")
+        valid_kps = [k["kp"] for k in kps]
+        valid_models = [m["code"] for m in models]
+        valid_qids = [q["qid"] for q in questions]
+        if valid_kps:
+            ph = ",".join("?" for _ in valid_kps)
+            conn.execute(
+                f"DELETE FROM knowledge_points WHERE curriculum_key=? AND subject='数学' AND kp NOT IN ({ph})",
+                [cur_ck, *valid_kps],
+            )
+        if valid_models:
+            ph = ",".join("?" for _ in valid_models)
+            conn.execute(
+                f"DELETE FROM yazhou_models WHERE curriculum_key=? AND subject='数学' AND code NOT IN ({ph})",
+                [cur_ck, *valid_models],
+            )
+        if valid_qids:
+            ph = ",".join("?" for _ in valid_qids)
+            conn.execute(
+                f"DELETE FROM questions WHERE curriculum_key=? AND subject='数学' AND qid NOT IN ({ph})",
+                [cur_ck, *valid_qids],
+            )
+
         for k in kps:
             conn.execute(
                 """INSERT INTO knowledge_points
