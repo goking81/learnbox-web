@@ -11,6 +11,8 @@
 
 html {
   scroll-behavior: smooth;
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
 }
 
 section[id] {
@@ -23,6 +25,15 @@ body {
   color: var(--ink);
   font-family: -apple-system, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
   -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 .eyebrow {
@@ -55,12 +66,18 @@ body {
 
 .brush-slash-svg {
   position: absolute;
-  left: -12px;
+  left: -8px;
   top: 2px;
-  width: calc(100% + 24px);
+  width: calc(100% + 16px);
   height: calc(100% + 4px);
   pointer-events: none;
   overflow: visible;
+}
+@media (min-width: 640px) {
+  .brush-slash-svg {
+    left: -12px;
+    width: calc(100% + 24px);
+  }
 }
 
 .grid-bg {
@@ -209,6 +226,8 @@ body {
 .cond {
   position: relative;
   display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   padding: 2px 10px;
   border-radius: 8px;
   font-weight: 600;
@@ -248,10 +267,21 @@ body {
   background: #ffffff;
   border: 1px solid #dce2dd;
   border-radius: 14px;
-  padding: 14px 16px;
+  padding: 12px 14px;
   font-family: "Songti SC", "SimSun", Georgia, serif;
   color: #1a2420;
   line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+.exam-paper svg,
+.kp-row svg {
+  max-width: 100%;
+  height: auto;
+}
+@media (min-width: 640px) {
+  .exam-paper {
+    padding: 14px 16px;
+  }
 }
 .exam-sol {
   background: #fafaf7;
@@ -271,8 +301,8 @@ body {
 
 .hero-split {
   display: grid;
-  grid-template-columns: 1fr;
-  gap: 2.5rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2rem;
   align-items: center;
 }
 @media (min-width: 1000px) {
@@ -284,19 +314,20 @@ body {
 
 .onion-grid {
   display: grid;
-  grid-template-columns: 1fr;
-  gap: 2rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
   align-items: start;
 }
 @media (min-width: 900px) {
   .onion-grid {
     grid-template-columns: minmax(0, 1.06fr) minmax(0, 1fr);
+    gap: 2rem;
   }
 }
 
 .kp-row {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
 }
 @media (min-width: 768px) {
@@ -308,7 +339,7 @@ body {
 
 .mistake-split {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.5rem;
   align-items: start;
 }
@@ -320,10 +351,10 @@ body {
 
 .app-shell {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   min-height: 100vh;
 }
-@media (min-width: 840px) {
+@media (min-width: 768px) {
   .app-shell {
     grid-template-columns: 230px minmax(0, 1fr);
   }

@@ -350,7 +350,7 @@ onBeforeUnmount(() => {
 
 <template>
   <!-- ==================== M14：将军饮马可拖动实验（内嵌至 M14 精讲例题） ==================== -->
-  <div v-if="modelCode === 'M14'" class="space-y-3 rounded-2xl bg-white border border-emerald-200/80 p-3.5">
+  <div v-if="modelCode === 'M14'" class="space-y-3 rounded-2xl bg-white border border-emerald-200/80 p-3 sm:p-3.5">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div class="flex flex-wrap items-center gap-2">
         <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 font-bold">🖐 可直接拖动本题动点</span>
@@ -359,20 +359,20 @@ onBeforeUnmount(() => {
       <div class="flex flex-wrap items-center gap-1.5 text-xs">
         <button
           @click="m14ShowMirror = !m14ShowMirror"
-          class="px-2.5 py-1 rounded-lg border cursor-pointer transition"
+          class="px-2.5 py-1.5 rounded-lg border cursor-pointer transition"
           :class="m14ShowMirror ? 'bg-[#e8f3ee] border-[#1f6f54] text-[#1f6f54] font-semibold' : 'bg-white border-[#dfe6e1] text-[#607268]'"
         >
           {{ m14ShowMirror ? '👁 已显示对称点 B′' : '👁 显示对称点 B′' }}
         </button>
         <button
           @click="m14Px = m14OptX"
-          class="px-2.5 py-1 rounded-lg bg-[#1f6f54] text-white font-semibold hover:opacity-95 cursor-pointer"
+          class="px-2.5 py-1.5 rounded-lg bg-[#1f6f54] text-white font-semibold hover:opacity-95 cursor-pointer"
         >
           🎯 吸附最短点
         </button>
         <button
           @click="m14Px = 326"
-          class="px-2.5 py-1 rounded-lg border border-[#dfe6e1] bg-white hover:bg-[#f4f6f4] cursor-pointer"
+          class="px-2.5 py-1.5 rounded-lg border border-[#dfe6e1] bg-white hover:bg-[#f4f6f4] cursor-pointer"
         >
           ↺ 重置
         </button>
@@ -425,8 +425,8 @@ onBeforeUnmount(() => {
           <circle :cx="m14B.x" :cy="m14B.y" r="5" fill="#17261f" /><text :x="m14B.x" :y="m14B.y - 11" font-size="13" font-weight="700" fill="#17261f" text-anchor="middle">B</text>
 
           <g class="cursor-grab active:cursor-grabbing" @pointerdown="m14StartDrag">
-            <circle :cx="m14Px" :cy="m14Y" r="20" fill="transparent" />
-            <circle :cx="m14Px" :cy="m14Y" r="13" :fill="m14Metrics.isOpt ? '#16a34a' : '#dc2626'" fill-opacity="0.18" />
+            <circle :cx="m14Px" :cy="m14Y" r="28" fill="transparent" />
+            <circle :cx="m14Px" :cy="m14Y" r="14" :fill="m14Metrics.isOpt ? '#16a34a' : '#dc2626'" fill-opacity="0.18" />
             <circle :cx="m14Px" :cy="m14Y" r="6.8" :fill="m14Metrics.isOpt ? '#16a34a' : '#dc2626'" stroke="#ffffff" stroke-width="2" />
             <text :x="m14Px" :y="m14Y + 25" font-size="12" font-weight="700" :fill="m14Metrics.isOpt ? '#15803d' : '#dc2626'" text-anchor="middle">
               {{ m14Metrics.isOpt ? 'P（最短点！）' : '⇆ 拖我 P' }}
@@ -476,7 +476,7 @@ onBeforeUnmount(() => {
   </div>
 
   <!-- ==================== M15_rotate：等腰 Rt△ABC 旋转 90°（内嵌至 M15 精讲例题） ==================== -->
-  <div v-else-if="modelCode === 'M15_rotate'" class="space-y-3 rounded-2xl bg-white border border-amber-200 p-3.5">
+  <div v-else-if="modelCode === 'M15_rotate'" class="space-y-3 rounded-2xl bg-white border border-amber-200 p-3 sm:p-3.5">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div class="flex flex-wrap items-center gap-2">
         <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 font-bold">🖐 可直接拖动本题动点 E</span>
@@ -517,8 +517,8 @@ onBeforeUnmount(() => {
           <text :x="m15RotState.K.x" :y="rC.y + 15" font-size="10.5" font-weight="700" fill="#16a34a" text-anchor="middle">K</text>
 
           <g class="cursor-grab active:cursor-grabbing" @pointerdown="m15StartDragE">
-            <circle :cx="m15RotState.E.x" :cy="m15RotState.E.y" r="20" fill="transparent" />
-            <circle :cx="m15RotState.E.x" :cy="m15RotState.E.y" r="12" fill="#dc2626" fill-opacity="0.2" />
+            <circle :cx="m15RotState.E.x" :cy="m15RotState.E.y" r="28" fill="transparent" />
+            <circle :cx="m15RotState.E.x" :cy="m15RotState.E.y" r="13" fill="#dc2626" fill-opacity="0.2" />
             <circle :cx="m15RotState.E.x" :cy="m15RotState.E.y" r="6.5" fill="#dc2626" stroke="#ffffff" stroke-width="1.8" />
             <text :x="m15RotState.E.x - 16" :y="m15RotState.E.y - 8" font-size="11.5" font-weight="700" fill="#dc2626" text-anchor="end">拖我 E</text>
           </g>
@@ -531,10 +531,10 @@ onBeforeUnmount(() => {
             <span class="font-bold text-[#17261f]">旋转角 ∠DEF</span>
             <span class="font-mono font-bold text-[#1f6f54]">{{ m15RotDeg }}°</span>
           </div>
-          <input type="range" min="0" max="90" v-model.number="m15RotDeg" class="w-full accent-[#1f6f54] cursor-pointer" />
+          <input type="range" min="0" max="90" v-model.number="m15RotDeg" class="w-full h-3 py-1 accent-[#1f6f54] cursor-pointer touch-none" />
           <div class="flex gap-2">
-            <button @click="m15PlayRot" class="flex-1 py-1.5 rounded-lg bg-[#1f6f54] text-white font-semibold cursor-pointer">▶ 演示 0° → 90° 旋转</button>
-            <button @click="m15ET = 0; m15RotDeg = 90" class="px-2.5 py-1.5 rounded-lg border border-[#dfe6e1] bg-white hover:bg-[#e8f3ee] cursor-pointer" title="查看第(1)问：E与A重合">第(1)问 E=A</button>
+            <button @click="m15PlayRot" class="flex-1 py-2 rounded-lg bg-[#1f6f54] text-white font-semibold cursor-pointer">▶ 演示 0° → 90° 旋转</button>
+            <button @click="m15ET = 0; m15RotDeg = 90" class="px-3 py-2 rounded-lg border border-[#dfe6e1] bg-white hover:bg-[#e8f3ee] cursor-pointer" title="查看第(1)问：E与A重合">第(1)问 E=A</button>
           </div>
           <div class="grid grid-cols-3 gap-1.5 text-center">
             <div class="p-1.5 rounded-lg bg-white border border-[#e6ece8]"><div class="text-[10px] text-[#607268]">DF</div><div class="font-mono font-bold">{{ m15RotState.df }}</div></div>
@@ -550,7 +550,7 @@ onBeforeUnmount(() => {
   </div>
 
   <!-- ==================== M15_fold：矩形 ABCD 沿 BE 翻折（内嵌至 M15 跟练 2） ==================== -->
-  <div v-else-if="modelCode === 'M15_fold'" class="space-y-3 rounded-2xl bg-white border border-amber-200 p-3.5">
+  <div v-else-if="modelCode === 'M15_fold'" class="space-y-3 rounded-2xl bg-white border border-amber-200 p-3 sm:p-3.5">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div class="flex flex-wrap items-center gap-2">
         <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 font-bold">🖐 可直接演示本题翻折</span>
@@ -602,11 +602,11 @@ onBeforeUnmount(() => {
             <span class="font-bold text-[#17261f]">翻折进度滑块</span>
             <span class="font-mono font-bold text-[#1f6f54]">{{ m15FoldState.angleDeg }}° / 180°</span>
           </div>
-          <input type="range" min="0" max="100" v-model.number="m15FoldPct" class="w-full accent-[#1f6f54] cursor-pointer" />
+          <input type="range" min="0" max="100" v-model.number="m15FoldPct" class="w-full h-3 py-1 accent-[#1f6f54] cursor-pointer touch-none" />
           <div class="flex gap-2">
-            <button @click="m15PlayFold" class="flex-1 py-1.5 rounded-lg bg-[#1f6f54] text-white font-semibold cursor-pointer">▶ 自动翻折演示</button>
-            <button @click="m15FoldPct = 0" class="px-2.5 py-1.5 rounded-lg border border-[#dfe6e1] bg-white cursor-pointer">展开</button>
-            <button @click="m15FoldPct = 100" class="px-2.5 py-1.5 rounded-lg border border-[#dfe6e1] bg-white cursor-pointer">贴合</button>
+            <button @click="m15PlayFold" class="flex-1 py-2 rounded-lg bg-[#1f6f54] text-white font-semibold cursor-pointer">▶ 自动翻折演示</button>
+            <button @click="m15FoldPct = 0" class="px-3 py-2 rounded-lg border border-[#dfe6e1] bg-white cursor-pointer">展开</button>
+            <button @click="m15FoldPct = 100" class="px-3 py-2 rounded-lg border border-[#dfe6e1] bg-white cursor-pointer">贴合</button>
           </div>
         </div>
         <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 leading-relaxed">
@@ -617,7 +617,7 @@ onBeforeUnmount(() => {
   </div>
 
   <!-- ==================== M16_perp / M16_circle：轨迹拖点留痕（内嵌至 M16 跟练 1 & 跟练 2） ==================== -->
-  <div v-else-if="modelCode === 'M16_perp' || modelCode === 'M16_circle'" class="space-y-3 rounded-2xl bg-white border border-purple-200 p-3.5">
+  <div v-else-if="modelCode === 'M16_perp' || modelCode === 'M16_circle'" class="space-y-3 rounded-2xl bg-white border border-purple-200 p-3 sm:p-3.5">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div class="flex flex-wrap items-center gap-2">
         <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-800 font-bold">🖐 可直接拖动红点 P 留痕验证轨迹</span>
@@ -626,8 +626,8 @@ onBeforeUnmount(() => {
         </span>
       </div>
       <div class="flex gap-1.5 text-xs">
-        <button @click="m16PlayAuto" class="px-2.5 py-1 rounded-lg bg-[#1f6f54] text-white font-semibold cursor-pointer">✨ 自动描出完整轨迹</button>
-        <button @click="m16Trail = []" class="px-2.5 py-1 rounded-lg border border-[#dfe6e1] bg-white cursor-pointer">清空留痕</button>
+        <button @click="m16PlayAuto" class="px-2.5 py-1.5 rounded-lg bg-[#1f6f54] text-white font-semibold cursor-pointer">✨ 自动描出完整轨迹</button>
+        <button @click="m16Trail = []" class="px-2.5 py-1.5 rounded-lg border border-[#dfe6e1] bg-white cursor-pointer">清空留痕</button>
       </div>
     </div>
 
@@ -666,8 +666,8 @@ onBeforeUnmount(() => {
           <circle v-for="(pt, idx) in m16Trail" :key="idx" :cx="pt.x" :cy="pt.y" r="3.4" fill="#16a34a" fill-opacity="0.85" />
 
           <g class="cursor-grab active:cursor-grabbing" @pointerdown="m16StartDrag">
-            <circle :cx="m16Pos.x" :cy="m16Pos.y" r="22" fill="transparent" />
-            <circle :cx="m16Pos.x" :cy="m16Pos.y" r="13" :fill="m16Status.on ? '#16a34a' : '#dc2626'" fill-opacity="0.2" />
+            <circle :cx="m16Pos.x" :cy="m16Pos.y" r="28" fill="transparent" />
+            <circle :cx="m16Pos.x" :cy="m16Pos.y" r="14" :fill="m16Status.on ? '#16a34a' : '#dc2626'" fill-opacity="0.2" />
             <circle :cx="m16Pos.x" :cy="m16Pos.y" r="6.8" :fill="m16Status.on ? '#16a34a' : '#dc2626'" stroke="#ffffff" stroke-width="2" />
             <text :x="m16Pos.x + 12" :y="m16Pos.y - 10" font-size="12" font-weight="700" :fill="m16Status.on ? '#15803d' : '#dc2626'">拖我 P</text>
           </g>
