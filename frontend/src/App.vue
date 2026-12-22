@@ -146,9 +146,20 @@ onMounted(async () => {
     <!-- 桌面端左侧主导航（吸顶满屏高度，底部操作区紧贴导航下方不再沉底留白） -->
     <aside class="no-print w-60 shrink-0 border-r border-[#dfe6e1] bg-white hidden md:flex flex-col sticky top-0 h-screen overflow-y-auto">
       <div class="px-4 py-4 border-b border-[#e6ece8] flex items-center gap-2.5 shrink-0">
-        <div class="w-9 h-9 rounded-xl bg-[#1f6f54] text-white flex items-center justify-center font-bold text-base shadow-sm font-serif">L</div>
-        <div class="min-w-0">
-          <div class="font-bold text-sm tracking-wide">LearnBox</div>
+        <div class="w-9 h-9 rounded-xl bg-[#1f6f54] text-white flex items-center justify-center font-bold text-base shadow-sm font-serif shrink-0">L</div>
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-1.5">
+            <span class="font-bold text-sm tracking-wide">LearnBox</span>
+            <button
+              v-if="boot?.license?.app_version"
+              @click="hasPendingUpdate ? (updateOpen = true) : (licenseOpen = true)"
+              :title="hasPendingUpdate ? `发现新版本 v${updateInfo.latest_app_version}，点击升级` : '点击查看版本与检查在线更新'"
+              class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-md border transition cursor-pointer shrink-0"
+              :class="hasPendingUpdate ? 'bg-amber-50 border-amber-300 text-amber-800 hover:bg-amber-100' : 'bg-[#eef6f2] border-[#cde3d7] text-[#1f6f54] hover:bg-[#dceee6]'"
+            >
+              v{{ boot.license.app_version }}<span v-if="hasPendingUpdate" class="ml-0.5 text-amber-600">•</span>
+            </button>
+          </div>
           <div class="text-[11px] text-[#607268] truncate">知识点 · 真题 · 错题闭环</div>
         </div>
       </div>
@@ -228,7 +239,14 @@ onMounted(async () => {
       <!-- 顶部条 -->
       <header class="no-print h-14 shrink-0 px-4 md:px-6 border-b border-[#dfe6e1] bg-white flex items-center gap-3 sticky top-0 z-20">
         <div class="md:hidden font-bold text-sm flex items-center gap-1.5">
-          <span class="w-6 h-6 rounded-lg bg-[#1f6f54] text-white flex items-center justify-center text-xs font-serif">L</span>LearnBox
+          <span class="w-6 h-6 rounded-lg bg-[#1f6f54] text-white flex items-center justify-center text-xs font-serif">L</span>
+          <span>LearnBox</span>
+          <span
+            v-if="boot?.license?.app_version"
+            class="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-[#eef6f2] text-[#1f6f54]"
+          >
+            v{{ boot.license.app_version }}
+          </span>
         </div>
 
         <div class="hidden sm:flex items-center gap-2 text-xs">

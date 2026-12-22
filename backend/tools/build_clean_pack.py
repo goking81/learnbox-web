@@ -128,7 +128,7 @@ def _kp_sort_key(kp: str) -> int:
     return int(parts[0]) * 100 + int(parts[1])
 
 
-def build_pack(version: str = "1.3.0") -> None:
+def build_pack(version: str = "1.3.1") -> None:
     if not SRC_DB.exists():
         raise FileNotFoundError(f"未找到源数据库：{SRC_DB}")
     if not SAMPLE_20_JSON.exists():
@@ -360,9 +360,9 @@ def build_pack(version: str = "1.3.0") -> None:
             "latest_version": version,
             "download_url": "https://auth.learnbox.cc/download/LearnBox-win64.zip",
             "changelog": [
-                "v1.3.0 新增「考前 30 天每日 20 分钟清单」：按薄弱考点与未通关错题智能编排每日 3 项精准任务，支持期末倒计时与逐项打卡",
-                "新增「家长每周学习复盘长图」：纯本地离线一键生成 2 倍超清脱敏 PNG 周报卡片，记录成长零隐私外泄",
-                "新增「本地学习数据一键备份与换机无损恢复 (.zip)」与「家长与 API 2 分钟保姆级图文教程」（新增硅基流动快捷模板）",
+                "v1.3.1 左侧栏 LearnBox 品牌旁常驻显示当前版本号徽章（发现新版时带红点提示，点击一键查看更新/升级）",
+                "含 v1.3.0 全套升级：考前 30 天每日 20 分钟任务清单、家长每周复盘 2x 高清长图、本地数据一键备份与换机恢复 (.zip)",
+                "家长与 API 页内置 2 分钟保姆级图文配置教程与硅基流动快捷模板",
             ],
         },
         "packs": [

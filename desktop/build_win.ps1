@@ -13,7 +13,8 @@
 
 param(
     [switch]$SkipFrontend,
-    [switch]$SkipCheck
+    [switch]$SkipCheck,
+    [string]$OutDistDir = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -21,7 +22,7 @@ $ErrorActionPreference = 'Stop'
 $Root      = 'D:\LearnBox-Web'
 $VenvPy    = Join-Path $Root '.venv\Scripts\python.exe'
 $PyInst    = Join-Path $Root '.venv\Scripts\pyinstaller.exe'
-$DistDir   = Join-Path $Root 'dist_desktop'
+$DistDir   = if ($OutDistDir) { $OutDistDir } else { Join-Path $Root 'dist_desktop' }
 $WorkDir   = Join-Path $Root 'build_desktop'
 $TmpDir    = Join-Path $WorkDir 'tmp'
 $AppName   = 'LearnBox'
@@ -128,7 +129,7 @@ if (Test-Path (Join-Path $Root 'packs\pack_manifest.json')) {
     Copy-Item -Force (Join-Path $Root 'packs\pack_manifest.json') (Join-Path $OutPacks 'pack_manifest.json')
 }
 
-$AppVer = 'v1.3.0'
+$AppVer = 'v1.3.1'
 $readme = @"
 LearnBox · 离线学习工作台（Windows 绿色便携版 $AppVer）
 ============================================================
