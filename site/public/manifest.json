@@ -1,18 +1,19 @@
 {
   "app": {
-    "latest_version": "1.1.7",
+    "latest_version": "1.1.8",
     "download_url": "https://auth.learnbox.cc/download/LearnBox-win64.zip",
     "changelog": [
-      "v1.1.7 彻底修复 Qwen4/DeepSeek 等推理模型识别密排试卷时触发「Expecting value: line 1 column 1」的问题（放宽输出上限、支持自动降级思考链、修复反斜杠转义与截断抢救），第 2 页 6 题仅 10.9 秒一次识别通过",
-      "优化错题攻克详情页布局：原错题改为顶部全宽展示、错因三联卡横向并排、五步剥洋葱解析全宽展开，彻底消除左下角大片留白与左侧日期折行"
+      "v1.1.8 新增拍照上传单次 6 页 / 单张 15 MB 保护上限与明确中文超限原因提示，防止批量传图超时或白耗 API 费用",
+      "升级多页试卷逐页容错隔离与「仅重试第 X 页」功能，任意单页异常均完整保留其余已识别页",
+      "AI 识图客户端支持 8192 → 4096 自动降级兼容旧小模型、截断抢救提示及余额不足 / 密钥无效 / 限流 / 超时全场景人话诊断"
     ]
   },
   "packs": [
     {
       "pack_id": "pack_sh_8a_math",
       "title": "上海新教材沪教版八年级上数学资料包（混合加密版）",
-      "version": "1.1.7",
-      "sha256": "f4ebe8fb85e90e19309b0444b490cf1c1cc56096fc040b03f1ba7e17e10ac6f0",
+      "version": "1.1.8",
+      "sha256": "3e997ea7bac7af9ad0b1071e9cebc9cf9a622556279c517e21d3a79a3cf7072e",
       "url": "https://auth.learnbox.cc/download/LearnBox-win64.zip",
       "notes": "35 纯正八上新教材考点（19~22章正序）+ 16 压轴模型（48 道全对板带图/可拖动例题）+ 44 道全考点覆盖 SymPy 验算五步剥洋葱母题"
     }

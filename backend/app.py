@@ -3,6 +3,7 @@
 import json
 import os
 import re
+import shutil
 import socket
 import uuid
 from datetime import datetime
@@ -1000,6 +1001,10 @@ def get_latest_upload(student_id: int = 1, after: str = ""):
         }
 
 
+MAX_UPLOAD_PAGES = 6
+MAX_SINGLE_IMAGE_MB = 15
+
+
 @app.post("/api/uploads")
 async def upload_exam_photos(
     files: List[UploadFile] = File(...),
@@ -1009,6 +1014,12 @@ async def upload_exam_photos(
 ):
     if not files:
         raise HTTPException(400, "请至少选择一张试卷照片")
+    if len(files) > MAX_UPLOAD_PAGES:
+        raise HTTPException(
+            400,
+            f"单次最多上传 {MAX_UPLOAD_PAGES} 张试卷照片（您本次选择了 {len(files)} 张）。"
+            f"一套初中数学试卷通常 4~6 页，按套分批上传可避免识别超时、节省您的 API 费用，也更方便按试卷名归档错题本。",
+        )
     lic = get_license_status()
     if not lic["activated"]:
         with db_session() as conn:
@@ -1019,9 +1030,18 @@ async def upload_exam_photos(
     save_dir = UPLOAD_DIR / uid
     save_dir.mkdir(parents=True, exist_ok=True)
     saved = []
+    max_bytes = MAX_SINGLE_IMAGE_MB * 1024 * 1024
     for idx, f in enumerate(files):
+        raw_bytes = await f.read()
+        if len(raw_bytes) > max_bytes:
+            shutil.rmtree(save_dir, ignore_errors=True)
+            mb = round(len(raw_bytes) / (1024 * 1024), 1)
+            raise HTTPException(
+                400,
+                f"第 {idx + 1} 张照片（{f.filename or '未命名'}，约 {mb} MB）超过单张 {MAX_SINGLE_IMAGE_MB} MB 上限，请先压缩或重新拍摄后上传。",
+            )
         raw_tmp = save_dir / f"raw_{idx+1}"
-        raw_tmp.write_bytes(await f.read())
+        raw_tmp.write_bytes(raw_bytes)
         out_jpg = save_dir / f"p{idx+1}.jpg"
         w, h = normalize_uploaded_photo(raw_tmp, out_jpg)
         raw_tmp.unlink(missing_ok=True)
@@ -1034,11 +1054,18 @@ async def upload_exam_photos(
                VALUES (?, ?, '数学', ?, ?, ?, '[]', 'uploaded', ?)""",
             (uid, student_id, exam_title.strip(), dt, json.dumps(saved, ensure_ascii=False), now_iso()),
         )
-    return {"upload_id": uid, "exam_date": dt, "exam_title": exam_title.strip(), "files": saved}
+    return {
+        "upload_id": uid,
+        "exam_date": dt,
+        "exam_title": exam_title.strip(),
+        "files": saved,
+        "max_pages": MAX_UPLOAD_PAGES,
+    }
 
 
 @app.post("/api/uploads/{upload_id}/analyze")
-async def analyze_upload(upload_id: str):
+async def analyze_upload(upload_id: str, page: Optional[int] = Query(None, ge=1)):
+    """逐页容错识别（支持单页重试 ?page=N）：任何单页失败均保留其余已识别页，绝不白耗 API 费用。"""
     with db_session() as conn:
         up = conn.execute("SELECT * FROM uploads WHERE id=?", (upload_id,)).fetchone()
         if not up:
@@ -1057,12 +1084,20 @@ async def analyze_upload(upload_id: str):
     vmodel = ai["vision_model"] or ai["text_model"] or ""
     rules = json.loads(stu["forbidden_rules_json"] or "[]") if ai["guard_enabled"] else []
     files = json.loads(up["files_json"] or "[]")
+    existing_items = json.loads(up["detected_json"] or "[]") if page is not None else []
 
-    all_items = []
+    target_files = [f for f in files if f["page"] == page] if page is not None else files
+    if not target_files:
+        raise HTTPException(404, f"未找到第 {page} 页试卷照片")
+
+    new_items: List[Dict[str, Any]] = []
+    page_errors: List[Dict[str, Any]] = []
+    page_warnings: List[Dict[str, Any]] = []
     rec_title = up["exam_title"]
-    try:
-        for f in files:
-            p = DATA_DIR / f["path"]
+
+    for f in target_files:
+        p = DATA_DIR / f["path"]
+        try:
             res = await analyze_exam_image(
                 base_url=base_url,
                 api_key=api_key,
@@ -1074,21 +1109,41 @@ async def analyze_upload(upload_id: str):
             )
             if not rec_title and res.get("exam_title"):
                 rec_title = str(res["exam_title"]).strip()
+            if res.get("warning"):
+                page_warnings.append({"page": f["page"], "message": res["warning"]})
             for it in res.get("items") or []:
                 it["page"] = f["page"]
                 it["page_path"] = f["path"]
                 it["page_url"] = f["url"]
-                all_items.append(it)
+                new_items.append(it)
+        except Exception as exc:
+            page_errors.append({"page": f["page"], "message": str(exc)})
+
+    if page is not None:
+        # 单页重试：仅替换该页的识别结果，完整保留其余页
+        kept = [it for it in existing_items if it.get("page") != page]
+        merged_items = sorted(kept + new_items, key=lambda x: (int(x.get("page") or 1), str(x.get("qno") or "")))
+    else:
+        merged_items = new_items
+
+    err_summary = "；".join(f"第{e['page']}页：{e['message']}" for e in page_errors)
+    if page is None and len(page_errors) == len(target_files) and not merged_items:
         with db_session() as conn:
-            conn.execute(
-                "UPDATE uploads SET exam_title=?, detected_json=?, status='analyzed', error_msg='' WHERE id=?",
-                (rec_title or "数学练习", json.dumps(all_items, ensure_ascii=False), upload_id),
-            )
-        return {"ok": True, "exam_title": rec_title or "数学练习", "items": all_items}
-    except Exception as exc:
-        with db_session() as conn:
-            conn.execute("UPDATE uploads SET status='error', error_msg=? WHERE id=?", (str(exc), upload_id))
-        raise HTTPException(400, f"AI 识别失败：{exc}")
+            conn.execute("UPDATE uploads SET status='error', error_msg=? WHERE id=?", (err_summary, upload_id))
+        raise HTTPException(400, f"AI 识别失败：{err_summary}")
+
+    with db_session() as conn:
+        conn.execute(
+            "UPDATE uploads SET exam_title=?, detected_json=?, status='analyzed', error_msg=? WHERE id=?",
+            (rec_title or "数学练习", json.dumps(merged_items, ensure_ascii=False), err_summary, upload_id),
+        )
+    return {
+        "ok": True,
+        "exam_title": rec_title or "数学练习",
+        "items": merged_items,
+        "page_errors": page_errors,
+        "page_warnings": page_warnings,
+    }
 
 
 class ConfirmItem(BaseModel):

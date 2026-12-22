@@ -128,7 +128,7 @@ def _kp_sort_key(kp: str) -> int:
     return int(parts[0]) * 100 + int(parts[1])
 
 
-def build_pack(version: str = "1.1.7") -> None:
+def build_pack(version: str = "1.1.8") -> None:
     if not SRC_DB.exists():
         raise FileNotFoundError(f"未找到源数据库：{SRC_DB}")
     if not SAMPLE_20_JSON.exists():
@@ -360,8 +360,9 @@ def build_pack(version: str = "1.1.7") -> None:
             "latest_version": version,
             "download_url": "https://auth.learnbox.cc/download/LearnBox-win64.zip",
             "changelog": [
-                "v1.1.7 彻底修复 Qwen4/DeepSeek 等推理模型识别密排试卷时触发「Expecting value: line 1 column 1」的问题（放宽输出上限、支持自动降级思考链、修复反斜杠转义与截断抢救），第 2 页 6 题仅 10.9 秒一次识别通过",
-                "优化错题攻克详情页布局：原错题改为顶部全宽展示、错因三联卡横向并排、五步剥洋葱解析全宽展开，彻底消除左下角大片留白与左侧日期折行",
+                "v1.1.8 新增拍照上传单次 6 页 / 单张 15 MB 保护上限与明确中文超限原因提示，防止批量传图超时或白耗 API 费用",
+                "升级多页试卷逐页容错隔离与「仅重试第 X 页」功能，任意单页异常均完整保留其余已识别页",
+                "AI 识图客户端支持 8192 → 4096 自动降级兼容旧小模型、截断抢救提示及余额不足 / 密钥无效 / 限流 / 超时全场景人话诊断",
             ],
         },
         "packs": [

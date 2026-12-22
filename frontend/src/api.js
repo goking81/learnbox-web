@@ -73,8 +73,11 @@ export const api = {
     req(`/api/network/lan?student_id=${studentId}&port=${port}`),
   getLatestUpload: (studentId, after = '') =>
     req(`/api/uploads/latest?student_id=${studentId}&after=${encodeURIComponent(after)}`),
-  analyzeUpload: (uploadId) =>
-    req(`/api/uploads/${encodeURIComponent(uploadId)}/analyze`, { method: 'POST' }),
+  analyzeUpload: (uploadId, page = null) =>
+    req(
+      `/api/uploads/${encodeURIComponent(uploadId)}/analyze${page != null ? `?page=${encodeURIComponent(page)}` : ''}`,
+      { method: 'POST' },
+    ),
   confirmUpload: (uploadId, payload) =>
     req(`/api/uploads/${encodeURIComponent(uploadId)}/confirm`, {
       method: 'POST',

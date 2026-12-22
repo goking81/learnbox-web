@@ -109,14 +109,41 @@ def _recover_partial_items(text: str) -> Any:
     return None
 
 
-def _extract_json(raw: str) -> Any:
+def _translate_http_error(status: int, body: str) -> str:
+    """将常见云端/本地 OpenAI 兼容接口错误翻译为家长看得懂的中文原因与处理建议。"""
+    low = (body or "").lower()
+    if status in (401, 403):
+        return f"API 密钥无效、已过期或无权限访问该模型（HTTP {status}），请前往「家长与 API」核对 API Key 与模型名。"
+    if status == 402 or any(k in low for k in ("insufficient_quota", "insufficient balance", "arrearage", "exceeded your current quota", "余额不足", "欠费")):
+        return f"当前 API 账户余额不足或免费额度已用完（HTTP {status}），请前往模型服务商后台充值后再试。"
+    if status == 429 or "rate_limit" in low or "too many requests" in low:
+        return "接口触发调用频率限流（HTTP 429），请等待 10–20 秒后点击重试。"
+    if status == 404 or "model_not_found" in low or "does not exist" in low:
+        return "未找到配置的视觉模型名称（HTTP 404），请在「家长与 API」点击「拉取模型列表」重新选择。"
+    if status == 413 or any(k in low for k in ("context_length", "maximum context", "too large", "payload too large", "image size")):
+        return "单页照片体积或上下文超过接口上限，建议把试卷拆成上下两半重拍后再传。"
+    if status >= 500:
+        return f"模型服务商服务端暂时异常（HTTP {status}），请稍等片刻后重试。"
+    snippet = (body or "").strip().replace("\n", " ")[:180]
+    return f"视觉接口返回异常（HTTP {status}）：{snippet or '请检查 API 地址与模型配置'}"
+
+
+def _translate_network_error(exc: Exception) -> str:
+    if isinstance(exc, httpx.TimeoutException):
+        return "单页识别等待超时（超过 180 秒），可能本地或云端模型负载较高，建议稍后单页重试或拆成半页重拍。"
+    if isinstance(exc, httpx.ConnectError):
+        return "无法连接到您配置的 API 地址，请检查网络、本地模型服务是否已启动，或前往「家长与 API」测试连通性。"
+    return str(exc)
+
+
+def _extract_json(raw: str) -> Tuple[Any, bool]:
+    """解析模型 JSON 输出，返回 (解析结果, 是否触发了截断抢救)。"""
     text = (raw or "").strip()
     if not text:
-        raise ValueError("模型返回正文为空（可能因思考过程耗尽输出长度）")
+        raise ValueError("模型返回正文为空（可能因思考过程耗尽单次输出上限）")
     # 剥离思考标签（完整或未闭合的 <think>...</think>）
     text = re.sub(r"<think>[\s\S]*?</think>", "", text, flags=re.IGNORECASE).strip()
     if "<think>" in text.lower() and "{" not in text.split("<think>")[0]:
-        # 若 <think> 未闭合，先尝试提取其后可能已出现的 JSON 片段
         after_think = re.sub(r"^[\s\S]*?<think>", "", text, flags=re.IGNORECASE)
         if '"items"' in after_think:
             text = after_think
@@ -124,7 +151,6 @@ def _extract_json(raw: str) -> Any:
     if m:
         text = m.group(1).strip()
     else:
-        # 去掉未闭合的代码围栏头
         text = re.sub(r"^```(?:json)?\s*", "", text, flags=re.IGNORECASE).strip()
 
     # 1. 尝试直接解析最外层 JSON 对象或数组（含反斜杠自动修复）
@@ -135,22 +161,22 @@ def _extract_json(raw: str) -> Any:
             sub = text[i : j + 1]
             for cand in (sub, _repair_json_escapes(sub)):
                 try:
-                    return json.loads(cand)
+                    return json.loads(cand), False
                 except Exception:
                     pass
 
     # 2. 尝试抢救被 max_tokens 截断的半成品 items 列表
     recovered = _recover_partial_items(text)
     if recovered is not None:
-        return recovered
+        return recovered, True
 
     for cand in (text, _repair_json_escapes(text)):
         try:
-            return json.loads(cand)
+            return json.loads(cand), False
         except Exception:
             pass
-    snippet = text[:160].replace("\n", " ")
-    raise ValueError(f"模型输出未能解析为合法 JSON（开头片段：{snippet or '空'}）")
+    snippet = text[:120].replace("\n", " ")
+    raise ValueError(f"模型未按约定 JSON 格式返回（开头片段：{snippet or '空'}），建议单页重试或更换视觉模型。")
 
 
 async def fetch_models(base_url: str, api_key: str) -> Dict[str, Any]:
@@ -279,10 +305,17 @@ async def analyze_exam_image(
         p = dict(base_payload)
         if extra:
             p.update(extra)
-        async with httpx.AsyncClient(timeout=180.0) as client:
-            resp = await client.post(f"{url}/chat/completions", headers=_headers(api_key), json=p)
+        try:
+            async with httpx.AsyncClient(timeout=180.0) as client:
+                resp = await client.post(f"{url}/chat/completions", headers=_headers(api_key), json=p)
+        except Exception as net_exc:
+            raise ConnectionError(_translate_network_error(net_exc)) from net_exc
         if resp.status_code >= 400:
-            raise RuntimeError(f"视觉接口返回 HTTP {resp.status_code}: {resp.text[:300]}")
+            raw_err = resp.text[:400]
+            exc = RuntimeError(_translate_http_error(resp.status_code, raw_err))
+            exc.http_status = resp.status_code  # type: ignore[attr-defined]
+            exc.raw_body = raw_err  # type: ignore[attr-defined]
+            raise exc
         data = resp.json()
         ch0 = (data.get("choices") or [{}])[0]
         msg = ch0.get("message") or {}
@@ -291,12 +324,14 @@ async def analyze_exam_image(
         finish = str(ch0.get("finish_reason") or "")
         return content, reasoning, finish
 
-    # 优先尝试关闭冗长思维链直出 JSON（兼容 MLX / vLLM / Qwen 思考模型）；若端点不支持扩展参数则自动回退标准调用
+    # 策略链：① 8192 + 关冗长思维链 → ② 8192 标准 OpenAI 请求 → ③ 4096 兼容旧小模型上限
     raw, reasoning, finish = "", "", ""
     parsed = None
-    attempts = [
-        {"chat_template_kwargs": {"enable_thinking": False}},
-        {},
+    was_partial = False
+    attempts: List[Dict[str, Any]] = [
+        {"chat_template_kwargs": {"enable_thinking": False}, "max_tokens": 8192},
+        {"max_tokens": 8192},
+        {"max_tokens": 4096},
     ]
     last_err: Optional[Exception] = None
     for idx_try, extra_cfg in enumerate(attempts):
@@ -304,30 +339,42 @@ async def analyze_exam_image(
             raw, reasoning, finish = await _call_once(extra_cfg)
             candidate_text = raw.strip() or reasoning.strip()
             if not candidate_text:
-                last_err = ValueError(f"模型未输出任何内容（finish_reason={finish or 'unknown'}）")
+                last_err = ValueError(
+                    "单页错题较多，模型输出触及单次长度上限未能返回正文，建议将本页拆成上下两半重拍。"
+                    if finish == "length"
+                    else f"模型返回空内容（finish_reason={finish or 'unknown'}），请重试。"
+                )
                 continue
-            parsed = _extract_json(candidate_text)
+            parsed, was_partial = _extract_json(candidate_text)
             if isinstance(parsed, list):
                 parsed = {"exam_title": "数学练习", "items": parsed}
             if isinstance(parsed, dict) and isinstance(parsed.get("items"), list):
                 break
-            last_err = ValueError("模型未返回包含 items 列表的 JSON 对象")
+            last_err = ValueError("模型未返回包含 items 列表的结构化结果，请重试。")
             parsed = None
+        except ConnectionError:
+            raise
         except RuntimeError as rt_exc:
-            # 端点不接受 chat_template_kwargs 返回 400/422 时，立刻回退标准 OpenAI 请求
             last_err = rt_exc
-            if idx_try == 0 and any(k in str(rt_exc) for k in ("400", "422", "unknown", "extra", "invalid")):
-                continue
-            if idx_try == 0:
+            st = getattr(rt_exc, "http_status", 0)
+            rb = getattr(rt_exc, "raw_body", "").lower()
+            # 认证、余额不足、限流、模型不存在等确定性错误无需重试，立即给出人话原因
+            if st in (401, 402, 403, 404, 429) or any(k in rb for k in ("insufficient_quota", "insufficient balance", "arrearage")):
+                raise
+            # HTTP 400/422 可能是端点不支持 chat_template_kwargs 或 max_tokens=8192 超出该小模型上限 -> 自动尝试下一档
+            if idx_try < len(attempts) - 1 and st in (400, 422):
                 continue
             raise
         except Exception as exc:
             last_err = exc
-            continue
+            if idx_try == 0:
+                continue
+            break
 
     if not isinstance(parsed, dict):
-        hint = "（若整页题量过多，建议半页分拍或放宽服务端 max_tokens）" if finish == "length" else ""
-        raise ValueError(f"{last_err or '模型未返回合法 JSON 对象'}{hint}")
+        if finish == "length":
+            raise ValueError("本页错题过多，超出模型单次输出上限（8192 tokens），请将本页试卷拆成上下两半分别拍摄。")
+        raise ValueError(str(last_err or "模型未返回合法结构化结果，请重试。"))
 
     # 逐题执行超纲护栏检查
     for it in parsed.get("items") or []:
@@ -337,4 +384,10 @@ async def analyze_exam_image(
         )
         it["guard_passed"] = ok
         it["guard_hits"] = hits
+    parsed["truncated"] = bool(was_partial or finish == "length")
+    if parsed["truncated"]:
+        cnt = len(parsed.get("items") or [])
+        parsed["warning"] = f"本页错题较多，输出接近单次长度上限，已自动抢救出前 {cnt} 道题；若有遗漏请将本页拆成上下两半重拍。"
+    else:
+        parsed["warning"] = ""
     return parsed

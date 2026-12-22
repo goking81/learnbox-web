@@ -11,13 +11,19 @@ const props = defineProps({
 })
 const emit = defineEmits(['close', 'done', 'go-settings', 'open-license'])
 
+const MAX_UPLOAD_PAGES = 6
+const MAX_SINGLE_IMAGE_MB = 15
+
 const step = ref(1) // 1 上传 -> 2 识别与确认 -> 3 完成
 const examTitle = ref('')
 const examDate = ref(new Date().toISOString().slice(0, 10))
 const uploading = ref(false)
 const analyzing = ref(false)
+const retryingPage = ref(null)
 const confirming = ref(false)
 const errMsg = ref('')
+const pageErrors = ref([])
+const pageWarnings = ref([])
 
 const uploadData = ref(null)
 const items = ref([])
@@ -121,6 +127,9 @@ async function copyQrUrl() {
 function reset() {
   step.value = 1
   errMsg.value = ''
+  pageErrors.value = []
+  pageWarnings.value = []
+  retryingPage.value = null
   uploadData.value = null
   items.value = []
   createdIds.value = []
@@ -131,8 +140,18 @@ async function onFileChange(e) {
   const files = Array.from(e.target.files || [])
   e.target.value = ''
   if (!files.length) return
-  stopPoll()
   errMsg.value = ''
+  if (files.length > MAX_UPLOAD_PAGES) {
+    errMsg.value = `单次最多上传 ${MAX_UPLOAD_PAGES} 张试卷照片（您本次选择了 ${files.length} 张）。一套完整试卷通常 4~6 页，请按套分批上传，既可避免识别超时、节省 API 费用，也方便按试卷名归档。`
+    return
+  }
+  const oversized = files.find((f) => f.size > MAX_SINGLE_IMAGE_MB * 1024 * 1024)
+  if (oversized) {
+    const mb = (oversized.size / (1024 * 1024)).toFixed(1)
+    errMsg.value = `照片「${oversized.name}」体积约 ${mb} MB，超过单张 ${MAX_SINGLE_IMAGE_MB} MB 上限，请先压缩或重新拍摄后再传。`
+    return
+  }
+  stopPoll()
   uploading.value = true
   try {
     const fd = new FormData()
@@ -154,12 +173,18 @@ async function onFileChange(e) {
   }
 }
 
-async function runAnalyze() {
+async function runAnalyze(onlyPage = null) {
   if (!uploadData.value) return
-  analyzing.value = true
+  if (onlyPage != null) {
+    retryingPage.value = onlyPage
+  } else {
+    analyzing.value = true
+    pageErrors.value = []
+    pageWarnings.value = []
+  }
   errMsg.value = ''
   try {
-    const res = await api.analyzeUpload(uploadData.value.upload_id)
+    const res = await api.analyzeUpload(uploadData.value.upload_id, onlyPage)
     if (!examTitle.value && res.exam_title) examTitle.value = res.exam_title
     items.value = (res.items || []).map((it) => ({
       ...it,
@@ -167,13 +192,21 @@ async function runAnalyze() {
       editing: false,
       stepsText: (it.steps || []).join('\n'),
     }))
-    if (!items.value.length) {
+    if (onlyPage != null) {
+      pageErrors.value = pageErrors.value.filter((pe) => pe.page !== onlyPage).concat(res.page_errors || [])
+      pageWarnings.value = pageWarnings.value.filter((pw) => pw.page !== onlyPage).concat(res.page_warnings || [])
+    } else {
+      pageErrors.value = res.page_errors || []
+      pageWarnings.value = res.page_warnings || []
+    }
+    if (!items.value.length && !pageErrors.value.length) {
       errMsg.value = 'AI 未从照片中识别到明显错题，您可以点下方「+ 手动补录一题」。'
     }
   } catch (err) {
     errMsg.value = err.message
   } finally {
     analyzing.value = false
+    retryingPage.value = null
   }
 }
 
@@ -246,6 +279,9 @@ function closeSelf() {
   stopPoll()
   step.value = 1
   errMsg.value = ''
+  pageErrors.value = []
+  pageWarnings.value = []
+  retryingPage.value = null
   uploadData.value = null
   items.value = []
   createdIds.value = []
@@ -283,15 +319,43 @@ onUnmounted(stopPoll)
           >{{ s }}</span>
         </div>
 
-        <div v-if="errMsg" class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex flex-wrap items-center justify-between gap-2">
+        <div v-if="errMsg" class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex flex-wrap items-center justify-between gap-2 leading-relaxed">
           <span>⚠️ {{ errMsg }}</span>
-          <div class="flex gap-2">
+          <div class="flex gap-2 shrink-0">
             <button v-if="errMsg.includes('激活') || errMsg.includes('免费')" @click="closeSelf(); emit('open-license')" class="px-2.5 py-1 rounded-lg bg-[#1f6f54] text-white font-semibold cursor-pointer">
               🔑 立即解锁完整版 →
             </button>
-            <button v-if="!aiConfigured" @click="closeSelf(); emit('go-settings')" class="px-2.5 py-1 rounded-lg border border-[#1f6f54] text-[#1f6f54] font-semibold cursor-pointer">
-              去配置 API →
+            <button v-if="!aiConfigured || /API|密钥|余额|模型|连接/.test(errMsg)" @click="closeSelf(); emit('go-settings')" class="px-2.5 py-1 rounded-lg border border-[#1f6f54] text-[#1f6f54] bg-white font-semibold cursor-pointer">
+              检查 API 设置 →
             </button>
+          </div>
+        </div>
+
+        <!-- 逐页告警（例如单页错题过多触发截断抢救） -->
+        <div v-if="pageWarnings.length" class="space-y-1.5">
+          <div v-for="pw in pageWarnings" :key="'pw-' + pw.page" class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs leading-relaxed">
+            💡 <b>第 {{ pw.page }} 页提示：</b>{{ pw.message }}
+          </div>
+        </div>
+
+        <!-- 逐页失败容错卡（保留其他成功页，仅重试失败页） -->
+        <div v-if="pageErrors.length" class="space-y-2">
+          <div v-for="pe in pageErrors" :key="'pe-' + pe.page" class="p-3 rounded-xl bg-red-50 border border-red-200 text-red-900 text-xs flex flex-wrap items-center justify-between gap-2 leading-relaxed">
+            <div>
+              <b>⚠️ 第 {{ pe.page }} 页识别失败（其他页已保留）：</b>{{ pe.message }}
+            </div>
+            <div class="flex gap-2 shrink-0">
+              <button
+                @click="runAnalyze(pe.page)"
+                :disabled="retryingPage === pe.page || analyzing"
+                class="px-2.5 py-1 rounded-lg bg-red-600 text-white font-semibold hover:bg-red-700 disabled:opacity-50 cursor-pointer"
+              >
+                {{ retryingPage === pe.page ? '重试中…' : `🔄 仅重试第 ${pe.page} 页` }}
+              </button>
+              <button v-if="/API|密钥|余额|模型|连接/.test(pe.message)" @click="closeSelf(); emit('go-settings')" class="px-2.5 py-1 rounded-lg border border-red-300 bg-white text-red-800 font-semibold cursor-pointer">
+                检查 API
+              </button>
+            </div>
           </div>
         </div>
 
@@ -313,8 +377,8 @@ onUnmounted(stopPoll)
             <div class="space-y-3 flex flex-col">
               <label class="flex-1 p-6 rounded-2xl border-2 border-dashed border-[#1f6f54]/45 bg-[#f4faf7] hover:border-[#1f6f54] text-center cursor-pointer flex flex-col items-center justify-center gap-2 transition">
                 <span class="text-4xl">📸</span>
-                <b class="text-sm text-[#1f6f54]">{{ isMobileAccess ? '点击立即调手机相机拍试卷' : '从电脑选择整页试卷照片（支持多选）' }}</b>
-                <span class="text-xs text-[#607268]">自动 EXIF 旋正与压缩，彻底告别手动导出放收件箱文件夹</span>
+                <b class="text-sm text-[#1f6f54]">{{ isMobileAccess ? '点击立即调手机相机拍试卷' : '从电脑选择整页试卷照片（单次最多 6 页）' }}</b>
+                <span class="text-xs text-[#607268]">单次最多 {{ MAX_UPLOAD_PAGES }} 页、单张 ≤ {{ MAX_SINGLE_IMAGE_MB }} MB（刚好覆盖一整套试卷，多套建议按套分批上传）</span>
                 <input
                   type="file"
                   accept="image/*"
@@ -390,8 +454,8 @@ onUnmounted(stopPoll)
         <div v-else-if="step === 2" class="space-y-4">
           <div class="flex flex-wrap items-center gap-2 text-xs">
             <span>已收到 <b>{{ uploadData?.files?.length || 0 }}</b> 页试卷</span>
-            <button @click="runAnalyze" :disabled="analyzing" class="px-3 py-1.5 rounded-lg bg-[#1f6f54] text-white font-semibold cursor-pointer">
-              {{ analyzing ? '正在调用 BYOK 视觉模型识别中…' : '✨ 重新调用 AI 识别' }}
+            <button @click="runAnalyze()" :disabled="analyzing || retryingPage !== null" class="px-3 py-1.5 rounded-lg bg-[#1f6f54] text-white font-semibold cursor-pointer disabled:opacity-50">
+              {{ analyzing ? '正在逐页调用 BYOK 视觉模型识别中…' : '✨ 重新识别全部页' }}
             </button>
             <button @click="addManualItem" class="px-3 py-1.5 rounded-lg border border-[#dfe6e1] hover:border-[#1f6f54] cursor-pointer">
               + 手动补录一题
@@ -408,7 +472,7 @@ onUnmounted(stopPoll)
 
             <div class="space-y-3">
               <div v-if="analyzing" class="p-8 rounded-xl border border-[#e6ece8] text-center text-xs text-[#607268]">
-                ⏳ 正在调用您配置的视觉模型识别红笔批改、题号、考点并生成八上步骤，通常需要 10–30 秒…
+                ⏳ 正在逐页调用您配置的视觉模型识别红笔批改、题号与八上步骤（共 {{ uploadData?.files?.length || 1 }} 页，已开启单页容错），每页约 10–30 秒…
               </div>
               <div v-for="(it, idx) in items" :key="idx" class="p-3.5 rounded-xl border space-y-2.5 text-xs"
                 :class="it.selected ? 'border-[#1f6f54] bg-[#f9faf9]' : 'border-[#e6ece8] opacity-60'">
