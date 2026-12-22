@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
-"""学径 LearnBox · Windows 单机桌面壳入口（pywebview + FastAPI + Uvicorn）。
+"""LearnBox · Windows 单机桌面壳入口（pywebview + FastAPI + Uvicorn）。
 
 运行方式：
 - 正常双击运行：在本地后台启动 FastAPI（0.0.0.0:<空闲端口>，支持局域网手机扫码直拍），
   并打开 Edge WebView2 原生桌面窗口，无黑框、无浏览器地址栏。
-- 冒烟自检模式：`学径LearnBox.exe --headless-check`
+- 冒烟自检模式：`LearnBox.exe --headless-check`
   启动真实内嵌 FastAPI，自检 /api/health、/api/bootstrap、前端静态资源与免费门控后退出。
 """
 from __future__ import annotations
@@ -140,7 +140,7 @@ def main() -> int:
     headless = "--headless-check" in sys.argv
     port = int(os.environ.get("LEARNBOX_PORT", "0") or 0) or _find_free_port(8000, 8099)
 
-    _log(f"启动学径 LearnBox (frozen={IS_FROZEN}, port={port}, headless={headless})")
+    _log(f"启动 LearnBox (frozen={IS_FROZEN}, port={port}, headless={headless})")
 
     import uvicorn
     from app import app as fastapi_app
@@ -182,7 +182,7 @@ def main() -> int:
         import webview
 
         webview.create_window(
-            title="学径 LearnBox · 离线学习工作台",
+            title="LearnBox · 离线学习工作台",
             url=url,
             width=1360,
             height=860,
@@ -203,7 +203,7 @@ def main() -> int:
     finally:
         server.should_exit = True
         srv_thread.join(timeout=3)
-        _log("学径 LearnBox 已正常退出。")
+        _log("LearnBox 已正常退出。")
     return 0
 
 

@@ -24,7 +24,7 @@ $PyInst    = Join-Path $Root '.venv\Scripts\pyinstaller.exe'
 $DistDir   = Join-Path $Root 'dist_desktop'
 $WorkDir   = Join-Path $Root 'build_desktop'
 $TmpDir    = Join-Path $WorkDir 'tmp'
-$AppName   = '学径LearnBox'
+$AppName   = 'LearnBox'
 $OutFolder = Join-Path $DistDir $AppName
 
 New-Item -ItemType Directory -Force -Path $TmpDir, $DistDir | Out-Null
@@ -118,11 +118,11 @@ if (Test-Path (Join-Path $Root 'packs\pack_manifest.json')) {
 
 $AppVer = 'v1.1.1'
 $readme = @"
-学径 LearnBox · 离线学习工作台（Windows 绿色便携版 $AppVer）
+LearnBox · 离线学习工作台（Windows 绿色便携版 $AppVer）
 ============================================================
 
 一、如何启动
-1. 直接双击本文件夹中的「学径LearnBox.exe」即可打开学习工作台（无需安装、无需注册账号）。
+1. 直接双击本文件夹中的「LearnBox.exe」即可打开学习工作台（无需安装、无需注册账号）。
 2. 若首次启动弹出 Windows Defender SmartScreen 蓝色提示：
    点击提示框中的「更多信息」 -> 再点击「仍要运行」即可（独立开发者尚未购买昂贵 EV 代码签名证书，软件全程本地运行、绝不上传隐私）。
 
@@ -155,7 +155,7 @@ $ZipSha  = (Get-FileHash -Path $ZipPath -Algorithm SHA256).Hash.ToLower()
 $PackSha = (Get-FileHash -Path (Join-Path $OutPacks 'pack_sh_8a_math.db') -Algorithm SHA256).Hash.ToLower()
 
 $verifyTxt = @"
-学径 LearnBox · 发版透明度与杀软白名单校验单（$AppVer）
+LearnBox · 发版透明度与杀软白名单校验单（$AppVer）
 ============================================================
 构建时间：$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')
 架构说明：PyInstaller --onedir 绿色便携壳 + AES-256-GCM 混合防破解资料包（0 第三方扫描图）+ 全站印刷级根号/分式渲染
@@ -163,13 +163,13 @@ $verifyTxt = @"
 【一、官网下载页可直接公示的 SHA-256 校验值】
 - 压缩包 ($AppName-$AppVer-win64.zip, $ZipMB MB):
   $ZipSha
-- 主程序 (学径LearnBox.exe):
+- 主程序 (LearnBox.exe):
   $ExeSha
 - 加密资料包 (packs/pack_sh_8a_math.db):
   $PackSha
 
 【二、零成本上线前杀软信任 3 步实操清单】
-1. VirusTotal 全球 70+ 杀软引擎查杀（上传 学径LearnBox.exe）：
+1. VirusTotal 全球 70+ 杀软引擎查杀（上传 LearnBox.exe）：
    https://www.virustotal.com/gui/home/upload
    -> 留存绿灯报告链接，直接贴到 k12.learnbox.cc 下载区！
 2. 国内三大主流防护免费误报/白名单申诉通道：
@@ -177,7 +177,7 @@ $verifyTxt = @"
    - 360 开放平台软件认证（免费）：https://open.soft.360.cn/
    - 火绒安全误报反馈社区：https://bbs.huorong.cn/
 3. 工程保持策略：
-   后续仅更新题库/知识点时，只发布 packs/*.db 资料包热更，不重编 学径LearnBox.exe，
+   后续仅更新题库/知识点时，只发布 packs/*.db 资料包热更，不重编 LearnBox.exe，
    确保主程序 SHA-256 长期不变，一次过白名单后可持续复用。
 "@
 $VerifyPath = Join-Path $DistDir 'RELEASE_VERIFY.txt'
