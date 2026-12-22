@@ -155,7 +155,7 @@ async function onImportPackFile(e) {
   <div v-if="open" class="no-print fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs" @click.self="emit('close')">
     <div class="bg-white border border-[#dfe6e1] rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
       <!-- 弹窗头 -->
-      <div class="px-5 py-4 border-b border-[#e6ece8] flex items-center justify-between">
+      <div class="px-5 py-4 border-b border-[#e6ece8] flex items-center justify-between shrink-0">
         <div>
           <div class="font-bold text-base flex items-center gap-2">
             <span>🔐 授权激活与学科包更新</span>
@@ -171,7 +171,7 @@ async function onImportPackFile(e) {
         <button @click="emit('close')" class="w-8 h-8 rounded-lg hover:bg-[#e8f3ee] text-lg cursor-pointer">×</button>
       </div>
 
-      <div class="p-5 overflow-y-auto flex-1 space-y-5 text-xs">
+      <div class="p-5 overflow-y-auto flex-1 min-h-0 space-y-5 text-xs">
         <!-- 1. 当前授权状态卡 -->
         <div
           class="p-4 rounded-xl border space-y-2.5"

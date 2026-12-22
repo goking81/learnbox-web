@@ -225,7 +225,7 @@ def _ver_tuple(v: str) -> tuple:
 
 
 async def check_remote_updates() -> Dict[str, Any]:
-    """联网检查新版桌面程序与学科资料包热更新（4 秒超时，离线静默降级不报错）。"""
+    """联网检查新版桌面程序与学科资料包热更新（12 秒超时 + 自动重试 1 次，离线静默降级不报错）。"""
     installed = get_installed_packs()
     result: Dict[str, Any] = {
         "online": False,
@@ -236,15 +236,42 @@ async def check_remote_updates() -> Dict[str, Any]:
         "app_changelog": [],
         "installed_packs": installed,
         "pack_updates": [],
-        "message": "当前处于离线状态或更新清单尚未配置，本地资料包可正常离线使用。",
+        "message": "当前处于离线状态，本地资料包可正常离线使用。",
     }
     if not UPDATE_MANIFEST_URL:
+        result["message"] = "更新清单地址未配置，本地离线版可正常使用。"
         return result
+
+    last_err: Optional[Exception] = None
+    resp = None
+    timeout = httpx.Timeout(12.0, connect=8.0)
+    for attempt in range(2):
+        try:
+            async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
+                resp = await client.get(
+                    UPDATE_MANIFEST_URL,
+                    headers={"Cache-Control": "no-cache", "User-Agent": f"LearnBox/{APP_VERSION}"},
+                )
+            last_err = None
+            break
+        except Exception as exc:
+            last_err = exc
+            if attempt == 0:
+                continue
+
+    if last_err is not None or resp is None:
+        if isinstance(last_err, httpx.TimeoutException):
+            result["message"] = "连接更新服务超时，请稍后重试（本地离线资料包完全不受影响）。"
+        elif isinstance(last_err, (httpx.ConnectError, httpx.NetworkError)):
+            result["message"] = "当前处于离线状态或暂无法连接更新服务器，本地资料包可正常离线使用。"
+        else:
+            err_name = type(last_err).__name__ if last_err else "UnknownError"
+            result["message"] = f"暂未能完成在线检测（{err_name}），请稍后重试，本地离线功能不受影响。"
+        return result
+
     try:
-        async with httpx.AsyncClient(timeout=4.0) as client:
-            resp = await client.get(UPDATE_MANIFEST_URL)
         if resp.status_code != 200:
-            result["message"] = f"暂未发现线上更新清单（HTTP {resp.status_code}），本地离线版运行正常。"
+            result["message"] = f"更新服务暂时响应异常（HTTP {resp.status_code}），请稍后重试，本地离线版运行正常。"
             return result
         manifest = resp.json()
         result["online"] = True
@@ -275,5 +302,5 @@ async def check_remote_updates() -> Dict[str, Any]:
             else "当前客户端与学科资料包均为最新版本。"
         )
     except Exception:
-        pass
+        result["message"] = "更新清单解析失败，请稍后重试，本地离线版运行正常。"
     return result

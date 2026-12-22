@@ -114,7 +114,7 @@ def _load_pack_key(scope: str = "sh-hujiao-8a") -> str:
     return k
 
 
-def build_pack(version: str = "1.1.2") -> None:
+def build_pack(version: str = "1.1.3") -> None:
     if not SRC_DB.exists():
         raise FileNotFoundError(f"未找到源数据库：{SRC_DB}")
     if not SAMPLE_20_JSON.exists():
@@ -291,9 +291,9 @@ def build_pack(version: str = "1.1.2") -> None:
             "latest_version": version,
             "download_url": f"https://github.com/goking81/learnbox-web/releases/tag/v{version}",
             "changelog": [
-                "v1.1.2 补齐全部 17 个压轴模型 51 道例题完整题干与精确 SVG 配图（全库 0 空题干）",
-                "知识点精讲升级宽屏双栏与目录折叠模式，对照演练阅读更舒展",
-                "左侧菜单吸顶并优化按钮布局，接入 k12.learnbox.cc/manifest.json 在线更新检测",
+                "v1.1.3 新增 4 大可自由拖动动点 SVG 几何与函数实验室（将军饮马、反比例面积法、三条基本轨迹、折叠与90°旋转）",
+                "在线更新检测放宽至 12 秒超时并自动重试，清晰区分超时与离线提示",
+                "完整保留 41 考点、17 模型 51 道完整带图例题与 20 道五步剥洋葱重构母题",
             ],
         },
         "packs": [

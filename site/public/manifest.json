@@ -1,20 +1,20 @@
 {
   "app": {
-    "latest_version": "1.1.2",
-    "download_url": "https://github.com/goking81/learnbox-web/releases/tag/v1.1.2",
+    "latest_version": "1.1.3",
+    "download_url": "https://github.com/goking81/learnbox-web/releases/tag/v1.1.3",
     "changelog": [
-      "v1.1.2 补齐全部 17 个压轴模型 51 道例题完整题干与精确 SVG 配图（全库 0 空题干）",
-      "知识点精讲升级宽屏双栏与目录折叠模式，对照演练阅读更舒展",
-      "左侧菜单吸顶并优化按钮布局，接入 k12.learnbox.cc/manifest.json 在线更新检测"
+      "v1.1.3 新增 4 大可自由拖动动点 SVG 几何与函数实验室（将军饮马、反比例面积法、三条基本轨迹、折叠与90°旋转）",
+      "在线更新检测放宽至 12 秒超时并自动重试，清晰区分超时与离线提示",
+      "完整保留 41 考点、17 模型 51 道完整带图例题与 20 道五步剥洋葱重构母题"
     ]
   },
   "packs": [
     {
       "pack_id": "pack_sh_8a_math",
       "title": "上海沪教版八年级上数学资料包（混合加密版）",
-      "version": "1.1.2",
-      "sha256": "929f853a7f218e805b42e6f78729994451ce1244a299256d57d9b712ea565c2c",
-      "url": "https://github.com/goking81/learnbox-web/releases/tag/v1.1.2",
+      "version": "1.1.3",
+      "sha256": "39b8bd8f2153cae0837b14d665b8793170bca4f82fd90a1f87e330cf860721c6",
+      "url": "https://github.com/goking81/learnbox-web/releases/tag/v1.1.3",
       "notes": "41 考点 + 17 压轴模型（51 道完整带图例题）+ 20 道 SymPy 验算五步剥洋葱重构母题"
     }
   ]

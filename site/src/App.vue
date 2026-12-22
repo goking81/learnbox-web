@@ -13,6 +13,7 @@ import {
   svgDeltaLine,
 } from './content/learnboxDemo.js'
 import { KP_QUICK_DICT } from './content/kpQuickData.js'
+import InteractiveModelLab from './components/InteractiveModelLab.vue'
 
 const view = ref('landing') // 'landing' | 'demo'
 const modalType = ref('') // '' | 'download' | 'buy' | 'guide' | 'privacy' | 'lock'
@@ -25,10 +26,12 @@ const openFaq = ref(0)
 const activeKpQuick = ref(null)
 const kpScrollBody = ref(null)
 
-/* 首页 02 剥洋葱与 04 错题区状态 */
+/* 首页 02 剥洋葱、可拖动实验室与 04 错题区状态 */
 const landingModelIdx = ref(0)
 const landingStep = ref(0)
 const landingMarks = reactive({})
+const landingDragCode = ref('M14') // 'M14' (将军饮马) | 'M07' (反比例面积法)
+const demoDragCode = ref('M14')
 const mistakePhase = ref(2) // 默认展示 M001 真实实拍错题卡
 
 /* 在线体验工作台状态 */
@@ -183,7 +186,7 @@ onMounted(() => {
   if (h.startsWith('#demo')) {
     const sub = h.split('/')[1] || 'overview'
     view.value = 'demo'
-    if (['overview', 'handbook', 'onion', 'mistakes', 'print'].includes(sub)) {
+    if (['overview', 'handbook', 'onion', 'draglab', 'mistakes', 'print'].includes(sub)) {
       demoTab.value = sub
     }
   }
@@ -220,6 +223,7 @@ onBeforeUnmount(() => {
 
         <nav class="hidden md:flex items-center gap-6 text-xs font-medium text-[#5a6b62]">
           <a href="#play-onion" class="text-[#1f6f54] font-bold hover:text-[#141f1a]">五步剥洋葱</a>
+          <a href="#play-drag" class="text-[#a61c3c] font-bold hover:text-[#141f1a]">动手拖一拖</a>
           <a href="#play-handbook" class="hover:text-[#141f1a]">考点精讲</a>
           <a href="#play-mistake" class="hover:text-[#141f1a]">真实错题闭环</a>
           <a href="#compare" class="hover:text-[#141f1a]">方案对比</a>
@@ -646,6 +650,50 @@ onBeforeUnmount(() => {
       </div>
     </section>
 
+    <!-- 02.5 旗舰互动演示：亲手拖动 SVG 动点，3 秒顿悟几何与函数本质 -->
+    <section id="play-drag" class="max-w-6xl mx-auto px-4 md:px-6 py-12 space-y-6 w-full">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div class="max-w-3xl space-y-2.5">
+          <div class="eyebrow text-sm text-[#1f6f54]">Interactive SVG Lab · Drag to Understand.</div>
+          <h2 class="song-bold text-3xl md:text-[36px] leading-[1.3] tracking-tight text-[#141f1a] m-0">
+            告别<span class="line-through decoration-[#a61c3c]/60 decoration-2 text-[#8a9991] mx-1 font-normal">死背结论</span>，亲手<span class="text-[#a61c3c] mx-1">拖动动点</span>，3 秒看透<span class="song-italic text-[#1f6f54] ml-1">几何与函数本质</span>。
+          </h2>
+          <p class="text-sm text-[#5a6b62] leading-relaxed m-0">
+            无需安装任何画板插件，直接按住图中红点 <b class="text-[#141f1a]">P</b> 拖动（支持电脑鼠标与手机触屏），亲自验证「将军饮马最短路径」与「反比例函数矩形面积恒定」：
+          </p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button
+            @click="landingDragCode = 'M14'"
+            class="text-xs px-4 py-2 rounded-xl border cursor-pointer transition"
+            :class="landingDragCode === 'M14' ? 'bg-[#1f6f54] text-white border-[#1f6f54] font-bold shadow-xs' : 'bg-white border-[#e4e8e3] text-[#141f1a] hover:border-[#1f6f54] font-medium'"
+          >
+            ① 几何最值 · 将军饮马（拖点 P）
+          </button>
+          <button
+            @click="landingDragCode = 'M07'"
+            class="text-xs px-4 py-2 rounded-xl border cursor-pointer transition"
+            :class="landingDragCode === 'M07' ? 'bg-[#1f6f54] text-white border-[#1f6f54] font-bold shadow-xs' : 'bg-white border-[#e4e8e3] text-[#141f1a] hover:border-[#1f6f54] font-medium'"
+          >
+            ② 函数图像 · 反比例面积法（拖点 P）
+          </button>
+        </div>
+      </div>
+
+      <div class="bg-white border border-[#e4e8e3] rounded-3xl p-5 md:p-7 shadow-[0_18px_48px_-26px_rgba(20,31,26,0.2)] space-y-4">
+        <InteractiveModelLab :model-code="landingDragCode" />
+        <div class="pt-3 border-t border-[#edf0ec] flex flex-wrap items-center justify-between gap-3 text-xs text-[#5a6b62]">
+          <span>✨ 桌面离线完整版内置 <b class="text-[#141f1a]">10 个互动压轴模型</b>（另含折叠翻折、90° 旋转拖点、三条基本轨迹描点留痕等），纯离线丝滑拖动。</span>
+          <button
+            @click="modalType = 'download'"
+            class="text-[#1f6f54] font-bold hover:underline cursor-pointer shrink-0"
+          >
+            下载离线客户端体验全部模型 →
+          </button>
+        </div>
+      </div>
+    </section>
+
     <!-- 03 考点精讲卡（22.3 勾股定理） -->
     <section id="play-handbook" class="max-w-6xl mx-auto px-4 md:px-6 py-12 space-y-6 w-full">
       <div class="flex flex-wrap items-end justify-between gap-4">
@@ -975,6 +1023,7 @@ onBeforeUnmount(() => {
               ['overview', '复习总览', '在线体验'],
               ['handbook', '考点精讲', '精选 4 必考'],
               ['onion', '五步剥洋葱', '精选 3 题'],
+              ['draglab', '拖动实验室', '2 个可拖'],
               ['mistakes', '真实错题本', remainingMistakes > 0 ? remainingMistakes + '待通' : '已全通'],
               ['print', 'A4 重做卷', '护眼打印'],
             ]"
@@ -1279,6 +1328,29 @@ onBeforeUnmount(() => {
             </div>
           </div>
 
+          <!-- Tab 3.5: 可拖动动点实验室 -->
+          <div v-else-if="demoTab === 'draglab'" class="space-y-5">
+            <div class="flex flex-wrap gap-2">
+              <button
+                @click="demoDragCode = 'M14'"
+                class="px-3.5 py-2 rounded-xl text-xs border cursor-pointer transition"
+                :class="demoDragCode === 'M14' ? 'bg-[#1f6f54] text-white border-[#1f6f54] font-bold' : 'bg-white border-[#e4e8e3] hover:border-[#1f6f54]'"
+              >
+                ① 几何最值 · 将军饮马（拖动动点 P）
+              </button>
+              <button
+                @click="demoDragCode = 'M07'"
+                class="px-3.5 py-2 rounded-xl text-xs border cursor-pointer transition"
+                :class="demoDragCode === 'M07' ? 'bg-[#1f6f54] text-white border-[#1f6f54] font-bold' : 'bg-white border-[#e4e8e3] hover:border-[#1f6f54]'"
+              >
+                ② 函数图像 · 反比例面积法（沿双曲线拖点 P）
+              </button>
+            </div>
+            <div class="bg-white border border-[#e4e8e3] rounded-3xl p-5 md:p-6">
+              <InteractiveModelLab :model-code="demoDragCode" />
+            </div>
+          </div>
+
           <!-- Tab 4: 真实错题本（默认 M009 韦达实拍卡） -->
           <div v-else-if="demoTab === 'mistakes'" class="space-y-5">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1399,11 +1471,18 @@ onBeforeUnmount(() => {
       </div>
 
       <div v-else-if="modalType === 'download'" class="space-y-3 text-xs leading-relaxed">
-        <div class="p-3.5 rounded-2xl bg-[#eef6f2] text-[#1f6f54] font-semibold">建议先点「在线体验工作台」用 2 分钟确认合用，再下载离线版（Windows 10/11 64 位 · 免装环境）</div>
-        <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950"><b>首次运行提示：</b>独立开发者早期版本如遇 Windows SmartScreen 提示，点「更多信息」→「仍要运行」即可。</div>
+        <div class="p-3.5 rounded-2xl bg-[#eef6f2] text-[#1f6f54] font-semibold">Windows 10/11 64 位绿色便携版（约 29 MB · 解压即双击 LearnBox.exe，免安装免配环境）</div>
+        <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950"><b>首次运行提示：</b>独立开发者早期版本如遇 Windows SmartScreen 蓝色提示，点「更多信息」→「仍要运行」即可（发布页附完整 SHA-256 校验值）。</div>
         <div class="grid grid-cols-2 gap-2.5">
           <button @click="enterDemo('overview')" class="py-2.5 rounded-xl border border-[#1f6f54] text-[#1f6f54] font-bold cursor-pointer">先在线体验工作台</button>
-          <button @click="modalType = 'buy'; buySubmitted = false" class="py-2.5 rounded-xl bg-[#1f6f54] text-white font-bold cursor-pointer">登记内测下载通知 →</button>
+          <a
+            href="https://github.com/goking81/learnbox-web/releases"
+            target="_blank"
+            rel="noopener"
+            class="py-2.5 rounded-xl bg-[#1f6f54] text-white font-bold text-center hover:bg-[#175741] transition"
+          >
+            前往下载绿色版 →
+          </a>
         </div>
       </div>
 
