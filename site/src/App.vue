@@ -21,7 +21,7 @@ const lockText = ref('')
 const buyEmail = ref('')
 const buyGrade = ref('8a')
 const buyPlatform = ref('windows')
-const buyTierPref = ref('official_pack') // 'official_pack' | 'byok_basic' | 'undecided'
+const buyIntent = ref('beta_8a') // 'beta_8a' | 'other_grade' | 'wait_mac'
 const buyNote = ref('')
 const buySubmitting = ref(false)
 const buyError = ref('')
@@ -103,7 +103,20 @@ function openWaitlistModal(presetPlatform = '') {
   buyAlreadyExists.value = false
   if (presetPlatform) buyPlatform.value = presetPlatform
   else buyPlatform.value = devicePlatform.value
+  buyIntent.value = buyPlatform.value === 'macos' ? 'wait_mac' : 'beta_8a'
   modalType.value = 'buy'
+}
+
+function selectBuyIntent(intent) {
+  buyIntent.value = intent
+  if (intent === 'wait_mac') {
+    buyPlatform.value = 'macos'
+  } else if (intent === 'beta_8a') {
+    buyGrade.value = '8a'
+    if (buyPlatform.value === 'macos') buyPlatform.value = 'windows'
+  } else if (intent === 'other_grade' && buyGrade.value === '8a') {
+    buyGrade.value = '8b'
+  }
 }
 
 /* 五步剥洋葱 · 知识点精讲直达弹层 */
@@ -263,12 +276,12 @@ async function submitBuy() {
   }
   buySubmitting.value = true
   buyError.value = ''
-  const tierMap = {
-    official_pack: '意向:省心全包版(¥69-89免配参数)',
-    byok_basic: '意向:极客基础版(¥49自配接口)',
-    undecided: '意向:先体验再定',
+  const intentMap = {
+    beta_8a: '意图:申请八上首批内测码',
+    other_grade: '意图:预约其他年级上线',
+    wait_mac: '意图:预约Mac版上线',
   }
-  const mergedNote = [tierMap[buyTierPref.value] || '', buyNote.value.trim()].filter(Boolean).join(' | ')
+  const mergedNote = [intentMap[buyIntent.value] || '', buyNote.value.trim()].filter(Boolean).join(' | ')
   try {
     const resp = await fetch(WAITLIST_API, {
       method: 'POST',
@@ -1114,7 +1127,7 @@ onBeforeUnmount(() => {
             <ul class="space-y-2.5 text-xs md:text-sm text-white/90 list-none pl-0 m-0">
               <li>✓ <b>解锁对应学期完整知识图谱</b>：35 个新教材考点 8 块精讲 + 16 大压轴模型（48 道全对板题型）</li>
               <li>✓ <b>完整错题重做闭环</b>：考前 30 天每日 20 分钟任务清单 + 无限次 A4 空白重做卷打印 + 家长周报复盘长图</li>
-              <li>✓ <b>筹备双版本任选</b>：计划提供「免配置省心版（开箱直接扫码拍卷）」与「极客自配版」，一次买断绝无包月扣费</li>
+              <li>✓ <b>开箱省心免折腾</b>：一次买断绝无包月扣费，无须繁琐参数配置，普通家长也能上手即用</li>
               <li>✓ 1 枚激活码绑 2 台电脑（同 Wi-Fi 手机/iPad 免费连），数据全存本地并支持一键导出备份换机</li>
             </ul>
             <div class="p-3 rounded-2xl bg-white/8 border border-white/15 text-[11px] text-white/80 space-y-1">
@@ -1763,11 +1776,28 @@ onBeforeUnmount(() => {
 
       <div v-else-if="modalType === 'buy'" class="space-y-3.5 text-xs leading-relaxed">
         <p class="text-[#5a6b62] m-0">
-          当前处于首批内测阶段，正式按年级买断价格与早鸟权益将于近期开放。留下您的<b>微信号或常用邮箱</b>，上线或推出新年级/Mac 版时第一时间通知您：
+          当前处于首批内测阶段，留下您的<b>微信号或常用邮箱</b>，我们将按您的需求优先发送内测激活码或上线通知：
         </p>
         <div v-if="!buySubmitted" class="space-y-3">
           <div>
-            <label class="block text-[11px] font-bold text-[#141f1a] mb-1">微信号或邮箱（用于发送早鸟通知与权益码）*</label>
+            <label class="block text-[11px] font-bold text-[#141f1a] mb-1.5">您现在最需要哪一项？</label>
+            <div class="space-y-1.5">
+              <label class="flex items-start gap-2 p-2.5 rounded-xl border cursor-pointer transition" :class="buyIntent === 'beta_8a' ? 'border-[#1f6f54] bg-[#eef6f2]' : 'border-[#dce2dd] bg-[#fafaf7]'">
+                <input type="radio" v-model="buyIntent" value="beta_8a" @change="selectBuyIntent('beta_8a')" class="mt-0.5 accent-[#1f6f54]" />
+                <span><b class="text-[#141f1a]">申请「上海八上」首批内测激活码</b>：解锁全册 35 考点与 16 大压轴模型，Windows 电脑立即可用</span>
+              </label>
+              <label class="flex items-start gap-2 p-2.5 rounded-xl border cursor-pointer transition" :class="buyIntent === 'other_grade' ? 'border-[#1f6f54] bg-[#eef6f2]' : 'border-[#dce2dd] bg-[#fafaf7]'">
+                <input type="radio" v-model="buyIntent" value="other_grade" @change="selectBuyIntent('other_grade')" class="mt-0.5 accent-[#1f6f54]" />
+                <span><b class="text-[#141f1a]">预约其他年级上线通知</b>：家里是八下 / 六七 / 九年级，上线时第一时间通知我</span>
+              </label>
+              <label class="flex items-start gap-2 p-2.5 rounded-xl border cursor-pointer transition" :class="buyIntent === 'wait_mac' ? 'border-[#1f6f54] bg-[#eef6f2]' : 'border-[#dce2dd] bg-[#fafaf7]'">
+                <input type="radio" v-model="buyIntent" value="wait_mac" @change="selectBuyIntent('wait_mac')" class="mt-0.5 accent-[#1f6f54]" />
+                <span><b class="text-[#141f1a]">预约 Mac 电脑版上线通知</b>：家里主要用 Mac，macOS 版本就绪后第一时间通知我</span>
+              </label>
+            </div>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-[#141f1a] mb-1">微信号或邮箱（用于发送内测激活码 / 上线通知）*</label>
             <input
               v-model="buyEmail"
               type="text"
@@ -1796,23 +1826,6 @@ onBeforeUnmount(() => {
             </div>
           </div>
           <div>
-            <label class="block text-[11px] font-bold text-[#141f1a] mb-1.5">正式上线时，您更倾向哪种版本？（帮我们定方案）</label>
-            <div class="space-y-1.5">
-              <label class="flex items-start gap-2 p-2.5 rounded-xl border cursor-pointer transition" :class="buyTierPref === 'official_pack' ? 'border-[#1f6f54] bg-[#eef6f2]' : 'border-[#dce2dd] bg-[#fafaf7]'">
-                <input type="radio" v-model="buyTierPref" value="official_pack" class="mt-0.5 accent-[#1f6f54]" />
-                <span><b class="text-[#141f1a]">省心全包版（预计 ¥69–89/学期）</b>：免配任何参数，内置一学期拍照识卷额度，开箱直接扫码拍卷</span>
-              </label>
-              <label class="flex items-start gap-2 p-2.5 rounded-xl border cursor-pointer transition" :class="buyTierPref === 'byok_basic' ? 'border-[#1f6f54] bg-[#eef6f2]' : 'border-[#dce2dd] bg-[#fafaf7]'">
-                <input type="radio" v-model="buyTierPref" value="byok_basic" class="mt-0.5 accent-[#1f6f54]" />
-                <span><b class="text-[#141f1a]">极客基础版（预计 ¥49/学期）</b>：适合懂技术的家长，自行配置大模型接口</span>
-              </label>
-              <label class="flex items-center gap-2 px-2.5 py-2 rounded-xl border cursor-pointer transition" :class="buyTierPref === 'undecided' ? 'border-[#1f6f54] bg-[#eef6f2]' : 'border-[#dce2dd] bg-[#fafaf7]'">
-                <input type="radio" v-model="buyTierPref" value="undecided" class="accent-[#1f6f54]" />
-                <span>先体验看看效果再决定</span>
-              </label>
-            </div>
-          </div>
-          <div>
             <label class="block text-[11px] font-bold text-[#141f1a] mb-1">最希望优先上的学科或功能（选填）</label>
             <input
               v-model="buyNote"
@@ -1827,17 +1840,17 @@ onBeforeUnmount(() => {
             :disabled="buySubmitting"
             class="w-full py-2.5 rounded-xl bg-[#1f6f54] hover:bg-[#175741] text-white font-bold cursor-pointer disabled:opacity-60 transition"
           >
-            {{ buySubmitting ? '正在安全登记…' : '确认登记早鸟优先通知 →' }}
+            {{ buySubmitting ? '正在安全登记…' : buyIntent === 'beta_8a' ? '确认申请八上首批内测名额 →' : buyIntent === 'wait_mac' ? '确认预约 Mac 版上线通知 →' : '确认预约新年级上线通知 →' }}
           </button>
-          <div class="text-[11px] text-[#7a8b82] text-center">仅用于学径版本上新与早鸟通知，绝不外泄或发送垃圾广告</div>
+          <div class="text-[11px] text-[#7a8b82] text-center">仅用于发放内测体验码与版本上新通知，绝不外泄或发送垃圾广告</div>
         </div>
         <div v-else class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-950 space-y-2">
           <div class="font-bold text-sm text-emerald-800">
-            {{ buyAlreadyExists ? '✅ 已为您更新早鸟登记信息！' : '✅ 已登记成功，您已进入首批早鸟优先名单！' }}
+            {{ buyAlreadyExists ? '✅ 已为您更新登记信息！' : '✅ 登记成功，已加入首批优先名单！' }}
           </div>
           <div>登记联系方式：<b>{{ buyEmail }}</b></div>
           <div class="text-[#3a4a42]">
-            {{ buyPlatform === 'macos' ? '我们已记录您的 macOS 需求，Mac 原生公证版上线后将第一时间通知您。' : '正式发售或您关注的年级上线时，将第一时间发送直链与早鸟专属权益。' }}
+            {{ buyIntent === 'wait_mac' ? '我们已记录您的 macOS 需求，Mac 原生公证版上线后将第一时间通知您。' : buyIntent === 'beta_8a' ? '我们已收到您的「上海八上」内测申请，将尽快通过微信或邮箱发送首批内测体验码与上手指引。' : '我们已记录您关注的年级需求，对应年级上线时将第一时间发送直链与早鸟权益。' }}
           </div>
         </div>
       </div>
