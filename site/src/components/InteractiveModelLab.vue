@@ -349,8 +349,29 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <!-- ==================== M14：将军饮马可拖动实验（内嵌至 M14 精讲例题） ==================== -->
+  <!-- ==================== M14：将军饮马可拖动实验（带原题题干 + 触发信号 + 折叠思路） ==================== -->
   <div v-if="modelCode === 'M14'" class="space-y-3 rounded-2xl bg-white border border-emerald-200/80 p-3 sm:p-3.5">
+    <!-- 对应上海新八上原题题干卡 -->
+    <div class="rounded-xl bg-[#fafaf7] border border-[#dce4df] p-3 sm:p-3.5 space-y-2">
+      <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+        <span class="px-2 py-0.5 rounded-full bg-[#1f6f54] text-white font-bold">对应例题 · 将军饮马</span>
+        <span class="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-900 font-semibold">题型识别：两定点同侧 + 直线动点 P + 求 AP + PB 最短</span>
+        <span class="sm:ml-auto text-[#5a6b62] font-medium">上海新八上 · 第 22 章（0 超纲）</span>
+      </div>
+      <div class="exam-paper text-xs sm:text-[13px] math-rich">
+        如图（“将军饮马”经典模型），<span class="cond cond-teal">点 A、B 位于河岸直线 l 的同一侧<span class="cond-sup">1</span></span>，过 A、B 分别作直线 l 的垂线，垂足为 C、D，测得 <span class="cond cond-blue">AC = 2，BD = 4，CD = 8<span class="cond-sup">2</span></span>。动点 P 在河岸直线 l 上移动。<br />
+        （1）求折线路径 <span class="cond cond-red">AP + PB 的最小值<span class="cond-sup">3</span></span>（可直接在下方拖动红点 P 亲手验证）；<br />
+        （2）当 AP + PB 取得最小值时，求垂足间距 CP 的长。
+      </div>
+      <details class="text-xs">
+        <summary class="cursor-pointer text-[#1f6f54] font-bold hover:underline select-none">展开【零超纲答案与关键思路】</summary>
+        <div class="exam-sol space-y-1 text-xs math-rich">
+          <div><span class="sol-tag">【答案】</span><b>（1）最小值为 10；（2）CP = <span class="m-frac"><span class="m-num">8</span><span class="m-den">3</span></span></b>（约 2.67）。</div>
+          <div><span class="sol-tag">【思路】</span>作 B 关于直线 l 的对称点 B′（B′D = BD = 4），由垂直平分线性质恒有 PB = PB′，故 AP + PB = AP + PB′ ≥ AB′；当 A、P、B′ 三点共线时最短。过 A 作 AE ⊥ BB′ 构成 Rt△AEB′（横距 8、纵距 2+4=6），勾股得 AB′ = 10；连 CB′ 用面积法：S<sub>△ACB′</sub> = <span class="m-frac"><span class="m-num">1</span><span class="m-den">2</span></span>×2×8 = 8，又 S<sub>△ACP</sub> + S<sub>△B′CP</sub> = CP + 2CP = 3CP，故 CP = <span class="m-frac"><span class="m-num">8</span><span class="m-den">3</span></span>（0 相似）。</div>
+        </div>
+      </details>
+    </div>
+
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div class="flex flex-wrap items-center gap-2">
         <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 font-bold">🖐 可直接拖动本题动点</span>
@@ -475,8 +496,29 @@ onBeforeUnmount(() => {
     </div>
   </div>
 
-  <!-- ==================== M15_rotate：等腰 Rt△ABC 旋转 90°（内嵌至 M15 精讲例题） ==================== -->
+  <!-- ==================== M15_rotate：等腰 Rt△ABC 旋转 90°（带原题题干 + 触发信号 + 折叠思路） ==================== -->
   <div v-else-if="modelCode === 'M15_rotate'" class="space-y-3 rounded-2xl bg-white border border-amber-200 p-3 sm:p-3.5">
+    <!-- 对应上海新八上原题题干卡 -->
+    <div class="rounded-xl bg-[#fafaf7] border border-[#dce4df] p-3 sm:p-3.5 space-y-2">
+      <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+        <span class="px-2 py-0.5 rounded-full bg-[#1f6f54] text-white font-bold">对应例题 · 90° 旋转构造</span>
+        <span class="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-900 font-semibold">题型识别：等腰直角三角形 + 动点绕点旋转 90° → 触发一线三垂直（K 字全等）</span>
+        <span class="sm:ml-auto text-[#5a6b62] font-medium">上海新八上 · 第 22 章（0 超纲）</span>
+      </div>
+      <div class="exam-paper text-xs sm:text-[13px] math-rich">
+        如图，在 Rt△ABC 中，<span class="cond cond-teal">∠C = 90°，∠A = 45°，AC = 4<span class="cond-sup">1</span></span>，<span class="cond cond-blue">点 D 是 AC 的中点<span class="cond-sup">2</span></span>，点 E 是斜边 AB 上的动点（设 AE = a），<span class="cond cond-red">将线段 ED 绕点 E 逆时针旋转 90° 得到线段 EF<span class="cond-sup">3</span></span>，连接 DF、CF。<br />
+        （1）当点 E 与点 A 重合时，求线段 CF 的长；<br />
+        （2）沿斜边 AB 拖动动点 E，观察并说明：点 F 到直线 AC 的距离 FK 是否为定值？
+      </div>
+      <details class="text-xs">
+        <summary class="cursor-pointer text-[#1f6f54] font-bold hover:underline select-none">展开【零超纲答案与关键思路】</summary>
+        <div class="exam-sol space-y-1 text-xs math-rich">
+          <div><span class="sol-tag">【答案】</span><b>（1）CF = 2<span class="m-sqrt"><svg class="m-sqrt-svg" viewBox="0 0 11 24" preserveAspectRatio="none"><path d="M 0.8 14 L 3.4 12.6 L 5.8 22.4 L 10.6 0.72 L 11.2 0.72" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="m-sqrt-body">5</span></span></b>（约 4.47）；<b>（2）恒为定值 FK = AD = 2</b>。</div>
+          <div><span class="sol-tag">【思路】</span>（1）E 与 A 重合时，AF = AD = 2 且 AF ⊥ AC，在 Rt△FAC 中由勾股得 CF = <span class="m-sqrt"><svg class="m-sqrt-svg" viewBox="0 0 11 24" preserveAspectRatio="none"><path d="M 0.8 14 L 3.4 12.6 L 5.8 22.4 L 10.6 0.72 L 11.2 0.72" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="m-sqrt-body">2<sup>2</sup> + 4<sup>2</sup></span></span> = 2<span class="m-sqrt"><svg class="m-sqrt-svg" viewBox="0 0 11 24" preserveAspectRatio="none"><path d="M 0.8 14 L 3.4 12.6 L 5.8 22.4 L 10.6 0.72 L 11.2 0.72" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="m-sqrt-body">5</span></span>；（2）过 E 作水平/竖直垂线构造“一线三垂直（AAS）”全等，立刻得竖直高度差与水平距互换，进而得出 FK 恒等于 AD = 2（可点下方「第(1)问 E=A」或拖红点 E 亲眼验证）。</div>
+        </div>
+      </details>
+    </div>
+
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div class="flex flex-wrap items-center gap-2">
         <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 font-bold">🖐 可直接拖动本题动点 E</span>
@@ -549,8 +591,29 @@ onBeforeUnmount(() => {
     </div>
   </div>
 
-  <!-- ==================== M15_fold：矩形 ABCD 沿 BE 翻折（内嵌至 M15 跟练 2） ==================== -->
+  <!-- ==================== M15_fold：矩形 ABCD 沿 BE 翻折（带原题题干 + 触发信号 + 折叠思路） ==================== -->
   <div v-else-if="modelCode === 'M15_fold'" class="space-y-3 rounded-2xl bg-white border border-amber-200 p-3 sm:p-3.5">
+    <!-- 对应上海新八上原题题干卡 -->
+    <div class="rounded-xl bg-[#fafaf7] border border-[#dce4df] p-3 sm:p-3.5 space-y-2">
+      <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+        <span class="px-2 py-0.5 rounded-full bg-[#1f6f54] text-white font-bold">对应例题 · 矩形翻折</span>
+        <span class="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-900 font-semibold">题型识别：矩形翻折 + 中点 → 触发轴对称等边/直角 + HL 全等 + 勾股方程</span>
+        <span class="sm:ml-auto text-[#5a6b62] font-medium">上海新八上 · 第 22 章（0 超纲）</span>
+      </div>
+      <div class="exam-paper text-xs sm:text-[13px] math-rich">
+        如图，在矩形 ABCD 中，<span class="cond cond-teal">AB = 6，AD = 8<span class="cond-sup">1</span></span>，<span class="cond cond-blue">点 E 是边 AD 的中点<span class="cond-sup">2</span></span>，<span class="cond cond-red">将 △ABE 沿折痕 BE 翻折，使点 A 落在矩形内部的点 F 处<span class="cond-sup">3</span></span>，延长 BF 交边 CD 于点 G。<br />
+        （1）求证：DG = FG，并求线段 DG 的长；<br />
+        （2）连接 AF，求线段 AF 的长。
+      </div>
+      <details class="text-xs">
+        <summary class="cursor-pointer text-[#1f6f54] font-bold hover:underline select-none">展开【零超纲答案与关键思路】</summary>
+        <div class="exam-sol space-y-1 text-xs math-rich">
+          <div><span class="sol-tag">【答案】</span><b>（1）DG = <span class="m-frac"><span class="m-num">8</span><span class="m-den">3</span></span>；（2）AF = <span class="m-frac"><span class="m-num">24<span class="m-sqrt"><svg class="m-sqrt-svg" viewBox="0 0 11 24" preserveAspectRatio="none"><path d="M 0.8 14 L 3.4 12.6 L 5.8 22.4 L 10.6 0.72 L 11.2 0.72" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="m-sqrt-body">13</span></span></span><span class="m-den">13</span></span></b>。</div>
+          <div><span class="sol-tag">【思路】</span>（1）由翻折得 EF = EA = ED = 4、∠EFG = ∠D = 90°、BF = AB = 6；连 EG，在 Rt△EFG 与 Rt△EDG 中由 HL（斜边、直角边）证全等 ⇒ DG = FG。设 DG = x，则 CG = 6 − x、BG = 6 + x，在 Rt△BCG 中列勾股方程 (6 − x)<sup>2</sup> + 8<sup>2</sup> = (6 + x)<sup>2</sup> ⇒ 24x = 64 ⇒ x = <span class="m-frac"><span class="m-num">8</span><span class="m-den">3</span></span>；（2）折痕 BE 垂直平分 AF，在 Rt△ABE 中 BE = 2<span class="m-sqrt"><svg class="m-sqrt-svg" viewBox="0 0 11 24" preserveAspectRatio="none"><path d="M 0.8 14 L 3.4 12.6 L 5.8 22.4 L 10.6 0.72 L 11.2 0.72" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="m-sqrt-body">13</span></span>，等面积法得半长 = <span class="m-frac"><span class="m-num">6 × 4</span><span class="m-den">2<span class="m-sqrt"><svg class="m-sqrt-svg" viewBox="0 0 11 24" preserveAspectRatio="none"><path d="M 0.8 14 L 3.4 12.6 L 5.8 22.4 L 10.6 0.72 L 11.2 0.72" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="m-sqrt-body">13</span></span></span></span>，翻倍有理化即得 AF = <span class="m-frac"><span class="m-num">24<span class="m-sqrt"><svg class="m-sqrt-svg" viewBox="0 0 11 24" preserveAspectRatio="none"><path d="M 0.8 14 L 3.4 12.6 L 5.8 22.4 L 10.6 0.72 L 11.2 0.72" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="m-sqrt-body">13</span></span></span><span class="m-den">13</span></span>。</div>
+        </div>
+      </details>
+    </div>
+
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div class="flex flex-wrap items-center gap-2">
         <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 font-bold">🖐 可直接演示本题翻折</span>
