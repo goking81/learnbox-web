@@ -235,7 +235,7 @@ onMounted(load)
               <span class="text-[#607268]">{{ ex.exam }} · {{ ex.sec }}第 {{ ex.num }} 题</span>
             </div>
 
-            <!-- 完整题干 + 直接内嵌对应可拖动交互图（或静态精确 SVG 配图），彻底消除重复图 -->
+            <!-- 完整题干（微暖真卷扫描质感 · 静态几何图右排融纸，可拖动实验全宽紧随其下） -->
             <div v-if="ex.images?.length" class="grid gap-2">
               <img
                 v-for="u in ex.images"
@@ -247,13 +247,36 @@ onMounted(load)
                 alt="压轴真题"
               />
             </div>
-            <div
-              v-else-if="ex.stem"
-              class="p-3.5 rounded-xl border border-[#dfe6e1] bg-white text-xs md:text-sm text-[#17261f] leading-relaxed math-rich"
-              v-html="renderMathHtml(ex.stem)"
-            ></div>
+            <div v-else-if="ex.stem" class="exam-paper-clip">
+              <div class="exam-paper-micro">
+                <span>八年级第一学期期末数学 · 压轴同源真题</span>
+                <span>
+                  {{ ex.num ? `题位 #${ex.num}` : '' }}{{ ex.num && ex.sec ? ' · ' : '' }}{{ ex.sec || '' }}
+                </span>
+              </div>
+
+              <!-- 含静态几何图（无拖动实验时）：经典左题干 + 右融纸几何图 -->
+              <div v-if="ex.svg && !ex.lab" class="flex flex-col sm:flex-row items-start gap-3.5">
+                <div class="flex-1 min-w-0 exam-paper-body math-rich">
+                  <span v-if="ex.num && !/^\s*\d+[.、）)]/.test(ex.stem)" class="exam-q-num">{{ ex.num }}.</span>
+                  <span v-html="renderMathHtml(ex.stem)"></span>
+                </div>
+                <div class="exam-paper-fig w-full sm:w-[228px] shrink-0">
+                  <div class="exam-svg-wrap" v-html="ex.svg"></div>
+                  <div v-if="ex.num" class="exam-fig-cap">第 {{ ex.num }} 题图</div>
+                </div>
+              </div>
+
+              <!-- 纯题干或紧接全宽可拖动交互实验 -->
+              <div v-else class="exam-paper-body math-rich">
+                <span v-if="ex.num && !/^\s*\d+[.、）)]/.test(ex.stem)" class="exam-q-num">{{ ex.num }}.</span>
+                <span v-html="renderMathHtml(ex.stem)"></span>
+              </div>
+            </div>
             <InteractiveModelLab v-if="ex.lab" :model-code="ex.lab" />
-            <div v-else-if="ex.svg" class="py-1" v-html="ex.svg"></div>
+            <div v-else-if="!ex.stem && ex.svg" class="exam-paper-clip">
+              <div class="exam-svg-wrap" v-html="ex.svg"></div>
+            </div>
 
             <!-- 对应八上零超纲解答 -->
             <details class="text-xs">

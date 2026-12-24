@@ -121,6 +121,126 @@ body {
 .cond-c3 .cond-num { background: #dc2626; }
 .cond-c4 .cond-num { background: #9333ea; }
 
+/* 方案 B：微暖真卷扫描质感 · 高仿真上海期末印刷试卷切题卡 */
+.exam-paper-clip {
+  position: relative;
+  padding: 13px 16px 15px 18px;
+  border-radius: 5px;
+  background: linear-gradient(135deg, #fffdf7 0%, #f9f6ed 100%);
+  border: 1px solid #d4ccbc;
+  box-shadow:
+    inset 0 0 18px rgba(160, 148, 120, 0.13),
+    0 1px 2px rgba(30, 24, 16, 0.07),
+    0 7px 16px -10px rgba(30, 24, 16, 0.28);
+  color: #181715;
+  overflow: hidden;
+}
+.exam-paper-clip.is-compact {
+  padding: 10px 13px 12px 15px;
+}
+/* 左侧真卷装订裁切虚线边缘 */
+.exam-paper-clip::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: repeating-linear-gradient(
+    180deg,
+    rgba(130, 120, 100, 0.24) 0px,
+    rgba(130, 120, 100, 0.24) 4px,
+    transparent 4px,
+    transparent 8px
+  );
+  pointer-events: none;
+}
+.exam-paper-micro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: "SimSun", "NSimSun", "Songti SC", "STSong", serif;
+  font-size: 11px;
+  color: #7c7669;
+  border-bottom: 1px solid #e5e0d4;
+  padding-bottom: 5px;
+  margin-bottom: 9px;
+}
+.exam-hl-btn {
+  font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid #d4cfc2;
+  background: rgba(255, 255, 255, 0.85);
+  color: #1f6f54;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.exam-hl-btn:hover {
+  border-color: #1f6f54;
+  background: #eef6f2;
+}
+.exam-hl-btn.on {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #92400e;
+}
+.exam-paper-body {
+  font-family: "Times New Roman", "SimSun", "NSimSun", "Songti SC", "STSong", serif;
+  font-size: 15px;
+  line-height: 2.08;
+  color: #141311;
+  letter-spacing: 0.015em;
+}
+.exam-q-num {
+  font-family: "Times New Roman", Georgia, serif;
+  font-weight: 700;
+  margin-right: 5px;
+  color: #111111;
+}
+/* 默认干净考卷态：完全隐藏彩色条件底纹与角标，不剧透思路、像真实期末试卷截图！ */
+.exam-paper-clip:not(.hl-on) .cond-tag {
+  display: inline;
+  background: transparent;
+  color: inherit;
+  border-bottom: none;
+  padding: 0;
+  margin: 0;
+  border-radius: 0;
+  font-weight: inherit;
+  line-height: inherit;
+}
+.exam-paper-clip:not(.hl-on) .cond-num {
+  display: none;
+}
+/* 开启条件标色 / 展开五步剥洋葱时：丝滑亮起荧光笔底纹与圆形角标 */
+.exam-paper-clip.hl-on .cond-tag {
+  padding: 1px 4px 2px;
+  border-radius: 4px;
+  transition: background 0.18s ease;
+}
+/* 几何图融入微暖考卷纸色 */
+.exam-paper-fig {
+  text-align: center;
+}
+.exam-svg-wrap svg {
+  width: 100%;
+  max-width: 220px;
+  height: auto;
+  display: block;
+  margin: 0 auto;
+  mix-blend-mode: multiply;
+}
+.exam-fig-cap {
+  font-family: "SimSun", "NSimSun", "Songti SC", "STSong", serif;
+  font-size: 11.5px;
+  color: #3a3730;
+  margin-top: 2px;
+}
+
 ::-webkit-scrollbar {
   width: 7px;
   height: 7px;

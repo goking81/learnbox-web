@@ -16,3 +16,11 @@ enabled = true
 binding = "DB"
 database_name = "learnbox-licenses"
 database_id = "04e1640d-e2e0-4f11-9992-36706d61af37"
+
+[vars]
+PROMO_OCR_ENABLED = "1"
+PROMO_GLOBAL_LIMIT = "2000"
+PROMO_FREE_LIMIT = "10"
+PROMO_ACTIVATED_LIMIT = "50"
+PROMO_DAILY_LIMIT = "20"
+PROMO_RPM_LIMIT = "6"

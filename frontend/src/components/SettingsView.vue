@@ -8,7 +8,7 @@ const props = defineProps({
 const emit = defineEmits(['changed'])
 
 const form = ref({
-  provider: 'openai_compat',
+  provider: 'official_promo', // 'official_promo' | 'openai_compat'
   base_url: '',
   api_key: '',
   vision_model: '',
@@ -16,12 +16,16 @@ const form = ref({
   guard_enabled: true,
 })
 const meta = ref({
+  mode: 'official_promo',
+  byok_configured: false,
   api_key_masked: '',
   has_api_key: false,
   last_tested_at: '',
   last_test_ok: false,
   last_test_msg: '',
 })
+const promoQuota = ref(null)
+const promoLoading = ref(false)
 const saving = ref(false)
 const testing = ref(false)
 const fetchingModels = ref(false)
@@ -80,9 +84,20 @@ async function onRestoreFileChange(ev) {
   }
 }
 
+async function loadPromoQuota() {
+  promoLoading.value = true
+  try {
+    promoQuota.value = await api.getPromoQuota()
+  } catch {
+    promoQuota.value = { ok: false, offline: true, can_use: false, reason: '暂无法连接官方体验网关' }
+  } finally {
+    promoLoading.value = false
+  }
+}
+
 async function loadAi() {
   const res = await api.getAiSettings()
-  form.value.provider = res.provider || 'openai_compat'
+  form.value.provider = res.mode === 'byok' ? 'openai_compat' : 'official_promo'
   form.value.base_url = res.base_url || ''
   form.value.api_key = '' // 安全设计：不回显明文密钥
   form.value.vision_model = res.vision_model || ''
@@ -91,7 +106,15 @@ async function loadAi() {
   meta.value = res
 }
 
-async function saveAi() {
+async function switchAiMode(targetProvider) {
+  form.value.provider = targetProvider
+  // 切到官方免费通道，或切回已配好的自备 API 时立即生效；若自备 API 尚未填写则展开表单供填写
+  if (targetProvider === 'official_promo' || meta.value.byok_configured) {
+    await saveAi(true)
+  }
+}
+
+async function saveAi(isModeSwitch = false) {
   saving.value = true
   saveMsg.value = ''
   try {
@@ -109,7 +132,9 @@ async function saveAi() {
     const res = await api.saveAiSettings(payload)
     meta.value = res
     form.value.api_key = ''
-    saveMsg.value = '✅ 已加密保存 API 配置'
+    saveMsg.value = isModeSwitch
+      ? (form.value.provider === 'official_promo' ? '✅ 已切换为「官方推广免配置通道」' : '✅ 已切换为「自备 API 接口」')
+      : '✅ 已加密保存 API 配置'
     emit('changed')
     setTimeout(() => (saveMsg.value = ''), 3000)
   } finally {
@@ -193,31 +218,120 @@ async function removeRule(stu, rule) {
   emit('changed')
 }
 
-onMounted(loadAi)
+onMounted(() => {
+  loadAi()
+  loadPromoQuota()
+})
 </script>
 
 <template>
   <div class="max-w-5xl mx-auto space-y-5">
     <div>
-      <h2 class="text-lg font-bold">家长中心 · 自备 AI 接口（BYOK）与孩子档案</h2>
+      <h2 class="text-lg font-bold">家长中心 · 拍照识卷通道与孩子档案</h2>
       <p class="text-xs text-[#607268] mt-0.5">
-        支持直接填入你家本地搭的 Qwen 4.0（或任意 OpenAI 兼容接口）；未来对外开放后，每个家庭独立配置自己的 API Key
+        推广期默认开启「官方免配置免费通道」，零参数直接扫码拍卷；用完赠送页数后可随时填入自己的 API（一学期不到 ¥5）无限使用
       </p>
     </div>
 
     <div class="grid lg:grid-cols-2 gap-5 items-start">
-      <!-- BYOK 配置卡 -->
+      <!-- AI 识卷通道配置卡 -->
       <div class="bg-white border border-[#dfe6e1] rounded-2xl p-5 space-y-4">
-        <div class="flex items-center justify-between">
-          <b class="text-sm">🔑 自备大模型 API 配置</b>
+        <div class="flex items-center justify-between gap-2">
+          <b class="text-sm">🤖 拍照识卷 AI 通道选择</b>
           <span
             class="text-xs px-2.5 py-0.5 rounded-full border font-semibold"
-            :class="meta.last_test_ok ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-[#f4f6f4] text-[#607268] border-[#dfe6e1]'"
+            :class="form.provider === 'official_promo' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : (meta.last_test_ok ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-[#f4f6f4] text-[#607268] border-[#dfe6e1]')"
           >
-            {{ meta.last_test_ok ? '● 已连通' : '○ 待测试' }}
+            {{ form.provider === 'official_promo' ? '✨ 免配置官方通道' : (meta.last_test_ok ? '● 自备 API 已连通' : '○ 自备 API 待测试') }}
           </span>
         </div>
 
+        <!-- 双通道切换卡片 -->
+        <div class="grid sm:grid-cols-2 gap-2.5 text-xs">
+          <button
+            type="button"
+            @click="switchAiMode('official_promo')"
+            class="text-left p-3 rounded-xl border transition cursor-pointer space-y-1"
+            :class="form.provider === 'official_promo' ? 'border-[#1f6f54] bg-[#eef6f2] ring-1 ring-[#1f6f54]/20' : 'border-[#dfe6e1] bg-[#f9faf9] hover:border-[#1f6f54]'"
+          >
+            <div class="font-bold text-[#14533c] flex items-center justify-between">
+              <span>✨ 官方推广免费通道</span>
+              <span v-if="form.provider === 'official_promo'" class="text-[10px] px-1.5 py-0.5 rounded bg-[#1f6f54] text-white">当前</span>
+            </div>
+            <div class="text-[11px] text-[#52655c] leading-snug">免填任何密钥，开箱即拍；未激活累计送 10 页、激活累计送 50 页（先到先得）</div>
+          </button>
+
+          <button
+            type="button"
+            @click="switchAiMode('openai_compat')"
+            class="text-left p-3 rounded-xl border transition cursor-pointer space-y-1"
+            :class="form.provider !== 'official_promo' ? 'border-[#1f6f54] bg-[#eef6f2] ring-1 ring-[#1f6f54]/20' : 'border-[#dfe6e1] bg-[#f9faf9] hover:border-[#1f6f54]'"
+          >
+            <div class="font-bold text-[#17261f] flex items-center justify-between">
+              <span>🔑 自备 API 接口</span>
+              <span v-if="form.provider !== 'official_promo'" class="text-[10px] px-1.5 py-0.5 rounded bg-[#1f6f54] text-white">当前</span>
+            </div>
+            <div class="text-[11px] text-[#52655c] leading-snug">无页数上限，支持通义/硅基/本地 Qwen，AES-256 仅存本地</div>
+          </button>
+        </div>
+
+        <!-- 官方推广免费通道实时额度状态板 -->
+        <div v-if="form.provider === 'official_promo'" class="space-y-3 text-xs">
+          <div class="p-4 rounded-xl border space-y-2.5" :class="promoQuota?.can_use ? 'bg-[#f4faf7] border-[#bfe0d0]' : 'bg-amber-50/70 border-amber-200'">
+            <div class="flex items-center justify-between gap-2">
+              <b class="text-[#14533c]">📊 本设备推广免费额度</b>
+              <button @click="loadPromoQuota" :disabled="promoLoading" class="text-[11px] px-2 py-0.5 rounded-lg bg-white border border-[#dfe6e1] hover:border-[#1f6f54] cursor-pointer">
+                {{ promoLoading ? '刷新中…' : '🔄 刷新额度' }}
+              </button>
+            </div>
+
+            <div v-if="promoQuota?.ok" class="space-y-2">
+              <div class="grid grid-cols-3 gap-2">
+                <div class="p-2.5 rounded-xl bg-white border border-[#e6ece8]">
+                  <div class="text-[11px] text-[#607268]">本机累计余（{{ promoQuota.activated ? '已激活' : '体验版' }}）</div>
+                  <div class="text-base font-extrabold text-[#1f6f54] mt-0.5">
+                    {{ promoQuota.device_remaining }} <span class="text-[11px] font-normal text-[#607268]">/ {{ promoQuota.device_limit }} 页</span>
+                  </div>
+                </div>
+                <div class="p-2.5 rounded-xl bg-white border border-[#e6ece8]">
+                  <div class="text-[11px] text-[#607268]">今日剩余上限</div>
+                  <div class="text-base font-extrabold text-blue-700 mt-0.5">
+                    {{ promoQuota.daily_remaining ?? 20 }} <span class="text-[11px] font-normal text-[#607268]">/ {{ promoQuota.daily_limit ?? 20 }} 页</span>
+                  </div>
+                </div>
+                <div class="p-2.5 rounded-xl bg-white border border-[#e6ece8]">
+                  <div class="text-[11px] text-[#607268]">全站共享总池</div>
+                  <div class="text-base font-extrabold text-[#17261f] mt-0.5">
+                    {{ promoQuota.global_remaining }} <span class="text-[11px] font-normal text-[#607268]">/ {{ promoQuota.global_limit }} 页</span>
+                  </div>
+                </div>
+              </div>
+
+              <div v-if="!promoQuota.can_use" class="p-2.5 rounded-lg bg-amber-100/80 text-amber-950 leading-relaxed">
+                ⚠️ {{ promoQuota.reason }}
+              </div>
+              <div v-else class="text-[11.5px] text-[#2b3831] leading-relaxed">
+                ✅ 已就绪！直接点左侧「拍照 / 传卷录错题」即可零配置识别；单页识别失败自动退还额度，绝不白扣。
+                <span v-if="!promoQuota.activated" class="text-[#1f6f54] font-semibold">（激活内测版后本机免费额度自动从 10 页升至 50 页）</span>
+              </div>
+            </div>
+            <div v-else class="text-[#607268] leading-relaxed">
+              {{ promoLoading ? '正在查询云端实时额度…' : (promoQuota?.reason || '暂无法连接官方体验网关，请检查网络或切换自备 API。') }}
+            </div>
+          </div>
+
+          <label class="flex items-center gap-2 pt-1 cursor-pointer">
+            <input type="checkbox" v-model="form.guard_enabled" @change="saveAi(true)" class="accent-[#1f6f54] w-4 h-4" />
+            <span>启用「教材超纲护栏」：AI 生成错题步骤后自动检测违规超纲词</span>
+          </label>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-[#607268]">
+            <span>想配自己的 API 无限使用？点上方右侧「🔑 自备 API 接口」即可切换（附 2 分钟保姆教程）。</span>
+          </div>
+        </div>
+
+        <!-- 自备 API (BYOK) 配置表单 -->
+        <template v-else>
         <!-- 快捷填充模板 -->
         <div class="flex flex-wrap items-center gap-1.5 text-xs">
           <span class="text-[#607268] py-1">快捷模板：</span>
@@ -374,6 +488,8 @@ onMounted(loadAi)
           {{ testResult ? testResult.message : meta.last_test_msg }}
           <span v-if="!testResult && meta.last_tested_at" class="opacity-70 ml-1">({{ meta.last_tested_at }})</span>
         </div>
+        </template>
+        <div v-if="form.provider === 'official_promo' && saveMsg" class="text-xs text-emerald-700 font-semibold">{{ saveMsg }}</div>
       </div>
 
       <!-- 右侧：孩子档案 + 超纲护栏 + 域名部署信息 -->

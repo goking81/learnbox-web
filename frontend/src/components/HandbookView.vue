@@ -3,13 +3,14 @@ import { ref, computed, watch, onMounted } from 'vue'
 import { api } from '../api'
 import { renderMathHtml } from '../utils/mathFmt'
 import QuestionOnionCard from './QuestionOnionCard.vue'
+import ExamQuestionPaper from './ExamQuestionPaper.vue'
 
 const props = defineProps({
   curriculumKey: String,
   studentId: Number,
   initialKp: String,
 })
-const emit = defineEmits(['zoom-img', 'go-practice-kp', 'open-license', 'changed'])
+const emit = defineEmits(['zoom-img', 'go-practice-kp', 'jump-mistake', 'open-license', 'changed'])
 
 const list = ref([])
 const currentKp = ref(props.initialKp || '')
@@ -159,6 +160,14 @@ onMounted(loadList)
               <span class="font-mono opacity-85 shrink-0">{{ it.kp }}</span>
               <span class="truncate flex-1">{{ it.name }}</span>
               <span v-if="it.locked" class="text-[11px] opacity-75 shrink-0" title="完整版解锁">🔒</span>
+              <span
+                v-else-if="it.mistake_pending > 0"
+                class="text-[10px] px-1.5 py-0.2 rounded font-bold shrink-0"
+                :class="it.kp === currentKp ? 'bg-red-400/35 text-white' : 'bg-red-50 text-red-600'"
+                :title="`本考点有 ${it.mistake_pending} 道未通关错题`"
+              >
+                {{ it.mistake_pending }}错
+              </span>
               <span v-else-if="it.is_read" class="text-[11px]" :class="it.kp === currentKp ? 'text-emerald-200' : 'text-emerald-600'">✓</span>
             </button>
           </div>
@@ -200,6 +209,16 @@ onMounted(loadList)
                 📝 专练本节例题 ({{ detail.examples.length }})
               </button>
             </div>
+            <button
+              v-if="detail.mistake_total > 0"
+              @click="emit('jump-mistake', detail.kp)"
+              class="text-xs px-3 py-1.5 rounded-xl border font-semibold cursor-pointer transition flex items-center gap-1"
+              :class="detail.mistake_pending > 0 ? 'bg-red-50 border-red-200 text-red-700 hover:bg-red-600 hover:text-white hover:border-red-600' : 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-600 hover:text-white'"
+              :title="`查看孩子在考点 ${detail.kp} 下的全部错题`"
+            >
+              <span>🎯</span>
+              <span>本考点错题（{{ detail.mistake_pending > 0 ? `${detail.mistake_pending} 待通` : `${detail.mistake_total} 题已通` }}）→</span>
+            </button>
             <button
               @click="toggleRead"
               class="text-xs px-3 py-1.5 rounded-xl border font-semibold cursor-pointer transition"
@@ -313,46 +332,11 @@ onMounted(loadList)
                 <span class="text-[#607268] truncate flex-1" :title="q.exam">{{ q.exam }} · {{ q.section }}第{{ q.num }}题</span>
               </div>
 
-              <div v-if="q.q_images?.length" class="space-y-1.5">
-                <img
-                  v-for="u in q.q_images"
-                  :key="u"
-                  :src="u"
-                  loading="lazy"
-                  @click="emit('zoom-img', u)"
-                  class="w-full rounded-lg border border-[#dfe6e1] bg-white cursor-zoom-in"
-                  alt="原卷真题"
-                />
-              </div>
-              <div
-                v-else-if="q.rich?.stem_tagged || q.stem_txt"
-                class="p-3.5 rounded-xl border border-[#dfe6e1] bg-white text-xs md:text-sm text-[#17261f] leading-relaxed math-rich"
-                v-html="renderMathHtml(q.rich?.stem_tagged || q.stem_txt)"
-              ></div>
-              <div v-if="q.svg_code" class="py-1" v-html="q.svg_code"></div>
-
-              <QuestionOnionCard
-                v-if="q.rich?.deductions?.length"
-                :rich="q.rich"
-                :answer-txt="q.answer_txt"
+              <ExamQuestionPaper
+                :q="q"
+                @zoom-img="(u) => emit('zoom-img', u)"
                 @jump-kp="loadDetail"
               />
-              <details v-else class="text-xs">
-                <summary class="cursor-pointer text-[#2563eb] font-semibold select-none">查看答案与分步解析</summary>
-                <div class="mt-2 space-y-2">
-                  <div v-if="q.answer_safe || q.answer_txt" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 font-semibold math-rich" v-html="'答案：' + renderMathHtml(q.answer_safe || q.answer_txt)"></div>
-                  <img
-                    v-for="su in q.sol_images"
-                    :key="su"
-                    :src="su"
-                    loading="lazy"
-                    @click="emit('zoom-img', su)"
-                    class="w-full rounded-lg border border-[#dfe6e1] bg-white cursor-zoom-in"
-                    alt="答案与解析"
-                  />
-                  <div v-if="!q.sol_images.length && q.analysis_txt" class="p-2.5 rounded-lg bg-white border border-[#e6ece8] text-[#475569] math-rich" v-html="renderMathHtml(q.analysis_txt)"></div>
-                </div>
-              </details>
 
               <div class="mt-auto flex gap-2 pt-1">
                 <button
@@ -388,11 +372,15 @@ onMounted(loadList)
                 {{ genBusy ? '出题中…' : (genItem ? '再换一道 ↻' : '现出一道新题 →') }}
               </button>
             </div>
-            <div v-if="genItem" class="p-3.5 rounded-xl bg-white border border-blue-100 space-y-2.5 text-xs md:text-sm">
-              <div class="text-[#17261f] math-rich" v-html="renderMathHtml(genItem.stem_tagged || genItem.stem_txt)"></div>
-              <QuestionOnionCard
-                :rich="genItem"
-                :answer-txt="genItem.answer_txt"
+            <div v-if="genItem" class="pt-1">
+              <ExamQuestionPaper
+                :q="{
+                  section: '加练题',
+                  stem_txt: genItem.stem_txt,
+                  answer_txt: genItem.answer_txt,
+                  rich: genItem,
+                }"
+                compact
                 @jump-kp="loadDetail"
               />
             </div>

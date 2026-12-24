@@ -3,11 +3,14 @@ import { ref, computed, watch, onUnmounted } from 'vue'
 import QRCode from 'qrcode'
 import { api } from '../api'
 import { renderMathHtml } from '../utils/mathFmt'
+import CropThumb from './CropThumb.vue'
+import CropBoxEditor from './CropBoxEditor.vue'
 
 const props = defineProps({
   open: Boolean,
   studentId: Number,
   aiConfigured: Boolean,
+  aiMode: { type: String, default: 'official_promo' },
 })
 const emit = defineEmits(['close', 'done', 'go-settings', 'open-license'])
 
@@ -28,6 +31,46 @@ const pageWarnings = ref([])
 const uploadData = ref(null)
 const items = ref([])
 const createdIds = ref([])
+const activeIdx = ref(-1)
+const cropModal = ref({ open: false, idx: -1 })
+const promoQuota = ref(null)
+
+async function refreshPromoQuota() {
+  if (props.aiMode !== 'official_promo') {
+    promoQuota.value = null
+    return
+  }
+  try {
+    promoQuota.value = await api.getPromoQuota()
+  } catch {
+    promoQuota.value = null
+  }
+}
+
+function itemsOnPage(pageNo) {
+  return items.value
+    .map((it, idx) => ({ it, idx }))
+    .filter((x) => (x.it.page || 1) === pageNo)
+}
+
+function openCropEditor(idx) {
+  activeIdx.value = idx
+  cropModal.value = { open: true, idx }
+}
+
+function onCropConfirm({ box, pagePath, pageUrl, page }) {
+  const idx = cropModal.value.idx
+  if (idx >= 0 && items.value[idx]) {
+    const it = items.value[idx]
+    it.box = box
+    if (pagePath) it.page_path = pagePath
+    if (pageUrl) it.page_url = pageUrl
+    if (page) it.page = page
+    it.user_adjusted = true
+    it.crop_warning = ''
+  }
+  cropModal.value = { open: false, idx: -1 }
+}
 
 // 局域网二维码与手机直传状态
 const lanIps = ref([])
@@ -185,11 +228,16 @@ async function runAnalyze(onlyPage = null) {
   errMsg.value = ''
   try {
     const res = await api.analyzeUpload(uploadData.value.upload_id, onlyPage)
+    if (res.promo_quota) promoQuota.value = res.promo_quota
     if (!examTitle.value && res.exam_title) examTitle.value = res.exam_title
     items.value = (res.items || []).map((it) => ({
       ...it,
       selected: true,
       editing: false,
+      user_adjusted: false,
+      stem_txt: it.stem_txt || '',
+      has_figure: !!it.has_figure,
+      crop_warning: it.crop_warning || '',
       stepsText: (it.steps || []).join('\n'),
     }))
     if (onlyPage != null) {
@@ -215,11 +263,15 @@ function addManualItem() {
   items.value.push({
     selected: true,
     editing: true,
+    user_adjusted: true,
     page: f?.page || 1,
     page_path: f?.path || '',
     page_url: f?.url || '',
     qno: `第 ${items.value.length + 1} 题`,
     kp: '21.6',
+    stem_txt: '',
+    has_figure: false,
+    crop_warning: '',
     kaofa: '',
     kaofa_kw: [],
     student_ans: '',
@@ -232,7 +284,7 @@ function addManualItem() {
     confidence: 1.0,
     guard_passed: true,
     guard_hits: [],
-    box: { x: 0.02, y: 0.05, w: 0.96, h: 0.35 },
+    box: { x: 0.02, y: 0.05, w: 0.96, h: 0.28 },
   })
 }
 
@@ -253,6 +305,8 @@ async function confirmAll() {
         page_path: it.page_path,
         qno: it.qno,
         kp: it.kp || '19.1',
+        stem_txt: it.stem_txt || '',
+        has_figure: !!it.has_figure,
         kaofa: it.kaofa || '',
         kaofa_kw: it.kaofa_kw || [],
         student_ans: it.student_ans || '',
@@ -262,7 +316,8 @@ async function confirmAll() {
         fix_txt: it.fix_txt || '',
         steps: (it.stepsText || '').split('\n').map((s) => s.trim()).filter(Boolean),
         teach: !!it.teach,
-        box: it.box || { x: 0.02, y: 0.05, w: 0.96, h: 0.35 },
+        user_adjusted: !!it.user_adjusted,
+        box: it.box || { x: 0.02, y: 0.05, w: 0.96, h: 0.28 },
       })),
     })
     createdIds.value = res.created_ids || []
@@ -289,9 +344,10 @@ function closeSelf() {
 }
 
 watch(() => props.open, (isOpen) => {
-  if (isOpen && step.value === 1) {
-    initLanAndPoll()
-  } else if (!isOpen) {
+  if (isOpen) {
+    refreshPromoQuota()
+    if (step.value === 1) initLanAndPoll()
+  } else {
     stopPoll()
   }
 })
@@ -311,12 +367,40 @@ onUnmounted(stopPoll)
       </div>
 
       <div class="p-5 overflow-y-auto flex-1 space-y-4">
-        <!-- 步骤条 -->
-        <div class="flex flex-wrap items-center gap-2 text-xs">
-          <span v-for="(s, idx) in ['1. 手机扫码直拍 / 电脑选图', '2. AI 识别与家长确认', '3. 同步到错题攻克']" :key="s"
-            class="px-3 py-1 rounded-full"
-            :class="step >= idx + 1 ? 'bg-[#1f6f54] text-white font-semibold' : 'bg-[#f4f6f4] text-[#607268]'"
-          >{{ s }}</span>
+        <!-- 步骤条 + 当前识卷通道/免配置剩余页数提示 -->
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-2">
+            <span v-for="(s, idx) in ['1. 手机扫码直拍 / 电脑选图', '2. AI 识别与家长确认', '3. 同步到错题攻克']" :key="s"
+              class="px-3 py-1 rounded-full"
+              :class="step >= idx + 1 ? 'bg-[#1f6f54] text-white font-semibold' : 'bg-[#f4f6f4] text-[#607268]'"
+            >{{ s }}</span>
+          </div>
+          <div v-if="aiMode === 'official_promo' && promoQuota?.ok" class="flex items-center gap-2 text-[11px]">
+            <span
+              class="px-2.5 py-1 rounded-full border font-semibold"
+              :class="promoQuota.can_use ? 'bg-[#eef6f2] border-[#bfe0d0] text-[#14533c]' : 'bg-amber-50 border-amber-300 text-amber-900'"
+            >
+              ✨ 免配置通道 · 本机累计余 {{ promoQuota.device_remaining }}/{{ promoQuota.device_limit }} 页（今日余 {{ promoQuota.daily_remaining ?? 20 }}/{{ promoQuota.daily_limit ?? 20 }}）
+            </span>
+            <button type="button" @click="closeSelf(); emit('go-settings')" class="text-[#1f6f54] hover:underline cursor-pointer">
+              切换自备 API →
+            </button>
+          </div>
+          <div v-else-if="aiMode === 'byok'" class="text-[11px] text-[#607268]">
+            🔑 当前使用自备 API（不限页数）
+          </div>
+        </div>
+
+        <div v-if="aiMode === 'official_promo' && promoQuota && !promoQuota.can_use && !errMsg" class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex flex-wrap items-center justify-between gap-2 leading-relaxed">
+          <span>⚠️ {{ promoQuota.reason }}</span>
+          <div class="flex gap-2 shrink-0">
+            <button v-if="promoQuota.ok && !promoQuota.activated && promoQuota.global_remaining > 0" @click="closeSelf(); emit('open-license')" class="px-2.5 py-1 rounded-lg bg-[#1f6f54] text-white font-semibold cursor-pointer">
+              🔑 激活解锁 50 页 →
+            </button>
+            <button @click="closeSelf(); emit('go-settings')" class="px-2.5 py-1 rounded-lg border border-[#1f6f54] text-[#1f6f54] bg-white font-semibold cursor-pointer">
+              填写自己的 API（2 分钟教程）→
+            </button>
+          </div>
         </div>
 
         <div v-if="errMsg" class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex flex-wrap items-center justify-between gap-2 leading-relaxed">
@@ -325,8 +409,8 @@ onUnmounted(stopPoll)
             <button v-if="errMsg.includes('激活') || errMsg.includes('免费')" @click="closeSelf(); emit('open-license')" class="px-2.5 py-1 rounded-lg bg-[#1f6f54] text-white font-semibold cursor-pointer">
               🔑 立即解锁完整版 →
             </button>
-            <button v-if="!aiConfigured || /API|密钥|余额|模型|连接/.test(errMsg)" @click="closeSelf(); emit('go-settings')" class="px-2.5 py-1 rounded-lg border border-[#1f6f54] text-[#1f6f54] bg-white font-semibold cursor-pointer">
-              检查 API 设置 →
+            <button v-if="!aiConfigured || /API|密钥|余额|模型|连接|额度|领完|用完/.test(errMsg)" @click="closeSelf(); emit('go-settings')" class="px-2.5 py-1 rounded-lg border border-[#1f6f54] text-[#1f6f54] bg-white font-semibold cursor-pointer">
+              填写 / 检查 API 设置 →
             </button>
           </div>
         </div>
@@ -462,42 +546,127 @@ onUnmounted(stopPoll)
             </button>
           </div>
 
-          <div class="grid md:grid-cols-[260px_1fr] gap-4 items-start">
-            <div class="space-y-2">
+          <div class="grid md:grid-cols-[290px_1fr] gap-4 items-start">
+            <div class="space-y-3 md:sticky md:top-0">
               <div v-for="f in uploadData?.files" :key="f.page" class="rounded-xl border border-[#dfe6e1] overflow-hidden bg-[#f9faf9]">
-                <img :src="f.url" class="w-full h-auto block" alt="上传试卷" />
-                <div class="text-[11px] text-center py-1 text-[#607268]">第 {{ f.page }} 页 ({{ f.w }}×{{ f.h }})</div>
+                <div class="relative select-none">
+                  <img :src="f.url" class="w-full h-auto block" alt="上传试卷" />
+                  <!-- 实时叠画每道题的裁剪定位框（点击直接打开大图拖拽微调） -->
+                  <button
+                    v-for="entry in itemsOnPage(f.page)"
+                    :key="'ov-' + entry.idx"
+                    type="button"
+                    @click="openCropEditor(entry.idx)"
+                    @mouseenter="activeIdx = entry.idx"
+                    class="absolute text-left transition cursor-pointer group"
+                    :style="{
+                      left: `${(entry.it.box?.x || 0) * 100}%`,
+                      top: `${(entry.it.box?.y || 0) * 100}%`,
+                      width: `${(entry.it.box?.w || 0.9) * 100}%`,
+                      height: `${(entry.it.box?.h || 0.2) * 100}%`,
+                    }"
+                    :class="
+                      entry.it.crop_warning
+                        ? 'border-2 border-red-500 bg-red-500/15'
+                        : activeIdx === entry.idx
+                          ? 'border-2 border-[#1f6f54] bg-[#1f6f54]/15 z-10'
+                          : 'border-[1.5px] border-blue-500/80 bg-blue-500/5 hover:bg-blue-500/15'
+                    "
+                    :title="`点击微调 ${entry.it.qno} 的裁剪框`"
+                  >
+                    <span
+                      class="inline-block px-1 py-0.5 text-[9.5px] font-bold leading-none text-white rounded-br"
+                      :class="entry.it.crop_warning ? 'bg-red-600' : activeIdx === entry.idx ? 'bg-[#1f6f54]' : 'bg-blue-600/90'"
+                    >
+                      #{{ entry.idx + 1 }} {{ entry.it.qno }}
+                    </span>
+                  </button>
+                </div>
+                <div class="text-[11px] text-center py-1 text-[#607268]">
+                  第 {{ f.page }} 页 ({{ f.w }}×{{ f.h }}) · 点击红/蓝框可拖拽调框
+                </div>
               </div>
             </div>
 
             <div class="space-y-3">
               <div v-if="analyzing" class="p-8 rounded-xl border border-[#e6ece8] text-center text-xs text-[#607268]">
-                ⏳ 正在逐页调用您配置的视觉模型识别红笔批改、题号与八上步骤（共 {{ uploadData?.files?.length || 1 }} 页，已开启单页容错），每页约 10–30 秒…
+                ⏳ 正在逐页调用您配置的视觉模型（已启用 0~100 坐标标尺辅助定位 + 题干转录），每页约 10–30 秒…
               </div>
-              <div v-for="(it, idx) in items" :key="idx" class="p-3.5 rounded-xl border space-y-2.5 text-xs"
-                :class="it.selected ? 'border-[#1f6f54] bg-[#f9faf9]' : 'border-[#e6ece8] opacity-60'">
+              <div
+                v-for="(it, idx) in items"
+                :key="idx"
+                @mouseenter="activeIdx = idx"
+                class="p-3.5 rounded-xl border space-y-2.5 text-xs transition"
+                :class="
+                  it.crop_warning
+                    ? 'border-red-300 bg-red-50/30'
+                    : it.selected
+                      ? (activeIdx === idx ? 'border-[#1f6f54] ring-1 ring-[#1f6f54]/25 bg-[#f9faf9]' : 'border-[#1f6f54] bg-[#f9faf9]')
+                      : 'border-[#e6ece8] opacity-60'
+                "
+              >
                 <div class="flex flex-wrap items-center gap-2">
                   <input type="checkbox" v-model="it.selected" class="accent-[#1f6f54] w-4 h-4" />
+                  <span class="px-1.5 py-0.5 rounded bg-[#141f1a] text-white font-mono text-[10px]">#{{ idx + 1 }}</span>
                   <input v-model="it.qno" class="w-28 px-2 py-1 rounded border border-[#dfe6e1] bg-white font-bold" />
                   <input v-model="it.kp" placeholder="考点如 21.6" class="w-20 px-2 py-1 rounded border border-[#dfe6e1] bg-white font-mono" />
+                  <label class="inline-flex items-center gap-1 text-[11px] text-[#607268] cursor-pointer" title="纯计算/填空题取消勾选后，打印 A4 空白卷时优先印干净无红叉题干">
+                    <input type="checkbox" v-model="it.has_figure" class="accent-[#1f6f54]" />
+                    <span>含几何图</span>
+                  </label>
                   <span v-if="it.confidence < 0.8" class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold">
                     置信度 {{ Math.round(it.confidence * 100) }}% · 请复核
                   </span>
                   <span v-if="!it.guard_passed" class="px-2 py-0.5 rounded bg-red-100 text-red-700 font-semibold">
                     ⚠️ 护栏命中：{{ it.guard_hits.join('、') }}
                   </span>
-                  <button
-                    type="button"
-                    @click="it.editing = !it.editing"
-                    class="ml-auto px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer transition"
-                    :class="it.editing ? 'bg-[#1f6f54] text-white border-[#1f6f54]' : 'bg-white border-[#dfe6e1] text-[#1f6f54] hover:border-[#1f6f54]'"
-                  >
-                    {{ it.editing ? '✓ 完成微调（看印刷预览）' : '✏️ 微调原文' }}
+                  <div class="ml-auto flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      @click="openCropEditor(idx)"
+                      class="px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer transition"
+                      :class="it.crop_warning ? 'bg-red-600 text-white border-red-600 hover:bg-red-700' : it.user_adjusted ? 'bg-emerald-50 border-emerald-400 text-emerald-800' : 'bg-white border-[#dfe6e1] text-[#17261f] hover:border-[#1f6f54]'"
+                    >
+                      {{ it.user_adjusted ? '✓ 已校框 · 重调' : '✂️ 框选微调' }}
+                    </button>
+                    <button
+                      type="button"
+                      @click="it.editing = !it.editing"
+                      class="px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer transition"
+                      :class="it.editing ? 'bg-[#1f6f54] text-white border-[#1f6f54]' : 'bg-white border-[#dfe6e1] text-[#1f6f54] hover:border-[#1f6f54]'"
+                    >
+                      {{ it.editing ? '✓ 完成微调' : '✏️ 微调原文' }}
+                    </button>
+                  </div>
+                </div>
+
+                <!-- 空白/异常裁图即时告警 -->
+                <div v-if="it.crop_warning" class="px-3 py-2 rounded-lg bg-red-50 border border-red-200 text-red-800 text-[11.5px] flex flex-wrap items-center justify-between gap-2">
+                  <span>⚠️ {{ it.crop_warning }}</span>
+                  <button type="button" @click="openCropEditor(idx)" class="px-2 py-0.5 rounded bg-red-600 text-white font-semibold cursor-pointer">
+                    立即拖框修正 →
                   </button>
                 </div>
 
-                <!-- 默认：统一印刷级公式预览态（根号顶线、上下分子分母、真实幂次上标） -->
+                <!-- 实时裁图缩略预览（告别入库盲盒！） -->
+                <div v-if="it.page_url" class="rounded-lg bg-white border border-[#e6ece8] p-2 space-y-1">
+                  <div class="flex items-center justify-between text-[10.5px] text-[#607268]">
+                    <span>📷 裁图预览（第 {{ it.page || 1 }} 页 · 点击图片可直接拖框修正）</span>
+                    <button type="button" @click="openCropEditor(idx)" class="text-[#1f6f54] font-semibold hover:underline cursor-pointer">
+                      框偏了？点此微调 ✂️
+                    </button>
+                  </div>
+                  <div @click="openCropEditor(idx)" class="cursor-pointer flex justify-center">
+                    <CropThumb :src="it.page_url" :box="it.box" :max-width="580" :max-height="150" />
+                  </div>
+                </div>
+
+                <!-- 默认：统一印刷级公式预览态（纯净题干 + 根号顶线、上下分子分母、真实幂次上标） -->
                 <div v-if="!it.editing" class="space-y-2">
+                  <div v-if="it.stem_txt" class="px-2.5 py-2 rounded-lg bg-white border border-[#cde6da] math-rich">
+                    <span class="text-[#1f6f54] font-bold mr-1">纯净题干：</span>
+                    <span class="text-[#17261f]" v-html="renderMathHtml(it.stem_txt)"></span>
+                  </div>
                   <div class="grid sm:grid-cols-2 gap-2">
                     <div class="px-2.5 py-1.5 rounded-lg bg-red-50/70 border border-red-200/70 math-rich">
                       <span class="text-red-700 font-bold mr-1">孩子作答：</span>
@@ -522,8 +691,9 @@ onUnmounted(stopPoll)
                   </div>
                 </div>
 
-                <!-- 展开编辑态：可随时修改原文 -->
+                <!-- 展开编辑态：可随时修改原文与纯净题干 -->
                 <template v-else>
+                  <textarea v-model="it.stem_txt" rows="2" placeholder="纯净印刷版题干（去掉手写与红叉，用于展示和打印 A4 空白重做卷）" class="w-full px-2 py-1.5 rounded border border-[#dfe6e1] bg-white"></textarea>
                   <div class="grid sm:grid-cols-2 gap-2">
                     <input v-model="it.student_ans" placeholder="孩子作答" class="px-2 py-1 rounded border border-[#dfe6e1] bg-white" />
                     <input v-model="it.correct_ans" placeholder="正确答案" class="px-2 py-1 rounded border border-[#dfe6e1] bg-white" />
@@ -560,5 +730,16 @@ onUnmounted(stopPoll)
         </div>
       </div>
     </div>
+
+    <!-- 入库前可视化拖拽框选微调弹层 -->
+    <CropBoxEditor
+      :open="cropModal.open"
+      :title="`调整「${items[cropModal.idx]?.qno || '本题'}」的裁剪框`"
+      :pages="uploadData?.files || []"
+      :active-page-path="items[cropModal.idx]?.page_path || ''"
+      :box="items[cropModal.idx]?.box || { x: 0.02, y: 0.05, w: 0.96, h: 0.25 }"
+      @close="cropModal = { open: false, idx: -1 }"
+      @confirm="onCropConfirm"
+    />
   </div>
 </template>

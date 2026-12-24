@@ -3,17 +3,27 @@ import { ref, computed, watch, onMounted } from 'vue'
 import { api } from '../api'
 import { renderMathHtml } from '../utils/mathFmt'
 import QuestionOnionCard from './QuestionOnionCard.vue'
+import ExamQuestionPaper from './ExamQuestionPaper.vue'
+import CropBoxEditor from './CropBoxEditor.vue'
 
 const props = defineProps({
   studentId: Number,
+  initialKp: { type: String, default: '' },
+  initialMistakeId: { type: String, default: '' },
 })
-const emit = defineEmits(['zoom-img', 'jump-kp', 'open-upload', 'changed'])
+const emit = defineEmits(['zoom-img', 'jump-kp', 'open-upload', 'changed', 'clear-filter'])
 
 const exams = ref([])
 const mistakes = ref([])
 const statusFilter = ref('')
-const activeId = ref('')
+const kpFilter = ref(props.initialKp || '')
+const activeId = ref(props.initialMistakeId || '')
 const loading = ref(false)
+
+function clearKpFilter() {
+  kpFilter.value = ''
+  emit('clear-filter')
+}
 
 // 备选池按需懒加载状态
 const poolOpen = ref(false)
@@ -26,9 +36,118 @@ const poolLoading = ref(false)
 const printMode = ref(false)
 const printScope = ref('pending') // 'pending' 未通关 | 'current_exam' 当前这一期 | 'all' 全部
 const printIncludeOrigin = ref(true)
+const printCleanStem = ref(true) // 纯文字题优先印纯净无红叉题干
 const printIncludeChecks = ref(true)
 const printIncludeAnswers = ref(true)
 const printIncludeSteps = ref(true)
+
+// 已入库错题事后重裁 / 编辑 / 删除状态
+const recropOpen = ref(false)
+const recropSaving = ref(false)
+const recropErr = ref('')
+const editOpen = ref(false)
+const editSaving = ref(false)
+const editErr = ref('')
+const editForm = ref(null)
+const deleting = ref(false)
+
+function openRecrop() {
+  if (!current.value?.can_recrop) return
+  recropErr.value = ''
+  recropOpen.value = true
+}
+
+async function onRecropConfirm({ box, pagePath }) {
+  if (!current.value) return
+  recropSaving.value = true
+  recropErr.value = ''
+  try {
+    const res = await api.recropMistake(current.value.id, {
+      box,
+      source_page_path: pagePath,
+    })
+    current.value.img_url = res.img_url
+    current.value.crop_box = res.crop_box
+    current.value.source_page_path = res.source_page_path
+    current.value.source_page_url = res.source_page_url
+    recropOpen.value = false
+  } catch (err) {
+    recropErr.value = err?.message || '重裁失败，请重试'
+  } finally {
+    recropSaving.value = false
+  }
+}
+
+function openEdit() {
+  const m = current.value
+  if (!m) return
+  editErr.value = ''
+  editForm.value = {
+    qno: m.qno || '',
+    kp: m.kp || '',
+    stem_txt: m.stem_txt || '',
+    has_figure: !!m.has_figure,
+    kaofa: m.kaofa || '',
+    student_ans: m.student_ans || '',
+    correct_ans: m.correct_ans || '',
+    wrong_txt: m.wrong_txt || '',
+    why_txt: m.why_txt || '',
+    fix_txt: m.fix_txt || '',
+    stepsText: (m.steps || []).join('\n'),
+    teach: !!m.teach,
+    rematch_checks: false,
+  }
+  editOpen.value = true
+}
+
+async function saveEdit() {
+  if (!current.value || !editForm.value) return
+  editSaving.value = true
+  editErr.value = ''
+  try {
+    const f = editForm.value
+    await api.updateMistake(current.value.id, {
+      qno: f.qno.trim() || current.value.qno,
+      kp: f.kp.trim() || current.value.kp,
+      stem_txt: f.stem_txt.trim(),
+      has_figure: !!f.has_figure,
+      kaofa: f.kaofa.trim(),
+      student_ans: f.student_ans.trim(),
+      correct_ans: f.correct_ans.trim(),
+      wrong_txt: f.wrong_txt.trim(),
+      why_txt: f.why_txt.trim(),
+      fix_txt: f.fix_txt.trim(),
+      steps: (f.stepsText || '').split('\n').map((s) => s.trim()).filter(Boolean),
+      teach: !!f.teach,
+      rematch_checks: !!f.rematch_checks,
+    })
+    editOpen.value = false
+    await load()
+    emit('changed')
+  } catch (err) {
+    editErr.value = err?.message || '保存失败，请重试'
+  } finally {
+    editSaving.value = false
+  }
+}
+
+async function deleteCurrentMistake() {
+  const m = current.value
+  if (!m || deleting.value) return
+  if (!window.confirm(`确认删除错题「${m.id} ${m.qno}」吗？\n删除后将移除本题裁剪图与做题记录（原整页试卷仍会保留）。`)) {
+    return
+  }
+  deleting.value = true
+  try {
+    await api.deleteMistake(m.id)
+    await load()
+    emit('changed')
+  } catch (err) {
+    window.alert(`删除失败：${err?.message || err}`)
+  } finally {
+    deleting.value = false
+  }
+}
 
 function formatCheckSteps(ck) {
   if (ck?.rich?.deductions?.length) {
@@ -59,6 +178,7 @@ function doPrint() {
 
 const filtered = computed(() => {
   return mistakes.value.filter((m) => {
+    if (kpFilter.value && m.kp !== kpFilter.value) return false
     if (!statusFilter.value) return true
     if (statusFilter.value === 'teach') return m.teach
     return m.status === statusFilter.value
@@ -85,8 +205,10 @@ async function load() {
     const res = await api.listMistakes(props.studentId)
     exams.value = res.exams || []
     mistakes.value = res.mistakes || []
-    if (!mistakes.value.some((m) => m.id === activeId.value) && mistakes.value.length) {
-      activeId.value = mistakes.value[0].id
+    if (props.initialMistakeId && mistakes.value.some((m) => m.id === props.initialMistakeId)) {
+      activeId.value = props.initialMistakeId
+    } else if (!filtered.value.some((m) => m.id === activeId.value)) {
+      activeId.value = filtered.value[0]?.id || mistakes.value[0]?.id || ''
     }
   } finally {
     loading.value = false
@@ -154,6 +276,18 @@ function badgeHint(m) {
   return '尚未完成下方同考法检验题；全部点「做对了」即自动通关'
 }
 
+watch(() => [props.initialKp, props.initialMistakeId], ([kp, mid]) => {
+  kpFilter.value = kp || ''
+  if (kp || mid) {
+    statusFilter.value = ''
+    printMode.value = false
+  }
+  if (mid && mistakes.value.some((m) => m.id === mid)) {
+    activeId.value = mid
+  } else if (filtered.value.length) {
+    activeId.value = filtered.value[0].id
+  }
+})
 watch(() => props.studentId, load)
 onMounted(load)
 defineExpose({ reload: load })
@@ -198,7 +332,11 @@ defineExpose({ reload: load })
 
         <label class="inline-flex items-center gap-1.5 cursor-pointer">
           <input type="checkbox" v-model="printIncludeOrigin" class="accent-[#1f6f54]" />
-          <span>包含原错题图</span>
+          <span>包含原错题</span>
+        </label>
+        <label v-if="printIncludeOrigin" class="inline-flex items-center gap-1.5 cursor-pointer" title="纯计算/填空/方程题直接印干净无红叉印刷题干，彻底告别红叉干扰">
+          <input type="checkbox" v-model="printCleanStem" class="accent-[#1f6f54]" />
+          <span>纯文字题印无红叉干净版</span>
         </label>
         <label class="inline-flex items-center gap-1.5 cursor-pointer">
           <input type="checkbox" v-model="printIncludeChecks" class="accent-[#1f6f54]" />
@@ -247,7 +385,17 @@ defineExpose({ reload: load })
               <span>{{ m.id }} {{ m.qno }}</span>
               <span class="text-[#555] font-normal">考点：{{ m.kp }} {{ m.kp_name }}</span>
             </div>
-            <img v-if="m.img_url" :src="m.img_url" class="max-w-[92%] max-h-[260px] object-contain border border-[#e5e7eb] rounded" alt="原题" />
+            <!-- 纯文字题优先印无红叉干净排版题干；含图题印题干+原图；无文字题干时回退原图 -->
+            <template v-if="printCleanStem && m.stem_txt && !m.has_figure">
+              <div class="text-xs text-[#17261f] math-rich" v-html="renderMathHtml(m.stem_txt)"></div>
+              <div v-if="m.svg_code" class="py-1 max-w-[320px]" v-html="m.svg_code"></div>
+            </template>
+            <template v-else-if="printCleanStem && m.stem_txt && m.has_figure">
+              <div class="text-xs text-[#17261f] math-rich" v-html="renderMathHtml(m.stem_txt)"></div>
+              <img v-if="m.img_url" :src="m.img_url" class="max-w-[92%] max-h-[240px] object-contain border border-[#e5e7eb] rounded" alt="原题图" />
+              <div v-else-if="m.svg_code" class="py-1 max-w-[320px]" v-html="m.svg_code"></div>
+            </template>
+            <img v-else-if="m.img_url" :src="m.img_url" class="max-w-[92%] max-h-[260px] object-contain border border-[#e5e7eb] rounded" alt="原题" />
             <template v-else-if="m.stem_txt">
               <div class="text-xs text-[#17261f] math-rich" v-html="renderMathHtml(m.stem_txt)"></div>
               <div v-if="m.svg_code" class="py-1 max-w-[320px]" v-html="m.svg_code"></div>
@@ -316,7 +464,36 @@ defineExpose({ reload: load })
       </button>
     </div>
 
-    <div v-else class="grid lg:grid-cols-[290px_1fr] gap-4 items-start">
+    <div v-else class="space-y-3">
+      <!-- 按考点筛选提示条（由复习地图 / 知识点精讲直达跳转时出现） -->
+      <div
+        v-if="kpFilter"
+        class="no-print px-4 py-2.5 rounded-xl bg-red-50/80 border border-red-200 flex flex-wrap items-center justify-between gap-2 text-xs text-red-900"
+      >
+        <div class="flex items-center gap-2">
+          <span>📌</span>
+          <span>
+            正在定向查看考点 <b class="font-mono px-1.5 py-0.5 rounded bg-white border border-red-200">{{ kpFilter }}</b>
+            的错题（共 <b>{{ filtered.length }}</b> 题）
+          </span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button
+            @click="emit('jump-kp', kpFilter)"
+            class="px-2.5 py-1 rounded-lg bg-white border border-[#cde3d7] text-[#1f6f54] font-semibold hover:bg-[#e8f3ee] cursor-pointer"
+          >
+            📖 回看 {{ kpFilter }} 精讲 →
+          </button>
+          <button
+            @click="clearKpFilter"
+            class="px-2.5 py-1 rounded-lg bg-red-600 text-white font-semibold hover:bg-red-700 cursor-pointer"
+          >
+            × 查看全部错题
+          </button>
+        </div>
+      </div>
+
+      <div class="grid lg:grid-cols-[290px_1fr] gap-4 items-start">
       <!-- 左侧按期分组目录 -->
       <div class="bg-white border border-[#dfe6e1] rounded-2xl p-3 lg:sticky lg:top-4 max-h-[82vh] flex flex-col">
         <div class="flex flex-wrap gap-1.5 pb-2.5 border-b border-[#e6ece8]">
@@ -375,17 +552,40 @@ defineExpose({ reload: load })
           <span v-if="!current.guard_passed" class="text-xs px-2 py-0.5 rounded-md bg-red-50 text-red-700 border border-red-200">
             ⚠️ 护栏提醒：含 {{ current.guard_hits.join('、') }}
           </span>
-          <span class="ml-auto text-xs px-2.5 py-0.5 rounded-full border font-semibold" :class="badgeClass(current.status)" :title="badgeHint(current)">
-            {{ badgeText(current) }}
-          </span>
+          <div class="ml-auto flex flex-wrap items-center gap-1.5">
+            <button
+              v-if="current.can_recrop"
+              @click="openRecrop"
+              class="text-xs px-2.5 py-1 rounded-lg border border-[#dfe6e1] bg-[#f9faf9] hover:border-[#1f6f54] hover:text-[#1f6f54] font-semibold cursor-pointer transition"
+              title="截图截偏或漏掉题干？直接从原卷大图拖框重裁，不消耗 API"
+            >
+              ✂️ 重裁原图
+            </button>
+            <button
+              @click="openEdit"
+              class="text-xs px-2.5 py-1 rounded-lg border border-[#dfe6e1] bg-[#f9faf9] hover:border-[#1f6f54] hover:text-[#1f6f54] font-semibold cursor-pointer transition"
+            >
+              ✏️ 编辑
+            </button>
+            <button
+              @click="deleteCurrentMistake"
+              :disabled="deleting"
+              class="text-xs px-2.5 py-1 rounded-lg border border-[#dfe6e1] bg-[#f9faf9] hover:border-red-400 hover:text-red-600 font-semibold cursor-pointer transition disabled:opacity-40"
+            >
+              🗑️ 删除
+            </button>
+            <span class="text-xs px-2.5 py-0.5 rounded-full border font-semibold" :class="badgeClass(current.status)" :title="badgeHint(current)">
+              {{ badgeText(current) }}
+            </span>
+          </div>
         </div>
 
-        <!-- 顶部通栏：原错题（原卷裁剪图 或 题库文字题干+SVG）+ 作答与答案对比，彻底告别左侧下方大块留白 -->
+        <!-- 顶部通栏：原错题（纯净印刷题干 + 原卷实拍裁剪双展示）+ 作答与答案对比 -->
         <div class="space-y-4">
           <div class="rounded-xl border border-[#dfe6e1] bg-[#f9faf9] p-4 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <span class="text-xs font-bold text-[#1f6f54]">
-                {{ current.img_url ? '📷 原错题实拍裁剪（点击可高清放大）' : '📝 原错题题干（来自内置题库）' }}
+                {{ current.img_url ? '📷 原错题题干与实拍裁剪（点击图片可放大）' : '📝 原错题题干（来自内置题库）' }}
               </span>
               <div class="flex flex-wrap items-center gap-2 text-xs">
                 <span class="px-2.5 py-1 rounded-lg bg-red-50 border border-red-200/70 text-red-700 math-rich">
@@ -397,23 +597,37 @@ defineExpose({ reload: load })
               </div>
             </div>
 
-            <div v-if="current.img_url" class="flex justify-center bg-white rounded-xl border border-[#e6ece8] p-2">
-              <img
-                :src="current.img_url"
-                @click="emit('zoom-img', current.img_url)"
-                class="max-w-full max-h-[280px] object-contain rounded-lg cursor-zoom-in"
-                alt="错题原图"
-              />
-            </div>
-            <div v-else-if="current.rich?.stem_tagged || current.stem_txt" class="p-3.5 rounded-xl bg-white border border-[#e6ece8] space-y-2.5">
+            <!-- 纯净印刷级文字题干（无论来自拍照转录还是内置题库，永不漏题干） -->
+            <div v-if="current.rich?.stem_tagged || current.stem_txt" class="p-3.5 rounded-xl bg-white border border-[#cde6da] space-y-2.5">
               <div
                 class="text-xs md:text-sm text-[#17261f] leading-relaxed math-rich"
                 v-html="renderMathHtml(current.rich?.stem_tagged || current.stem_txt)"
               ></div>
               <div v-if="current.svg_code" class="pt-1" v-html="current.svg_code"></div>
             </div>
-            <div v-else class="p-6 rounded-xl border border-dashed border-[#cbd5e1] text-center text-xs text-[#607268] bg-white">
-              暂无原卷截图
+
+            <!-- 原卷实拍裁剪图（可放大，截偏可 2 秒点击重裁） -->
+            <div v-if="current.img_url" class="space-y-1.5">
+              <div v-if="current.can_recrop" class="flex items-center justify-between text-[11px] text-[#607268] px-0.5">
+                <span>原卷实拍裁剪图</span>
+                <button @click="openRecrop" class="text-[#1f6f54] font-semibold hover:underline cursor-pointer">
+                  ✂️ 截偏或漏题干了？点此 2 秒从原卷重裁
+                </button>
+              </div>
+              <div class="flex justify-center bg-white rounded-xl border border-[#e6ece8] p-2">
+                <img
+                  :src="current.img_url"
+                  @click="emit('zoom-img', current.img_url)"
+                  class="max-w-full max-h-[280px] object-contain rounded-lg cursor-zoom-in"
+                  alt="错题原图"
+                />
+              </div>
+            </div>
+            <div v-else-if="!(current.rich?.stem_tagged || current.stem_txt)" class="p-6 rounded-xl border border-dashed border-[#cbd5e1] text-center text-xs text-[#607268] bg-white space-y-2">
+              <div>暂无原卷截图与文字题干</div>
+              <button v-if="current.can_recrop" @click="openRecrop" class="px-3 py-1.5 rounded-lg bg-[#1f6f54] text-white font-semibold cursor-pointer">
+                ✂️ 从原卷框选裁出本题
+              </button>
             </div>
           </div>
 
@@ -490,50 +704,13 @@ defineExpose({ reload: load })
                 </div>
               </div>
 
-              <div class="p-3.5 space-y-2">
-                <img
-                  v-for="u in q.q_images"
-                  :key="u"
-                  :src="u"
-                  loading="lazy"
-                  @click="emit('zoom-img', u)"
-                  class="max-w-full rounded-lg border border-[#e6ece8] bg-white cursor-zoom-in"
-                  alt="同考法真题"
-                />
-                <div
-                  v-if="!q.q_images?.length && (q.rich?.stem_tagged || q.stem_txt)"
-                  class="p-3 rounded-lg border border-[#e6ece8] bg-[#f9faf9] text-xs md:text-sm text-[#17261f] math-rich"
-                  v-html="renderMathHtml(q.rich?.stem_tagged || q.stem_txt)"
-                ></div>
-                <div v-if="q.svg_code" class="py-1" v-html="q.svg_code"></div>
-                <QuestionOnionCard
-                  v-if="q.rich?.deductions?.length"
-                  :rich="q.rich"
-                  :answer-txt="q.answer_txt"
+              <div class="p-3.5">
+                <ExamQuestionPaper
+                  :q="q"
+                  compact
+                  @zoom-img="(u) => emit('zoom-img', u)"
                   @jump-kp="(k) => emit('jump-kp', k)"
                 />
-                <details v-else class="text-xs">
-                  <summary class="cursor-pointer text-[#2563eb] font-semibold select-none">看答案与分步解析</summary>
-                  <div class="mt-2 space-y-2">
-                    <div v-if="q.answer_txt || q.answer_safe" class="px-2.5 py-1 rounded bg-emerald-50 text-emerald-800 font-semibold inline-block math-rich">
-                      答案：<span v-html="renderMathHtml(q.answer_txt || q.answer_safe)"></span>
-                    </div>
-                    <img
-                      v-for="su in q.sol_images"
-                      :key="su"
-                      :src="su"
-                      loading="lazy"
-                      @click="emit('zoom-img', su)"
-                      class="max-w-full rounded-lg border border-[#e6ece8] bg-white cursor-zoom-in"
-                      alt="答案与解析"
-                    />
-                    <div
-                      v-if="!q.sol_images?.length && q.analysis_txt"
-                      class="p-2.5 rounded-lg bg-[#f9faf9] text-[#475569] leading-relaxed math-rich"
-                      v-html="renderMathHtml(q.analysis_txt)"
-                    ></div>
-                  </div>
-                </details>
               </div>
             </div>
           </div>
@@ -557,49 +734,12 @@ defineExpose({ reload: load })
                     <span class="px-1.5 py-0.5 rounded bg-white border border-[#dfe6e1] text-[#1f6f54] font-mono">{{ pq.kp }}</span>
                     <span>{{ pq.exam }} · {{ pq.section }}第{{ pq.num }}题</span>
                   </div>
-                  <img
-                    v-for="u in pq.q_images"
-                    :key="u"
-                    :src="u"
-                    loading="lazy"
-                    @click="emit('zoom-img', u)"
-                    class="max-w-full rounded-lg border border-[#e6ece8] bg-white cursor-zoom-in"
-                    alt="备选题"
-                  />
-                  <div
-                    v-if="!pq.q_images?.length && (pq.rich?.stem_tagged || pq.stem_txt)"
-                    class="p-3 rounded-lg border border-[#e6ece8] bg-white text-xs md:text-sm text-[#17261f] math-rich"
-                    v-html="renderMathHtml(pq.rich?.stem_tagged || pq.stem_txt)"
-                  ></div>
-                  <div v-if="pq.svg_code" class="py-1" v-html="pq.svg_code"></div>
-                  <QuestionOnionCard
-                    v-if="pq.rich?.deductions?.length"
-                    :rich="pq.rich"
-                    :answer-txt="pq.answer_txt"
+                  <ExamQuestionPaper
+                    :q="pq"
+                    compact
+                    @zoom-img="(u) => emit('zoom-img', u)"
                     @jump-kp="(k) => emit('jump-kp', k)"
                   />
-                  <details v-else class="text-xs">
-                    <summary class="cursor-pointer text-[#2563eb] font-semibold">看答案与解析</summary>
-                    <div class="mt-2 space-y-2">
-                      <div v-if="pq.answer_txt || pq.answer_safe" class="px-2.5 py-1 rounded bg-emerald-50 text-emerald-800 font-semibold inline-block math-rich">
-                        答案：<span v-html="renderMathHtml(pq.answer_txt || pq.answer_safe)"></span>
-                      </div>
-                      <img
-                        v-for="su in pq.sol_images"
-                        :key="su"
-                        :src="su"
-                        loading="lazy"
-                        @click="emit('zoom-img', su)"
-                        class="mt-1.5 max-w-full rounded-lg border border-[#e6ece8] bg-white cursor-zoom-in"
-                        alt="解析"
-                      />
-                      <div
-                        v-if="!pq.sol_images?.length && pq.analysis_txt"
-                        class="p-2.5 rounded-lg bg-white text-[#475569] leading-relaxed math-rich"
-                        v-html="renderMathHtml(pq.analysis_txt)"
-                      ></div>
-                    </div>
-                  </details>
                 </div>
                 <div v-if="poolTotal > 8" class="flex items-center justify-center gap-3 text-xs pt-1">
                   <button @click="loadPool(poolPage - 1)" :disabled="poolPage <= 1" class="px-3 py-1 rounded-lg border border-[#dfe6e1] disabled:opacity-40 cursor-pointer">上一页</button>
@@ -609,6 +749,112 @@ defineExpose({ reload: load })
               </div>
             </div>
           </div>
+        </div>
+      </div>
+
+      <div v-else class="bg-white border border-dashed border-[#cbd5e1] rounded-2xl p-10 text-center space-y-2.5">
+        <div class="text-2xl">🔍</div>
+        <div class="text-sm font-bold">当前筛选条件下没有错题</div>
+        <p class="text-xs text-[#607268]">可以切换状态标签，或点上方「查看全部错题」回到完整错题本。</p>
+      </div>
+      </div>
+    </div>
+
+    <!-- 事后重裁原卷图弹层（对已入库的老错题同样可用，无需重调 API） -->
+    <CropBoxEditor
+      :open="recropOpen"
+      :title="`重新框选「${current?.id || ''} ${current?.qno || ''}」的原卷截图`"
+      :pages="current?.source_pages || []"
+      :active-page-path="current?.source_page_path || current?.source_pages?.[0]?.path || ''"
+      :box="current?.crop_box || { x: 0.02, y: 0.05, w: 0.96, h: 0.25 }"
+      :saving="recropSaving"
+      :err-msg="recropErr"
+      @close="recropOpen = false"
+      @confirm="onRecropConfirm"
+    />
+
+    <!-- 编辑错题卡弹层 -->
+    <div v-if="editOpen && editForm" class="no-print fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs" @click.self="editOpen = false">
+      <div class="bg-white border border-[#dfe6e1] rounded-2xl shadow-2xl w-full max-w-2xl max-h-[88vh] flex flex-col overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-[#e6ece8] flex items-center justify-between">
+          <b class="text-sm">✏️ 编辑错题卡 · {{ current?.id }}</b>
+          <button @click="editOpen = false" class="w-8 h-8 rounded-lg hover:bg-[#e8f3ee] text-lg cursor-pointer">×</button>
+        </div>
+        <div class="p-5 overflow-y-auto space-y-3 text-xs">
+          <div class="grid sm:grid-cols-2 gap-3">
+            <label class="block">
+              <span class="font-semibold">题号</span>
+              <input v-model="editForm.qno" class="w-full mt-1 px-2.5 py-1.5 rounded-lg border border-[#dfe6e1] bg-[#f9faf9]" />
+            </label>
+            <label class="block">
+              <span class="font-semibold">考点编号（如 21.6）</span>
+              <input v-model="editForm.kp" class="w-full mt-1 px-2.5 py-1.5 rounded-lg border border-[#dfe6e1] bg-[#f9faf9] font-mono" />
+            </label>
+          </div>
+
+          <label class="block">
+            <span class="font-semibold">纯净印刷题干（打印 A4 空白卷与卡片展示用）</span>
+            <textarea v-model="editForm.stem_txt" rows="3" placeholder="输入纯文字题干（分数写 1/2，根号写 √(表达式)）" class="w-full mt-1 px-2.5 py-1.5 rounded-lg border border-[#dfe6e1] bg-[#f9faf9]"></textarea>
+          </label>
+
+          <div class="flex flex-wrap gap-4">
+            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+              <input type="checkbox" v-model="editForm.has_figure" class="accent-[#1f6f54]" />
+              <span>含几何图（打印 A4 空白卷时保留原图）</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+              <input type="checkbox" v-model="editForm.teach" class="accent-[#1f6f54]" />
+              <span>标记「建议重讲」</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+              <input type="checkbox" v-model="editForm.rematch_checks" class="accent-[#1f6f54]" />
+              <span>按新考点重新匹配同考法题</span>
+            </label>
+          </div>
+
+          <div class="grid sm:grid-cols-2 gap-3">
+            <label class="block">
+              <span class="font-semibold">孩子作答</span>
+              <input v-model="editForm.student_ans" class="w-full mt-1 px-2.5 py-1.5 rounded-lg border border-[#dfe6e1] bg-[#f9faf9]" />
+            </label>
+            <label class="block">
+              <span class="font-semibold">正确答案</span>
+              <input v-model="editForm.correct_ans" class="w-full mt-1 px-2.5 py-1.5 rounded-lg border border-[#dfe6e1] bg-[#f9faf9]" />
+            </label>
+          </div>
+
+          <label class="block">
+            <span class="font-semibold">考法概括</span>
+            <input v-model="editForm.kaofa" class="w-full mt-1 px-2.5 py-1.5 rounded-lg border border-[#dfe6e1] bg-[#f9faf9]" />
+          </label>
+
+          <div class="grid sm:grid-cols-3 gap-2.5">
+            <label class="block">
+              <span class="font-semibold text-red-700">错在哪</span>
+              <textarea v-model="editForm.wrong_txt" rows="3" class="w-full mt-1 px-2.5 py-1.5 rounded-lg border border-[#dfe6e1] bg-[#f9faf9]"></textarea>
+            </label>
+            <label class="block">
+              <span class="font-semibold text-amber-800">为什么错</span>
+              <textarea v-model="editForm.why_txt" rows="3" class="w-full mt-1 px-2.5 py-1.5 rounded-lg border border-[#dfe6e1] bg-[#f9faf9]"></textarea>
+            </label>
+            <label class="block">
+              <span class="font-semibold text-emerald-800">下次怎么改</span>
+              <textarea v-model="editForm.fix_txt" rows="3" class="w-full mt-1 px-2.5 py-1.5 rounded-lg border border-[#dfe6e1] bg-[#f9faf9]"></textarea>
+            </label>
+          </div>
+
+          <label class="block">
+            <span class="font-semibold text-blue-800">解题步骤（每行一步）</span>
+            <textarea v-model="editForm.stepsText" rows="4" class="w-full mt-1 px-2.5 py-1.5 rounded-lg border border-[#dfe6e1] bg-[#f9faf9]"></textarea>
+          </label>
+
+          <div v-if="editErr" class="p-2.5 rounded-lg bg-red-50 border border-red-200 text-red-700">⚠️ {{ editErr }}</div>
+        </div>
+        <div class="px-5 py-3 border-t border-[#e6ece8] flex justify-end gap-2 bg-[#f9faf9]">
+          <button @click="editOpen = false" class="px-4 py-2 rounded-xl border border-[#dfe6e1] bg-white text-xs cursor-pointer">取消</button>
+          <button @click="saveEdit" :disabled="editSaving" class="px-5 py-2 rounded-xl bg-[#1f6f54] text-white text-xs font-semibold cursor-pointer disabled:opacity-50">
+            {{ editSaving ? '保存中…' : '保存修改' }}
+          </button>
         </div>
       </div>
     </div>

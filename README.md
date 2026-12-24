@@ -5,10 +5,10 @@
 **不刷题海。拆解一道真题，填补一个盲点。**
 
 专为中国中小学家庭打造的**自主学习整理软件 / 离线知识图谱与错题管理工具**  
-（首发聚焦上海新教材沪教版初中数学，当前已完整上线 **八年级上数学 `v1.3.1`**）
+（首发聚焦上海新教材沪教版初中数学，当前已完整上线 **八年级上数学 `v1.4.0`**）
 
 [![在线体验](https://img.shields.io/badge/🌐_免下载在线体验-k12.learnbox.cc-1f6f54?style=for-the-badge)](https://k12.learnbox.cc)
-[![Latest Release](https://img.shields.io/badge/Windows_绿色版-v1.3.1_(29MB)-1d4ed8?style=for-the-badge)](https://github.com/goking81/learnbox-web/releases/latest)
+[![Latest Release](https://img.shields.io/badge/Windows_绿色版-v1.4.0_(30MB)-1d4ed8?style=for-the-badge)](https://github.com/goking81/learnbox-web/releases/latest)
 [![Vue 3](https://img.shields.io/badge/Frontend-Vue_3_+_Tailwind-42b883?style=for-the-badge&logo=vue.js&logoColor=white)](#技术架构)
 [![FastAPI](https://img.shields.io/badge/Backend-FastAPI_+_SQLite-009688?style=for-the-badge&logo=fastapi&logoColor=white)](#技术架构)
 [![BYOK](https://img.shields.io/badge/AI-BYOK_自备接口-b45309?style=for-the-badge)](#自备-ai-接口byok与超纲护栏)
@@ -24,7 +24,7 @@
 无需注册账号、无需安装环境，手机与电脑浏览器打开官网即可直接上手体验核心必考模块、五步剥洋葱拆题与可拖动几何实验：
 
 - **产品官网与在线体验工作台**：[https://k12.learnbox.cc](https://k12.learnbox.cc)
-- **Windows 64 位绿色便携版（`v1.3.1`，约 29.0 MB）**：解压双击 `LearnBox.exe` 即用，免安装免配环境，所有数据仅存本地 `user_data/`
+- **Windows 64 位绿色便携版（`v1.4.0`，约 30 MB）**：解压双击 `LearnBox.exe` 即用，免安装免配环境，所有数据仅存本地 `user_data/`
 
 ![学径 LearnBox 产品官网首屏](docs/screenshots/01-landing-hero.png)
 
@@ -169,8 +169,9 @@ npm run build    # 构建纯静态产物到 site/dist/（连接 Cloudflare Pages
 - [x] **v1.0**：上线 [k12.learnbox.cc](https://k12.learnbox.cc) 官网与免下载在线体验工作台、Windows 原生绿色便携版（`pywebview` + 三层隔离目录）、Ed25519 30 天离线授权与 AES-256 混合加密资料包
 - [x] **v1.1**：对齐上海新教材八上 19~22 章（**35/35 核心考点全覆盖、16 大压轴模型 48 题、44 道 SymPy 验算五步剥洋葱母题**）、可拖动 SVG 几何实验室、全站印刷级根号与竖分数、BYOK 识卷 6 页限额与逐页独立重试
 - [x] **v1.2**：内置**绿色便携版双轨自动升级引擎**（SHA-256 校验 + 白名单原地无损替换重启，绝不触碰 `user_data/`）
-- [x] **v1.3（当前 `v1.3.1`）**：官网全量手机端适配 + 三态设备识别（手机拦截/Mac 预约/Win 放行图）+ D1 早鸟真表单；桌面端新增**考前 30 天每日 20 分钟清单、家长周报 2x 超清 PNG 长图、本地数据一键备份/换机恢复（`.zip`）、2 分钟保姆 API 教程与左上角常驻版本号**
-- [ ] **v1.4 规划**：上海沪教版**八年级下数学**加密内容包（一次函数 / 代数方程 / 四边形可拖动动图）+ 根据早鸟预约需求发布 **macOS 原生公证版（`.dmg`）**
+- [x] **v1.3**：官网全量手机端适配 + 三态设备识别（手机拦截/Mac 预约/Win 放行图）+ D1 早鸟真表单；桌面端新增**考前 30 天每日 20 分钟清单、家长周报 2x 超清 PNG 长图、本地数据一键备份/换机恢复（`.zip`）、2 分钟保姆 API 教程与左上角常驻版本号**
+- [x] **v1.4（当前 `v1.4.0`）**：新增**期末真卷手绘红绿热力地图首屏直出**（直连真实错题库，0 错题新用户自动呈现纯命题规律批注）、**内测免配置拍照识卷通道 + 4 层标尺切图/拖框重裁/编辑删除**、**全站微暖真卷扫描质感 + 按需剥洋葱条件标色**，以及「复习地图 ↔ 知识点精讲 ↔ 错题攻克」定向跳转联动
+- [ ] **v1.5 规划**：上海沪教版**八年级下数学**加密内容包（一次函数 / 代数方程 / 四边形可拖动动图）+ 根据早鸟预约需求发布 **macOS 原生公证版（`.dmg`）**
 - [ ] **v2.x 扩展**：上海初中数学六~九年级全覆盖 → 横向拓展八年级物理（光路/受力交互动图）与小学阶段
 
 ---

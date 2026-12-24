@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { api } from './api'
 import OverviewView from './components/OverviewView.vue'
 import HandbookView from './components/HandbookView.vue'
@@ -16,6 +16,8 @@ const boot = ref(null)
 const studentId = ref(null)
 const page = ref('overview')
 const targetKp = ref('')
+const targetMistakeKp = ref('')
+const targetMistakeId = ref('')
 const practiceKp = ref('')
 const globalSearch = ref('')
 const practiceQuery = ref('')
@@ -74,6 +76,20 @@ function jumpKp(kp) {
   page.value = 'handbook'
 }
 
+function jumpMistake(kp = '', mistakeId = '') {
+  targetMistakeKp.value = kp || ''
+  targetMistakeId.value = mistakeId || ''
+  page.value = 'mistakes'
+}
+
+function selectNav(id) {
+  if (id === 'mistakes') {
+    targetMistakeKp.value = ''
+    targetMistakeId.value = ''
+  }
+  page.value = id
+}
+
 function goPracticeKp(kp) {
   practiceKp.value = kp
   page.value = 'practice'
@@ -127,7 +143,14 @@ async function silentCheckUpdateOnStartup() {
   }
 }
 
+function onGlobalKeydown(e) {
+  if (e.key === 'Escape' && zoomUrl.value) {
+    zoomUrl.value = ''
+  }
+}
+
 onMounted(async () => {
+  window.addEventListener('keydown', onGlobalKeydown)
   const sp = new URLSearchParams(window.location.search)
   const qStu = parseInt(sp.get('student') || '', 10)
   await loadBoot(Number.isFinite(qStu) ? qStu : null)
@@ -138,6 +161,9 @@ onMounted(async () => {
     // 启动 2.5 秒后后台静默检测新版（离线静默跳过）
     setTimeout(silentCheckUpdateOnStartup, 2500)
   }
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onGlobalKeydown)
 })
 </script>
 
@@ -185,7 +211,7 @@ onMounted(async () => {
         <button
           v-for="n in navItems"
           :key="n.id"
-          @click="page = n.id"
+          @click="selectNav(n.id)"
           class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs transition cursor-pointer"
           :class="page === n.id ? 'bg-[#1f6f54] text-white font-semibold shadow-sm' : 'text-[#17261f] hover:bg-[#e8f3ee]'"
         >
@@ -228,7 +254,7 @@ onMounted(async () => {
             <span class="w-2 h-2 rounded-full bg-emerald-500"></span>本地数据隔离
           </span>
           <button @click="page = 'settings'" class="hover:underline cursor-pointer">
-            {{ boot?.ai_status?.configured ? 'BYOK 已配' : '配置 AI 接口' }}
+            {{ boot?.ai_status?.mode === 'byok' ? '自备 API 已配' : '✨ 免配置识卷' }}
           </button>
         </div>
       </div>
@@ -331,7 +357,7 @@ onMounted(async () => {
         <button
           v-for="n in navItems"
           :key="n.id"
-          @click="page = n.id"
+          @click="selectNav(n.id)"
           class="px-3 py-1.5 rounded-lg"
           :class="page === n.id ? 'bg-[#1f6f54] text-white font-semibold' : 'bg-[#f4f6f4]'"
         >
@@ -344,9 +370,11 @@ onMounted(async () => {
         <OverviewView
           v-if="page === 'overview'"
           :data="boot"
-          @navigate="(p) => (page = p)"
+          @navigate="selectNav"
           @jump-kp="jumpKp"
+          @jump-mistake="jumpMistake"
           @jump-practice="goPracticeKp"
+          @zoom-img="(u) => (zoomUrl = u)"
           @open-upload="uploadOpen = true"
           @open-license="licenseOpen = true"
           @open-report="reportOpen = true"
@@ -360,6 +388,7 @@ onMounted(async () => {
           :initial-kp="targetKp"
           @zoom-img="(u) => (zoomUrl = u)"
           @go-practice-kp="goPracticeKp"
+          @jump-mistake="jumpMistake"
           @open-license="licenseOpen = true"
           @changed="loadBoot()"
         />
@@ -386,9 +415,12 @@ onMounted(async () => {
           v-else-if="page === 'mistakes'"
           ref="mistakesRef"
           :student-id="curStudent.id"
+          :initial-kp="targetMistakeKp"
+          :initial-mistake-id="targetMistakeId"
           @zoom-img="(u) => (zoomUrl = u)"
           @jump-kp="jumpKp"
           @open-upload="uploadOpen = true"
+          @clear-filter="targetMistakeKp = ''; targetMistakeId = ''"
           @changed="loadBoot()"
         />
         <SettingsView
@@ -399,13 +431,25 @@ onMounted(async () => {
       </main>
     </div>
 
-    <!-- 全局图片灯箱 -->
+    <!-- 全局图片灯箱（最高层级 z-[120]，确保始终浮在右侧抽屉与所有弹窗之上） -->
     <div
       v-if="zoomUrl"
       @click="zoomUrl = ''"
-      class="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4 cursor-zoom-out"
+      class="no-print fixed inset-0 z-[120] bg-black/88 flex items-center justify-center p-5 cursor-zoom-out"
     >
-      <img :src="zoomUrl" class="max-w-[96vw] max-h-[94vh] rounded-xl bg-white shadow-2xl" alt="高清放大" />
+      <button
+        type="button"
+        @click.stop="zoomUrl = ''"
+        class="fixed top-4 right-5 z-[125] px-4 py-2 rounded-full bg-black/75 hover:bg-black text-white border border-white/35 text-xs font-bold shadow-lg cursor-pointer"
+      >
+        ✕ 关闭大图（Esc）
+      </button>
+      <img
+        :src="zoomUrl"
+        @click.stop
+        class="max-w-[94vw] max-h-[90vh] rounded-xl bg-white shadow-2xl cursor-default"
+        alt="高清放大"
+      />
     </div>
 
     <!-- 拍照/传卷录错题弹窗 -->
@@ -413,6 +457,7 @@ onMounted(async () => {
       :open="uploadOpen"
       :student-id="curStudent.id"
       :ai-configured="!!boot?.ai_status?.configured"
+      :ai-mode="boot?.ai_status?.mode || 'official_promo'"
       @close="uploadOpen = false"
       @done="onUploadDone"
       @go-settings="page = 'settings'"

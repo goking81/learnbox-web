@@ -174,6 +174,9 @@ CREATE TABLE IF NOT EXISTS mistakes (
     kaofa TEXT NOT NULL DEFAULT '',
     kaofa_kw_json TEXT NOT NULL DEFAULT '[]',
     img_url TEXT NOT NULL DEFAULT '',
+    source_page_path TEXT NOT NULL DEFAULT '',
+    crop_box_json TEXT NOT NULL DEFAULT '',
+    has_figure INTEGER NOT NULL DEFAULT 0,
     source_qid TEXT NOT NULL DEFAULT '',
     stem_txt TEXT NOT NULL DEFAULT '',
     svg_code TEXT NOT NULL DEFAULT '',
@@ -231,9 +234,11 @@ def init_db():
         if "rich_json" not in q_cols:
             conn.execute("ALTER TABLE questions ADD COLUMN rich_json TEXT NOT NULL DEFAULT ''")
         m_cols = {r["name"] for r in conn.execute("PRAGMA table_info(mistakes)").fetchall()}
-        for col in ("source_qid", "stem_txt", "svg_code", "rich_json"):
+        for col in ("source_qid", "stem_txt", "svg_code", "rich_json", "source_page_path", "crop_box_json"):
             if col not in m_cols:
                 conn.execute(f"ALTER TABLE mistakes ADD COLUMN {col} TEXT NOT NULL DEFAULT ''")
+        if "has_figure" not in m_cols:
+            conn.execute("ALTER TABLE mistakes ADD COLUMN has_figure INTEGER NOT NULL DEFAULT 0")
         # 初始化默认家庭与双孩档案（大宝八上 + 二宝三上）
         fam = conn.execute("SELECT id FROM families LIMIT 1").fetchone()
         if not fam:

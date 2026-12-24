@@ -128,7 +128,7 @@ def _kp_sort_key(kp: str) -> int:
     return int(parts[0]) * 100 + int(parts[1])
 
 
-def build_pack(version: str = "1.3.1") -> None:
+def build_pack(version: str = "1.4.0") -> None:
     if not SRC_DB.exists():
         raise FileNotFoundError(f"未找到源数据库：{SRC_DB}")
     if not SAMPLE_20_JSON.exists():
@@ -360,9 +360,9 @@ def build_pack(version: str = "1.3.1") -> None:
             "latest_version": version,
             "download_url": "https://auth.learnbox.cc/download/LearnBox-win64.zip",
             "changelog": [
-                "v1.3.1 左侧栏 LearnBox 品牌旁常驻显示当前版本号徽章（发现新版时带红点提示，点击一键查看更新/升级）",
-                "含 v1.3.0 全套升级：考前 30 天每日 20 分钟任务清单、家长每周复盘 2x 高清长图、本地数据一键备份与换机恢复 (.zip)",
-                "家长与 API 页内置 2 分钟保姆级图文配置教程与硅基流动快捷模板",
+                "v1.4.0 期末真卷手绘红绿热力地图首屏直出：实时联动孩子错题库，左右直接翻页，新用户自动呈现纯命题规律批注",
+                "内测推广期内置「免配置拍照识卷通道」（未激活送 10 页、激活送 50 页），并全面升级 4 层精准切图、拖框重裁与错题编辑删除",
+                "全站题面升级「微暖真卷扫描质感」与按需剥洋葱条件标色；全面打通复习地图 ↔ 知识点精讲 ↔ 错题攻克定向筛选跳转",
             ],
         },
         "packs": [

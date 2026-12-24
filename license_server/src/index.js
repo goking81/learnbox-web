@@ -14,7 +14,8 @@ const ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'
 const GITHUB_OWNER = 'goking81'
 const GITHUB_REPO = 'learnbox-web'
 const MANIFEST_URL = 'https://k12.learnbox.cc/manifest.json'
-const FALLBACK_VERSION = '1.3.0'
+const FALLBACK_VERSION = '1.4.0'
+const DEFAULT_PUBLIC_KEY_B64 = 'qTb8o6wIzzAowV51U+XkJO0WNFifXT5oXU/yxSl03GU='
 
 function jsonResp(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -23,7 +24,7 @@ function jsonResp(data, status = 200) {
       'Content-Type': 'application/json; charset=utf-8',
       'Access-Control-Allow-Origin': '*',
       'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-LearnBox-Token',
     },
   })
 }
@@ -343,6 +344,409 @@ async function handleDownload(request, url) {
   })
 }
 
+// =========================================================================
+// 推广期官方免配置拍照识卷网关（全站 500 页上限 + 单设备未激活 10 页 / 已激活 50 页）
+// 上游 API 地址、密钥与模型名严格存放在 Worker Secrets，永不进入客户端或代码库
+// =========================================================================
+
+function b64uDecode(str) {
+  const s = String(str || '').replace(/-/g, '+').replace(/_/g, '/')
+  const pad = '='.repeat((4 - (s.length % 4)) % 4)
+  const bin = atob(s + pad)
+  const out = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i)
+  return out
+}
+
+async function verifyOfflineToken(token, expectedDeviceId) {
+  try {
+    const parts = String(token || '').trim().split('.')
+    if (parts.length !== 3 || parts[0] !== 'LBX1') return false
+    const rawPayload = b64uDecode(parts[1])
+    const sigBytes = b64uDecode(parts[2])
+    const pubBin = atob(DEFAULT_PUBLIC_KEY_B64)
+    const pubBytes = new Uint8Array(pubBin.length)
+    for (let i = 0; i < pubBin.length; i++) pubBytes[i] = pubBin.charCodeAt(i)
+    const pubKey = await crypto.subtle.importKey('raw', pubBytes, { name: 'Ed25519' }, false, ['verify'])
+    const valid = await crypto.subtle.verify({ name: 'Ed25519' }, pubKey, sigBytes, rawPayload)
+    if (!valid) return false
+    const payload = JSON.parse(new TextDecoder().decode(rawPayload))
+    if (!payload || payload.device_id !== expectedDeviceId) return false
+    if (payload.offline_until && Date.parse(payload.offline_until) < Date.now()) return false
+    return true
+  } catch {
+    return false
+  }
+}
+
+async function isDeviceActivated(env, deviceId, licenseToken) {
+  if (!deviceId) return false
+  try {
+    const row = await env.DB.prepare(
+      `SELECT 1 AS ok FROM device_bindings b
+       JOIN licenses l ON l.code = b.code
+       WHERE b.device_id = ? AND l.status = 'active'
+       LIMIT 1`,
+    )
+      .bind(deviceId)
+      .first()
+    if (row && row.ok) return true
+  } catch {}
+  if (licenseToken) {
+    return await verifyOfflineToken(licenseToken, deviceId)
+  }
+  return false
+}
+
+function beijingDayBucket(now = new Date()) {
+  // 按东八区（北京时间）切分自然日，避免早晨 8 点重置造成家长困惑
+  const bj = new Date(now.getTime() + 8 * 3600 * 1000)
+  return bj.toISOString().slice(0, 10)
+}
+
+function getPromoCfg(env) {
+  const enabled = String(env.PROMO_OCR_ENABLED ?? '1').trim() !== '0'
+  const globalLimit = Math.max(1, parseInt(env.PROMO_GLOBAL_LIMIT || '2000', 10) || 2000)
+  const freeLimit = Math.max(1, parseInt(env.PROMO_FREE_LIMIT || '10', 10) || 10)
+  const activatedLimit = Math.max(freeLimit, parseInt(env.PROMO_ACTIVATED_LIMIT || '50', 10) || 50)
+  const dailyLimit = Math.max(1, parseInt(env.PROMO_DAILY_LIMIT || '20', 10) || 20)
+  const rpmLimit = Math.max(1, parseInt(env.PROMO_RPM_LIMIT || '6', 10) || 6)
+  const baseUrl = String(env.PROMO_AI_BASE_URL || '')
+    .trim()
+    .replace(/\/+$/, '')
+    .replace(/\/(chat\/completions|completions|models)$/, '')
+  const apiKey = String(env.PROMO_AI_API_KEY || '').trim()
+  const model = String(env.PROMO_AI_MODEL || '').trim()
+  const configured = Boolean(baseUrl && model)
+  return { enabled, globalLimit, freeLimit, activatedLimit, dailyLimit, rpmLimit, baseUrl, apiKey, model, configured }
+}
+
+async function readPromoQuotaSnapshot(env, deviceId, licenseToken) {
+  const cfg = getPromoCfg(env)
+  const activated = await isDeviceActivated(env, deviceId, licenseToken)
+  const deviceLimit = activated ? cfg.activatedLimit : cfg.freeLimit
+  const todayBucket = beijingDayBucket()
+
+  const gRow = await env.DB.prepare('SELECT used_pages FROM promo_global_quota WHERE id = 1').first()
+  const dRow = deviceId
+    ? await env.DB.prepare('SELECT used_pages, last_day_bucket, day_count FROM promo_device_usage WHERE device_id = ?')
+        .bind(deviceId)
+        .first()
+    : null
+
+  const globalUsed = Number(gRow?.used_pages || 0)
+  const deviceUsed = Number(dRow?.used_pages || 0)
+  const dailyUsed = dRow && dRow.last_day_bucket === todayBucket ? Number(dRow.day_count || 0) : 0
+  const globalRemaining = Math.max(0, cfg.globalLimit - globalUsed)
+  const deviceRemaining = Math.max(0, deviceLimit - deviceUsed)
+  const dailyRemaining = Math.max(0, cfg.dailyLimit - dailyUsed)
+  const effectiveRemaining = Math.min(globalRemaining, deviceRemaining, dailyRemaining)
+
+  let canUse = true
+  let reason = ''
+  if (!cfg.enabled) {
+    canUse = false
+    reason = '官方推广体验通道已暂停，请前往「家长与 API」填入您自己的 API 继续使用。'
+  } else if (!cfg.configured) {
+    canUse = false
+    reason = '官方推广体验通道正在配置模型服务，暂不可用；您可先填入自己的 API 使用。'
+  } else if (globalRemaining <= 0) {
+    canUse = false
+    reason = `推广期全站 ${cfg.globalLimit} 页免费体验额度已全部领完，请前往「家长与 API」填入您自己的 API（2 分钟配好，一学期不到 ¥5）继续无限使用。`
+  } else if (deviceRemaining <= 0) {
+    canUse = false
+    reason = activated
+      ? `本设备已用完推广期累计赠送的 ${cfg.activatedLimit} 页免费识卷额度，请前往「家长与 API」填入您自己的 API 继续无限使用。`
+      : `免费体验版已用完累计赠送的 ${cfg.freeLimit} 页免配置识卷额度；激活内测版可提升至累计 ${cfg.activatedLimit} 页，或直接填写您自己的 API 无限使用。`
+  } else if (dailyRemaining <= 0) {
+    canUse = false
+    reason = `本设备今日免费识别已达上限（${cfg.dailyLimit} 页/天），明日 0 点自动恢复（本机累计仍剩 ${deviceRemaining} 页）；如需立刻继续也可填写您自己的 API。`
+  }
+
+  return {
+    ok: true,
+    enabled: cfg.enabled,
+    configured: cfg.configured,
+    activated,
+    device_used: deviceUsed,
+    device_limit: deviceLimit,
+    device_remaining: deviceRemaining,
+    daily_used: dailyUsed,
+    daily_limit: cfg.dailyLimit,
+    daily_remaining: dailyRemaining,
+    free_limit: cfg.freeLimit,
+    activated_limit: cfg.activatedLimit,
+    global_used: globalUsed,
+    global_limit: cfg.globalLimit,
+    global_remaining: globalRemaining,
+    effective_remaining: canUse ? effectiveRemaining : 0,
+    can_use: canUse,
+    reason,
+  }
+}
+
+async function handleVisionQuota(request, env, url) {
+  const deviceId = String(url.searchParams.get('device_id') || '').trim()
+  const token = String(request.headers.get('X-LearnBox-Token') || url.searchParams.get('token') || '').trim()
+  if (!deviceId || deviceId.length < 6 || deviceId.length > 64) {
+    return jsonResp({ error: '缺少有效的设备标识 device_id' }, 400)
+  }
+  const snap = await readPromoQuotaSnapshot(env, deviceId, token)
+  return jsonResp(snap)
+}
+
+async function refundPromoQuota(env, deviceId, nowIso, dayBucket) {
+  try {
+    await env.DB.prepare(
+      'UPDATE promo_global_quota SET used_pages = CASE WHEN used_pages > 0 THEN used_pages - 1 ELSE 0 END, updated_at = ? WHERE id = 1',
+    )
+      .bind(nowIso)
+      .run()
+    await env.DB.prepare(
+      `UPDATE promo_device_usage
+       SET used_pages = CASE WHEN used_pages > 0 THEN used_pages - 1 ELSE 0 END,
+           day_count = CASE WHEN last_day_bucket = ? AND day_count > 0 THEN day_count - 1 ELSE day_count END
+       WHERE device_id = ?`,
+    )
+      .bind(dayBucket, deviceId)
+      .run()
+  } catch {}
+}
+
+async function handleVisionAnalyze(request, env) {
+  const cfg = getPromoCfg(env)
+  const body = await request.json().catch(() => ({}))
+  const deviceId = String(body.device_id || '').trim()
+  const licenseToken = String(body.license_token || request.headers.get('X-LearnBox-Token') || '').trim()
+  const prompt = String(body.prompt || '')
+  const imageB64 = String(body.image_b64 || '')
+  const maxTokens = Math.min(8192, Math.max(1024, parseInt(body.max_tokens || '8192', 10) || 8192))
+
+  if (!deviceId || !/^LBXD-[0-9A-F]{12,24}$/i.test(deviceId)) {
+    return jsonResp({ error: '无效的设备标识，请升级至最新 LearnBox 客户端后重试。', code: 'INVALID_DEVICE' }, 400)
+  }
+  if (!prompt || prompt.length > 16000 || !imageB64 || imageB64.length > 6_000_000) {
+    return jsonResp({ error: '请求体异常或单页图片过大，请重新拍摄后上传。', code: 'INVALID_PAYLOAD' }, 400)
+  }
+  if (!cfg.enabled) {
+    return jsonResp(
+      { error: '官方推广免费通道已暂停，请前往「家长与 API」填写您自己的 API 继续使用。', code: 'PROMO_DISABLED' },
+      503,
+    )
+  }
+  if (!cfg.configured) {
+    return jsonResp(
+      { error: '官方推广免费通道尚未完成模型密钥配置，请稍后再试或先填写您自己的 API。', code: 'PROMO_UNCONFIGURED' },
+      503,
+    )
+  }
+
+  const activated = await isDeviceActivated(env, deviceId, licenseToken)
+  const deviceLimit = activated ? cfg.activatedLimit : cfg.freeLimit
+  const now = new Date()
+  const nowIso = now.toISOString().replace(/\.\d{3}Z$/, 'Z')
+  const dayBucket = beijingDayBucket(now)
+  const minuteBucket = nowIso.slice(0, 16)
+
+  // 1. 先检查单设备每分钟限流（防脚本并发刷爆自建 GPU）
+  const devRow = await env.DB.prepare(
+    'SELECT used_pages, last_day_bucket, day_count, last_minute_bucket, minute_count FROM promo_device_usage WHERE device_id = ?',
+  )
+    .bind(deviceId)
+    .first()
+  if (devRow && devRow.last_minute_bucket === minuteBucket && Number(devRow.minute_count || 0) >= cfg.rpmLimit) {
+    return jsonResp(
+      { error: `请求过于频繁（单设备每分钟最多识别 ${cfg.rpmLimit} 页），请稍等十几秒后再试。`, code: 'RATE_LIMITED' },
+      429,
+    )
+  }
+
+  // 2. 原子扣减全站 2000 页总天花板
+  const gRes = await env.DB.prepare(
+    'UPDATE promo_global_quota SET used_pages = used_pages + 1, updated_at = ? WHERE id = 1 AND used_pages < ?',
+  )
+    .bind(nowIso, cfg.globalLimit)
+    .run()
+  if (!gRes?.meta?.changes) {
+    const quota = await readPromoQuotaSnapshot(env, deviceId, licenseToken)
+    return jsonResp(
+      {
+        error: `推广期全站 ${cfg.globalLimit} 页免费体验额度已全部领完！请前往「家长与 API」填入您自己的 API（2 分钟配好，一学期不到 ¥5）即可继续无限识卷。`,
+        code: 'GLOBAL_QUOTA_EXCEEDED',
+        quota,
+      },
+      402,
+    )
+  }
+
+  // 3. 原子扣减单设备累计额度（未激活 10 页 / 已激活 50 页）与单日上限（20 页/天）
+  await env.DB.prepare(
+    'INSERT OR IGNORE INTO promo_device_usage (device_id, used_pages, last_day_bucket, day_count, last_minute_bucket, minute_count, last_used_at) VALUES (?, 0, ?, 0, ?, 0, ?)',
+  )
+    .bind(deviceId, dayBucket, minuteBucket, nowIso)
+    .run()
+
+  const dRes = await env.DB.prepare(
+    `UPDATE promo_device_usage
+     SET used_pages = used_pages + 1,
+         last_day_bucket = ?,
+         day_count = CASE WHEN last_day_bucket = ? THEN day_count + 1 ELSE 1 END,
+         last_minute_bucket = ?,
+         minute_count = CASE WHEN last_minute_bucket = ? THEN minute_count + 1 ELSE 1 END,
+         last_used_at = ?
+     WHERE device_id = ?
+       AND used_pages < ?
+       AND (last_day_bucket != ? OR day_count < ?)`,
+  )
+    .bind(dayBucket, dayBucket, minuteBucket, minuteBucket, nowIso, deviceId, deviceLimit, dayBucket, cfg.dailyLimit)
+    .run()
+
+  if (!dRes?.meta?.changes) {
+    // 单设备累计或今日已超限，立刻退还刚预扣的全站 1 页
+    await env.DB.prepare(
+      'UPDATE promo_global_quota SET used_pages = CASE WHEN used_pages > 0 THEN used_pages - 1 ELSE 0 END, updated_at = ? WHERE id = 1',
+    )
+      .bind(nowIso)
+      .run()
+    const quota = await readPromoQuotaSnapshot(env, deviceId, licenseToken)
+    const isDailyHit = quota.device_remaining > 0 && quota.daily_remaining <= 0
+    return jsonResp(
+      {
+        error: isDailyHit
+          ? `本设备今日免费识别已达上限（${cfg.dailyLimit} 页/天），明日 0 点自动恢复（本机累计仍剩 ${quota.device_remaining} 页）；如需立刻继续，可前往「家长与 API」填写您自己的 API。`
+          : activated
+            ? `本设备已用完推广期累计赠送的 ${cfg.activatedLimit} 页免费识卷额度！请前往「家长与 API」填写您自己的 API（2 分钟配好）继续无限使用。`
+            : `未激活体验版已用完累计赠送的 ${cfg.freeLimit} 页免配置识卷额度！激活内测版可提升至累计 ${cfg.activatedLimit} 页，或直接填写您自己的 API 无限使用。`,
+        code: isDailyHit ? 'DAILY_QUOTA_EXCEEDED' : 'DEVICE_QUOTA_EXCEEDED',
+        quota,
+      },
+      isDailyHit ? 429 : 402,
+    )
+  }
+
+  // 4. 转发至作者隐藏在 Cloudflare Secrets 中的 Qwen4 视觉服务（上游失败自动退还额度！）
+  const upstreamHeaders = { 'Content-Type': 'application/json' }
+  if (cfg.apiKey && cfg.apiKey.toLowerCase() !== 'none') {
+    upstreamHeaders.Authorization = `Bearer ${cfg.apiKey}`
+  }
+
+  const basePayload = {
+    model: cfg.model,
+    messages: [
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: prompt },
+          { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${imageB64}` } },
+        ],
+      },
+    ],
+    temperature: 0.15,
+    max_tokens: maxTokens,
+  }
+
+  const attempts = [
+    { ...basePayload, chat_template_kwargs: { enable_thinking: false } },
+    basePayload,
+  ]
+
+  let upstreamData = null
+  let lastErrMsg = '官方体验识别服务暂时繁忙，请稍后重试。'
+  let lastStatus = 502
+
+  for (let i = 0; i < attempts.length; i++) {
+    const ac = new AbortController()
+    const timer = setTimeout(() => ac.abort(), 110_000)
+    try {
+      const resp = await fetch(`${cfg.baseUrl}/chat/completions`, {
+        method: 'POST',
+        headers: upstreamHeaders,
+        body: JSON.stringify(attempts[i]),
+        signal: ac.signal,
+      })
+      clearTimeout(timer)
+      if (!resp.ok) {
+        const errTxt = (await resp.text().catch(() => '')).slice(0, 260)
+        if (i === 0 && (resp.status === 400 || resp.status === 422)) {
+          continue
+        }
+        lastStatus = resp.status >= 500 ? 502 : resp.status
+        lastErrMsg =
+          resp.status === 429
+            ? '官方体验服务器当前并发排队较多，请 15 秒后重试（本次未扣减您的额度）。'
+            : `官方体验识别服务暂时异常（上游 HTTP ${resp.status}，本次未扣减您的额度），请稍后重试或切换自备 API。${errTxt ? '' : ''}`
+        break
+      }
+      upstreamData = await resp.json()
+      break
+    } catch (err) {
+      clearTimeout(timer)
+      const isTimeout = err && (err.name === 'AbortError' || String(err).includes('abort'))
+      lastStatus = isTimeout ? 504 : 502
+      lastErrMsg = isTimeout
+        ? '官方体验模型单页识别超时（本次未扣减您的额度），建议稍后重试或将试卷拆成上下两半重拍。'
+        : '官方体验识别服务器暂时离线或维护中（本次未扣减您的额度），请稍后重试或前往「家长与 API」填入您自己的 API。'
+      break
+    }
+  }
+
+  if (!upstreamData) {
+    await refundPromoQuota(env, deviceId, nowIso, dayBucket)
+    return jsonResp({ error: lastErrMsg, code: 'UPSTREAM_ERROR' }, lastStatus)
+  }
+
+  const ch0 = (upstreamData.choices || [{}])[0] || {}
+  const msg = ch0.message || {}
+  const content = String(msg.content || '')
+  const reasoning = String(msg.reasoning_content || msg.reasoning || '')
+  const finishReason = String(ch0.finish_reason || '')
+
+  if (!content.trim() && !reasoning.trim()) {
+    await refundPromoQuota(env, deviceId, nowIso, dayBucket)
+    return jsonResp(
+      { error: '官方体验模型返回空内容（本次未扣减您的额度），请重试或拆成半页重拍。', code: 'UPSTREAM_EMPTY' },
+      502,
+    )
+  }
+
+  const quota = await readPromoQuotaSnapshot(env, deviceId, licenseToken)
+  return jsonResp({
+    ok: true,
+    content,
+    reasoning,
+    finish_reason: finishReason,
+    quota,
+  })
+}
+
+async function handleAdminPromoStats(request, env) {
+  const auth = request.headers.get('Authorization') || ''
+  if (!env.ADMIN_TOKEN || auth !== `Bearer ${env.ADMIN_TOKEN}`) {
+    return jsonResp({ error: 'Unauthorized' }, 401)
+  }
+  const cfg = getPromoCfg(env)
+  const gRow = await env.DB.prepare('SELECT used_pages, updated_at FROM promo_global_quota WHERE id = 1').first()
+  const devRes = await env.DB.prepare(
+    'SELECT device_id, used_pages, last_used_at FROM promo_device_usage ORDER BY used_pages DESC, last_used_at DESC LIMIT 100',
+  ).all()
+  const devices = devRes.results || []
+  const totalDevicesRow = await env.DB.prepare('SELECT COUNT(*) AS cnt FROM promo_device_usage').first()
+  return jsonResp({
+    ok: true,
+    enabled: cfg.enabled,
+    configured: cfg.configured,
+    global_used: Number(gRow?.used_pages || 0),
+    global_limit: cfg.globalLimit,
+    global_remaining: Math.max(0, cfg.globalLimit - Number(gRow?.used_pages || 0)),
+    free_limit: cfg.freeLimit,
+    activated_limit: cfg.activatedLimit,
+    daily_limit: cfg.dailyLimit,
+    total_devices: Number(totalDevicesRow?.cnt || 0),
+    updated_at: gRow?.updated_at || '',
+    top_devices: devices,
+  })
+}
+
 export default {
   async fetch(request, env) {
     if (request.method === 'OPTIONS') return jsonResp({ ok: true })
@@ -371,6 +775,15 @@ export default {
     }
     if (request.method === 'GET' && url.pathname === '/v1/admin/waitlist') {
       return handleAdminWaitlist(request, env, url)
+    }
+    if (request.method === 'GET' && url.pathname === '/v1/vision/quota') {
+      return handleVisionQuota(request, env, url)
+    }
+    if (request.method === 'POST' && url.pathname === '/v1/vision/analyze') {
+      return handleVisionAnalyze(request, env)
+    }
+    if (request.method === 'GET' && url.pathname === '/v1/admin/promo-stats') {
+      return handleAdminPromoStats(request, env)
     }
     return jsonResp({ error: 'Not Found' }, 404)
   },

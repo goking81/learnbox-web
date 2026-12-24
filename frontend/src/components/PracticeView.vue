@@ -1,8 +1,7 @@
 <script setup>
 import { ref, watch, onMounted } from 'vue'
 import { api } from '../api'
-import { renderMathHtml } from '../utils/mathFmt'
-import QuestionOnionCard from './QuestionOnionCard.vue'
+import ExamQuestionPaper from './ExamQuestionPaper.vue'
 
 const props = defineProps({
   curriculumKey: String,
@@ -111,7 +110,7 @@ onMounted(() => {
       <div>
         <h2 class="text-lg font-bold">上海八上历年真题库（按题型 · 按考点 · 按年份）</h2>
         <p class="text-xs text-[#607268] mt-0.5">
-          云端分页按需切图，彻底取代原先 2.3MB 巨型单页；刷错一键入错题本、一键跳对应考点精讲
+          高仿真上海期末印刷卷面 · 默认纯净无剧透，展开五步剥洋葱自动荧光笔高亮条件 ①②③
         </p>
       </div>
       <span class="text-xs text-[#607268]">共命中 <b class="text-[#1f6f54]">{{ total }}</b> 道真题</span>
@@ -175,46 +174,11 @@ onMounted(() => {
           <span class="text-[#607268] truncate flex-1" :title="q.exam">{{ q.exam }}</span>
         </div>
 
-        <div v-if="q.q_images?.length" class="space-y-1.5">
-          <img
-            v-for="u in q.q_images"
-            :key="u"
-            :src="u"
-            loading="lazy"
-            @click="emit('zoom-img', u)"
-            class="w-full rounded-xl border border-[#e6ece8] bg-white cursor-zoom-in"
-            alt="原卷真题"
-          />
-        </div>
-        <div
-          v-else-if="q.rich?.stem_tagged || q.stem_txt"
-          class="p-3.5 rounded-xl border border-[#e6ece8] bg-[#f9faf9] text-xs md:text-sm text-[#17261f] math-rich"
-          v-html="renderMathHtml(q.rich?.stem_tagged || q.stem_txt)"
-        ></div>
-        <div v-if="q.svg_code" class="py-1" v-html="q.svg_code"></div>
-
-        <QuestionOnionCard
-          v-if="q.rich?.deductions?.length"
-          :rich="q.rich"
-          :answer-txt="q.answer_txt"
+        <ExamQuestionPaper
+          :q="q"
+          @zoom-img="(u) => emit('zoom-img', u)"
           @jump-kp="(k) => emit('jump-kp', k)"
         />
-        <details v-else class="text-xs">
-          <summary class="cursor-pointer text-[#2563eb] font-semibold select-none">查看答案与分步解析</summary>
-          <div class="mt-2 space-y-2">
-            <div v-if="q.answer_safe || q.answer_txt" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 font-semibold math-rich" v-html="'答案：' + renderMathHtml(q.answer_safe || q.answer_txt)"></div>
-            <img
-              v-for="su in q.sol_images"
-              :key="su"
-              :src="su"
-              loading="lazy"
-              @click="emit('zoom-img', su)"
-              class="w-full rounded-lg border border-[#e6ece8] bg-white cursor-zoom-in"
-              alt="解析图"
-            />
-            <div v-if="!q.sol_images.length && q.analysis_txt" class="p-2.5 rounded-lg bg-[#f9faf9] text-[#475569] math-rich" v-html="renderMathHtml(q.analysis_txt)"></div>
-          </div>
-        </details>
 
         <div class="mt-auto pt-2.5 border-t border-[#e6ece8] flex flex-wrap items-center gap-2">
           <button

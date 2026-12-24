@@ -2,11 +2,13 @@
 """图片处理工具：
 1. 手机拍照 EXIF 自动旋正与合理缩放（避免 1200 万像素原图拖慢视觉模型与公网传输）
 2. 沿用并优化原 qcrop.py 逻辑：按解析版蓝色【答案】标题行切分纯题图与解析图
-3. 按相对坐标 (x, y, w, h in 0..1) 裁出单道错题图
+3. 发给视觉模型前在内存叠画 0~100 纵横坐标标尺与轻淡辅助网格（大幅降低多题竖卷坐标漂移）
+4. 按相对坐标裁图 + 像素行投影自动避字防腰斩 + 空白框异常检测
 """
+import io
 from pathlib import Path
-from typing import Optional, Tuple
-from PIL import Image, ImageChops, ImageOps
+from typing import Any, Dict, Optional, Tuple
+from PIL import Image, ImageChops, ImageDraw, ImageFont, ImageOps
 
 
 def normalize_uploaded_photo(src_path: Path, dst_path: Path, max_side: int = 2000) -> Tuple[int, int]:
@@ -22,17 +24,289 @@ def normalize_uploaded_photo(src_path: Path, dst_path: Path, max_side: int = 200
         return im.size
 
 
+def _load_ruler_font(size: int):
+    try:
+        return ImageFont.load_default(size=size)
+    except TypeError:
+        return ImageFont.load_default()
+
+
+def make_ruler_annotated_jpeg(src_path: Path, max_side: int = 1600) -> bytes:
+    """在内存临时副本四周加 0~100 坐标标尺 + 轻淡辅助网格，仅发送给视觉模型定位，不改动磁盘原图。
+
+    坐标系定义：标尺 0 对应内侧试卷图像左上角，100 对应内侧试卷图像右下角。
+    """
+    with Image.open(src_path) as raw:
+        im = ImageOps.exif_transpose(raw).convert("RGB")
+        w, h = im.size
+        if max(w, h) > max_side:
+            scale = max_side / float(max(w, h))
+            w = max(200, int(w * scale))
+            h = max(200, int(h * scale))
+            im = im.resize((w, h), Image.Resampling.LANCZOS)
+
+    pad = 52
+    canvas = Image.new("RGBA", (w + pad * 2, h + pad * 2), (248, 250, 252, 255))
+    canvas.paste(im.convert("RGBA"), (pad, pad))
+
+    overlay = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+    od = ImageDraw.Draw(overlay)
+
+    # 在试卷内部画极淡辅助线：每 10 格红/蓝细线，每 5 格极浅虚线，不遮挡文字但给出清晰参照
+    for pct in range(5, 100, 5):
+        yy = pad + int(round(h * pct / 100.0))
+        if pct % 10 == 0:
+            od.line([(pad, yy), (pad + w, yy)], fill=(220, 38, 38, 52), width=1)
+        else:
+            for xx in range(pad, pad + w, 14):
+                od.line([(xx, yy), (min(pad + w, xx + 6), yy)], fill=(220, 38, 38, 32), width=1)
+
+    for pct in range(10, 100, 10):
+        xx = pad + int(round(w * pct / 100.0))
+        od.line([(xx, pad), (xx, pad + h)], fill=(37, 99, 235, 38), width=1)
+
+    composed = Image.alpha_composite(canvas, overlay).convert("RGB")
+    draw = ImageDraw.Draw(composed)
+    font_big = _load_ruler_font(18)
+    font_sm = _load_ruler_font(12)
+
+    # 内框边框
+    draw.rectangle([pad - 1, pad - 1, pad + w, pad + h], outline=(71, 85, 105), width=1)
+
+    # 左右两侧 Y 刻度（红色：0 ~ 100）
+    for pct in range(0, 101, 5):
+        yy = pad + int(round(h * pct / 100.0))
+        if pct % 10 == 0:
+            draw.line([(pad - 10, yy), (pad, yy)], fill=(185, 28, 28), width=2)
+            draw.line([(pad + w, yy), (pad + w + 10, yy)], fill=(185, 28, 28), width=2)
+            lbl = str(pct)
+            draw.text((4, max(2, yy - 10)), lbl, fill=(185, 28, 28), font=font_big)
+            draw.text((pad + w + 12, max(2, yy - 10)), lbl, fill=(185, 28, 28), font=font_big)
+        else:
+            draw.line([(pad - 6, yy), (pad, yy)], fill=(220, 38, 38), width=1)
+            draw.line([(pad + w, yy), (pad + w + 6, yy)], fill=(220, 38, 38), width=1)
+            draw.text((12, max(2, yy - 6)), str(pct), fill=(220, 38, 38), font=font_sm)
+
+    # 上下两侧 X 刻度（蓝色：0 ~ 100）
+    for pct in range(0, 101, 10):
+        xx = pad + int(round(w * pct / 100.0))
+        draw.line([(xx, pad - 10), (xx, pad)], fill=(29, 78, 216), width=2)
+        draw.line([(xx, pad + h), (xx, pad + h + 10)], fill=(29, 78, 216), width=2)
+        lbl = str(pct)
+        draw.text((max(2, xx - 11), 8), lbl, fill=(29, 78, 216), font=font_big)
+        draw.text((max(2, xx - 11), pad + h + 13), lbl, fill=(29, 78, 216), font=font_big)
+
+    # 角标提示轴向
+    draw.text((4, 8), "Y\\X", fill=(51, 65, 85), font=font_sm)
+
+    buf = io.BytesIO()
+    composed.save(buf, format="JPEG", quality=86, optimize=True)
+    return buf.getvalue()
+
+
+def normalize_ai_box(raw_box: Any = None, raw_box_100: Any = None) -> Dict[str, float]:
+    """统一解析多种视觉模型坐标格式（[x1,y1,x2,y2] 0~100/0~1000/0~1 或 {x,y,w,h}）为标准 {x,y,w,h} ∈ [0,1]。"""
+    x1 = y1 = x2 = y2 = None
+
+    def _to_floats(seq):
+        out = []
+        for v in seq:
+            try:
+                out.append(float(v))
+            except Exception:
+                return None
+        return out if len(out) == 4 else None
+
+    # 1. 优先解析新格式 box_100: [x1, y1, x2, y2] 或 {x1, y1, x2, y2}
+    if raw_box_100 is not None:
+        vals = None
+        if isinstance(raw_box_100, (list, tuple)):
+            vals = _to_floats(raw_box_100)
+        elif isinstance(raw_box_100, dict):
+            if all(k in raw_box_100 for k in ("x1", "y1", "x2", "y2")):
+                vals = _to_floats([raw_box_100["x1"], raw_box_100["y1"], raw_box_100["x2"], raw_box_100["y2"]])
+            elif all(k in raw_box_100 for k in ("x", "y", "w", "h")):
+                vals = _to_floats([raw_box_100["x"], raw_box_100["y"], raw_box_100["x"] + raw_box_100["w"], raw_box_100["y"] + raw_box_100["h"]])
+        if vals:
+            mx = max(vals)
+            scale = 1000.0 if mx > 105.0 else (100.0 if mx > 1.05 else 1.0)
+            a, b, c, d = [v / scale for v in vals]
+            # 容错：若模型把 [x, y, w, h] 填进了 box_100（导致 c<=a 或 d<=b），自动按宽高解释
+            if c <= a:
+                c = a + max(0.08, c)
+            if d <= b:
+                d = b + max(0.05, d)
+            x1, y1, x2, y2 = a, b, c, d
+
+    # 2. 回退解析旧格式 box: {x, y, w, h} 或 [x, y, w, h]
+    if x1 is None and raw_box is not None:
+        if isinstance(raw_box, dict):
+            if all(k in raw_box for k in ("x1", "y1", "x2", "y2")):
+                vals = _to_floats([raw_box["x1"], raw_box["y1"], raw_box["x2"], raw_box["y2"]])
+                if vals:
+                    mx = max(vals)
+                    scale = 1000.0 if mx > 105.0 else (100.0 if mx > 1.05 else 1.0)
+                    x1, y1, x2, y2 = [v / scale for v in vals]
+            else:
+                vals = _to_floats([raw_box.get("x", 0.02), raw_box.get("y", 0.05), raw_box.get("w", 0.96), raw_box.get("h", 0.22)])
+                if vals:
+                    mx = max(vals)
+                    scale = 1000.0 if mx > 105.0 else (100.0 if mx > 1.05 else 1.0)
+                    x1, y1 = vals[0] / scale, vals[1] / scale
+                    x2, y2 = x1 + vals[2] / scale, y1 + vals[3] / scale
+        elif isinstance(raw_box, (list, tuple)):
+            vals = _to_floats(raw_box)
+            if vals:
+                mx = max(vals)
+                scale = 1000.0 if mx > 105.0 else (100.0 if mx > 1.05 else 1.0)
+                a, b, c, d = [v / scale for v in vals]
+                if c > a and d > b and (c > 0.5 or d > 0.5):
+                    x1, y1, x2, y2 = a, b, c, d
+                else:
+                    x1, y1, x2, y2 = a, b, a + c, b + d
+
+    if x1 is None:
+        return {"x": 0.02, "y": 0.05, "w": 0.96, "h": 0.25}
+
+    x1 = max(0.0, min(0.95, x1))
+    y1 = max(0.0, min(0.95, y1))
+    x2 = max(x1 + 0.05, min(1.0, x2))
+    y2 = max(y1 + 0.04, min(1.0, y2))
+    return {
+        "x": round(x1, 4),
+        "y": round(y1, 4),
+        "w": round(x2 - x1, 4),
+        "h": round(y2 - y1, 4),
+    }
+
+
+def snap_and_check_box(src_path: Path, box: Dict[str, float], auto_snap: bool = True) -> Tuple[Dict[str, float], str]:
+    """对 AI 预测框执行像素级避字防腰斩微扩，并检测是否疑似截空（白纸）。
+
+    - 仅在 auto_snap=True 时微扩；用户手动拖框微调后应传 auto_snap=False 严格尊重手动像素。
+    """
+    norm = normalize_ai_box(box)
+    if not src_path.exists():
+        return norm, ""
+
+    with Image.open(src_path) as raw:
+        gray = raw.convert("L")
+        W, H = gray.size
+        if W < 20 or H < 20:
+            return norm, ""
+
+        x1 = int(norm["x"] * W)
+        y1 = int(norm["y"] * H)
+        x2 = int((norm["x"] + norm["w"]) * W)
+        y2 = int((norm["y"] + norm["h"]) * H)
+
+        if auto_snap:
+            # 1. 安全微扩：左右各扩 1%，上下各扩 1.4%，防止紧贴题号/下划线
+            x1 = max(0, x1 - int(0.01 * W))
+            x2 = min(W, x2 + int(0.01 * W))
+            y1 = max(0, y1 - int(0.014 * H))
+            y2 = min(H, y2 + int(0.014 * H))
+
+        x1 = max(0, min(W - 8, x1))
+        x2 = max(x1 + 8, min(W, x2))
+        y1 = max(0, min(H - 8, y1))
+        y2 = max(y1 + 8, min(H, y2))
+
+        # 估计纸面背景亮度（取整页采样 80% 分位，自适应偏黄/阴影拍照图）
+        sample_hist = gray.histogram()
+        total_px = W * H
+        acc = 0
+        bg_lum = 215
+        target_80 = int(total_px * 0.80)
+        for lv, cnt in enumerate(sample_hist):
+            acc += cnt
+            if acc >= target_80:
+                bg_lum = lv
+                break
+        ink_thresh = max(65, min(195, bg_lum - 38))
+
+        bw_strip = gray.crop((x1, 0, x2, H))
+        sw = bw_strip.width
+        raw_bytes = bw_strip.tobytes()
+
+        def row_ink_ratio(r: int) -> float:
+            if r < 0 or r >= H:
+                return 0.0
+            row = raw_bytes[r * sw : (r + 1) * sw]
+            dark = sum(1 for v in row if v < ink_thresh)
+            return dark / float(sw)
+
+        if auto_snap:
+            # 2. 防腰斩上边线：若 y1 附近压在文字笔画上，向上搜索连续纯白行间距（最多上扩 7.5% 页高）
+            top_hit = any(row_ink_ratio(r) >= 0.008 for r in range(y1, min(H, y1 + 4)))
+            if top_hit and y1 > 0:
+                max_up = max(0, y1 - int(0.075 * H))
+                clean_run = 0
+                cur = y1
+                while cur > max_up:
+                    cur -= 1
+                    if row_ink_ratio(cur) < 0.004:
+                        clean_run += 1
+                        if clean_run >= 5:
+                            y1 = max(0, cur)
+                            break
+                    else:
+                        clean_run = 0
+                else:
+                    y1 = max_up
+
+            # 3. 防腰斩下边线：若 y2 附近压在文字/几何图笔画上，向下搜索白行（最多下扩 5.5% 页高）
+            bot_hit = any(row_ink_ratio(r) >= 0.008 for r in range(max(0, y2 - 4), min(H, y2)))
+            if bot_hit and y2 < H:
+                max_dn = min(H, y2 + int(0.055 * H))
+                clean_run = 0
+                cur = y2
+                while cur < max_dn:
+                    if row_ink_ratio(cur) < 0.004:
+                        clean_run += 1
+                        if clean_run >= 5:
+                            y2 = min(H, cur)
+                            break
+                    else:
+                        clean_run = 0
+                    cur += 1
+                else:
+                    y2 = max_dn
+
+        # 4. 空白图 / 异常框检测
+        crop_im = gray.crop((x1, y1, x2, y2))
+        c_bytes = crop_im.tobytes()
+        dark_total = sum(1 for v in c_bytes if v < ink_thresh)
+        ink_ratio = dark_total / float(max(1, len(c_bytes)))
+
+        snapped = {
+            "x": round(x1 / float(W), 4),
+            "y": round(y1 / float(H), 4),
+            "w": round((x2 - x1) / float(W), 4),
+            "h": round((y2 - y1) / float(H), 4),
+        }
+
+        warning = ""
+        if ink_ratio < 0.0032:
+            warning = "裁图区域几乎为空白（疑似定位偏移），请点「✂️ 框选微调」手动框出原题"
+        elif snapped["h"] > 0.72:
+            warning = "裁图高度超过整页 72%，建议点「✂️ 框选微调」精简为单题区域"
+        elif snapped["h"] < 0.035 or snapped["w"] < 0.12:
+            warning = "裁图区域过窄，建议点「✂️ 框选微调」确认是否包含完整题干"
+
+        return snapped, warning
+
+
 def crop_box_normalized(src_path: Path, dst_path: Path, box: dict) -> Tuple[int, int]:
     """按归一化坐标 (x, y, w, h ∈ [0, 1]) 从原卷图中裁出单题图。"""
+    norm = normalize_ai_box(box)
     with Image.open(src_path) as im:
         im = im.convert("RGB")
         W, H = im.size
-        x = max(0, min(W - 4, int(float(box.get("x", 0)) * W)))
-        y = max(0, min(H - 4, int(float(box.get("y", 0)) * H)))
-        bw = max(0.02, float(box.get("w", 1.0)))
-        bh = max(0.02, float(box.get("h", 0.25)))
-        x2 = max(x + 4, min(W, int((float(box.get("x", 0)) + bw) * W)))
-        y2 = max(y + 4, min(H, int((float(box.get("y", 0)) + bh) * H)))
+        x = max(0, min(W - 4, int(norm["x"] * W)))
+        y = max(0, min(H - 4, int(norm["y"] * H)))
+        x2 = max(x + 4, min(W, int((norm["x"] + norm["w"]) * W)))
+        y2 = max(y + 4, min(H, int((norm["y"] + norm["h"]) * H)))
         dst_path.parent.mkdir(parents=True, exist_ok=True)
         out = im.crop((x, y, x2, y2))
         out.save(dst_path, "JPEG", quality=88, optimize=True)

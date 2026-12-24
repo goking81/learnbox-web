@@ -33,10 +33,10 @@ from config import (
 # Ed25519 公钥（Base64 Raw 32 bytes；安全公开，仅用于离线验签，私钥严格留在 secrets/ 与 Worker Secret）
 DEFAULT_PUBLIC_KEY_B64 = "qTb8o6wIzzAowV51U+XkJO0WNFifXT5oXU/yxSl03GU="
 
-# 免费体验版开放额度（与线上官网体验一致，未激活时优雅门控）
+# 免费体验版开放额度（与线上官网体验一致，未激活时优雅门控；配合官方推广 10 页免配置体验）
 FREE_KPS = {"21.5", "22.1", "20.7", "22.8"}
 FREE_MODEL_LIMIT = 2
-FREE_MISTAKE_LIMIT = 3
+FREE_MISTAKE_LIMIT = 10
 
 
 def _b64u_decode(s: str) -> bytes:
@@ -61,6 +61,17 @@ def _parse_iso(ts: str) -> datetime:
 def _get_public_key() -> Ed25519PublicKey:
     b64 = os.environ.get("LEARNBOX_PUBKEY_B64", DEFAULT_PUBLIC_KEY_B64).strip()
     return Ed25519PublicKey.from_public_bytes(base64.b64decode(b64))
+
+
+def get_saved_license_token() -> str:
+    """读取本机已保存的 Ed25519 签名凭证原文（用于向官方体验网关证明已激活身份以解锁 50 页额度）。"""
+    if not LICENSE_FILE.exists():
+        return ""
+    try:
+        saved = json.loads(LICENSE_FILE.read_text(encoding="utf-8"))
+        return str(saved.get("token") or "").strip()
+    except Exception:
+        return ""
 
 
 def get_device_id() -> str:

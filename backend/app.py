@@ -3,10 +3,12 @@
 import io
 import json
 import os
+import random
 import re
 import shutil
 import socket
 import sqlite3
+import time
 import uuid
 import zipfile
 from datetime import datetime, timedelta
@@ -27,6 +29,7 @@ from config import (
     DEFAULT_FORBIDDEN_RULES,
     FRONTEND_DIST_DIR,
     IS_FROZEN,
+    LICENSE_SERVER_URL,
     MASTER_KEY_FILE,
     PACK_STATE_FILE,
     PACKS_DIR,
@@ -37,18 +40,34 @@ from config import (
 )
 from crypto import decrypt_secret, encrypt_secret, mask_secret
 from db import db_session, init_db, now_iso
-from image_ops import crop_box_normalized, normalize_uploaded_photo, split_question_and_answer
+from image_ops import (
+    crop_box_normalized,
+    normalize_ai_box,
+    normalize_uploaded_photo,
+    snap_and_check_box,
+    split_question_and_answer,
+)
 from license_mgr import (
     activate_license,
     can_upload_mistake,
     deactivate_license,
+    get_device_id,
     get_license_status,
     get_pack_key,
+    get_saved_license_token,
     is_kp_unlocked,
     is_model_unlocked,
     try_silent_renew,
 )
-from llm_client import _normalize_base_url, analyze_exam_image, check_guard, fetch_models, test_connection
+from llm_client import (
+    _normalize_base_url,
+    analyze_exam_image,
+    analyze_exam_image_via_promo,
+    check_guard,
+    fetch_models,
+    fetch_promo_quota,
+    test_connection,
+)
 from math_engine import SUPPORTED_ALGEBRA_KPS, generate_practice_question
 from pack_crypto import decrypt_field
 from pack_manager import (
@@ -233,8 +252,10 @@ def get_bootstrap(student_id: Optional[int] = None):
                 chapters_map[ch]["read_count"] += 1
             chapters_map[ch]["kps"].append(k)
 
-        ai = conn.execute("SELECT base_url, vision_model, text_model, last_test_ok, guard_enabled FROM ai_configs WHERE family_id=?", (fam["id"],)).fetchone()
-        ai_ready = bool(ai and ai["base_url"] and (ai["vision_model"] or ai["text_model"]))
+        ai = conn.execute("SELECT provider, base_url, vision_model, text_model, last_test_ok, guard_enabled FROM ai_configs WHERE family_id=?", (fam["id"],)).fetchone()
+        byok_ready = bool(ai and ai["base_url"] and (ai["vision_model"] or ai["text_model"]))
+        ai_mode = "official_promo" if (not ai or ai["provider"] == "official_promo" or not byok_ready) else "byok"
+        ai_ready = True  # 新用户零配置默认直走官方推广免配置通道；配好自备 API 后可随时切换
 
         lic = get_license_status()
         for ch_obj in chapters_map.values():
@@ -262,7 +283,9 @@ def get_bootstrap(student_id: Optional[int] = None):
             "chapters": list(chapters_map.values()),
             "ai_status": {
                 "configured": ai_ready,
-                "last_test_ok": bool(ai["last_test_ok"]) if ai else False,
+                "mode": ai_mode,
+                "byok_configured": byok_ready,
+                "last_test_ok": True if ai_mode == "official_promo" else (bool(ai["last_test_ok"]) if ai else False),
                 "guard_enabled": bool(ai["guard_enabled"]) if ai else True,
             },
         }
@@ -288,10 +311,32 @@ def list_knowledge(curriculum_key: str = "sh-hujiao-8a", student_id: int = 1):
                 (student_id,),
             ).fetchall()
         }
+        # 顺带统计各考点真实错题数与待通关数，打通「知识点精讲 ↔ 错题攻克」联动
+        m_rows = conn.execute(
+            "SELECT id, kp, same_method_json FROM mistakes WHERE student_id=?",
+            (student_id,),
+        ).fetchall()
+        att_rows = conn.execute(
+            "SELECT mistake_id, target_id, result FROM attempts WHERE student_id=? AND target_type='mistake_check'",
+            (student_id,),
+        ).fetchall()
+        chk_map = {(a["mistake_id"], a["target_id"]): a["result"] for a in att_rows}
+        kp_mis_total: Dict[str, int] = {}
+        kp_mis_pending: Dict[str, int] = {}
+        for mr in m_rows:
+            sm = json.loads(mr["same_method_json"] or "[]")
+            oks = sum(1 for qid in sm if chk_map.get((mr["id"], qid)) == "ok")
+            passed = bool(sm) and oks >= len(sm)
+            kp_mis_total[mr["kp"]] = kp_mis_total.get(mr["kp"], 0) + 1
+            if not passed:
+                kp_mis_pending[mr["kp"]] = kp_mis_pending.get(mr["kp"], 0) + 1
+
         lic = get_license_status()
         for r in rows:
             r["is_read"] = r["kp"] in reads
             r["locked"] = not is_kp_unlocked(r["kp"], lic)
+            r["mistake_total"] = kp_mis_total.get(r["kp"], 0)
+            r["mistake_pending"] = kp_mis_pending.get(r["kp"], 0)
         return {"items": rows, "license": lic}
 
 
@@ -346,11 +391,146 @@ def get_knowledge_detail(kp: str, curriculum_key: str = "sh-hujiao-8a", student_
         d = dict(row)
         for field in ("theory", "formulas", "pitfalls", "exam_freq", "ask_style", "solve_order", "mindset", "raw_fill"):
             d[field] = decrypt_field(d.get(field) or "", pack_key)
+        # 统计本考点真实错题数，供精讲页一键直达「错题攻克」对应考点
+        m_rows = conn.execute(
+            "SELECT id, same_method_json FROM mistakes WHERE student_id=? AND kp=?",
+            (student_id, kp),
+        ).fetchall()
+        att_rows = conn.execute(
+            "SELECT mistake_id, target_id, result FROM attempts WHERE student_id=? AND target_type='mistake_check'",
+            (student_id,),
+        ).fetchall()
+        chk_map = {(a["mistake_id"], a["target_id"]): a["result"] for a in att_rows}
+        m_pending = 0
+        for mr in m_rows:
+            sm = json.loads(mr["same_method_json"] or "[]")
+            oks = sum(1 for qid in sm if chk_map.get((mr["id"], qid)) == "ok")
+            if not (sm and oks >= len(sm)):
+                m_pending += 1
         d["locked"] = False
         d["is_read"] = is_read
         d["examples"] = qs
+        d["mistake_total"] = len(m_rows)
+        d["mistake_pending"] = m_pending
         d["can_generate_more"] = kp in SUPPORTED_ALGEBRA_KPS
         return d
+
+
+# ---------------- 2.5 期末真卷手绘热力地图（实时聚合孩子真实错题 + 完整精讲） ----------------
+@app.get("/api/exam-map")
+def get_exam_map(student_id: int = 1):
+    """按考点实时聚合当前孩子的真实错题、通关进度与完整 8 块精讲，驱动手绘真卷热力地图与右侧原地抽屉。"""
+    lic = get_license_status()
+    with db_session() as conn:
+        stu = conn.execute("SELECT * FROM students WHERE id=?", (student_id,)).fetchone()
+        if not stu:
+            raise HTTPException(404, "学生档案不存在")
+        ck = stu["curriculum_key"]
+        pack_key = get_pack_key(ck) if lic["activated"] else None
+
+        read_kps = {
+            r["target_id"]
+            for r in conn.execute(
+                "SELECT target_id FROM attempts WHERE student_id=? AND target_type='kp_read' AND result='read'",
+                (student_id,),
+            ).fetchall()
+        }
+        att_rows = conn.execute(
+            "SELECT mistake_id, target_id, result FROM attempts WHERE student_id=? AND target_type='mistake_check'",
+            (student_id,),
+        ).fetchall()
+        chk_map = {(a["mistake_id"], a["target_id"]): a["result"] for a in att_rows}
+
+        mis_rows = conn.execute(
+            """SELECT id, exam_id, qno, kp, kaofa, img_url, stem_txt,
+                      student_ans, correct_ans, wrong_txt, why_txt,
+                      same_method_json, created_at
+               FROM mistakes WHERE student_id=? ORDER BY created_at DESC, id DESC""",
+            (student_id,),
+        ).fetchall()
+
+        mis_by_kp: Dict[str, List[Dict[str, Any]]] = {}
+        total_mistakes = 0
+        pending_mistakes = 0
+        passed_mistakes = 0
+        for r in mis_rows:
+            total_mistakes += 1
+            sm = json.loads(r["same_method_json"] or "[]")
+            done_cnt = sum(1 for qid in sm if chk_map.get((r["id"], qid)))
+            ok_cnt = sum(1 for qid in sm if chk_map.get((r["id"], qid)) == "ok")
+            st = "pass" if (sm and ok_cnt >= len(sm)) else ("doing" if done_cnt > 0 else "new")
+            if st == "pass":
+                passed_mistakes += 1
+            else:
+                pending_mistakes += 1
+            mis_by_kp.setdefault(r["kp"], []).append({
+                "id": r["id"],
+                "exam_id": r["exam_id"],
+                "qno": r["qno"],
+                "kp": r["kp"],
+                "kaofa": r["kaofa"] or "",
+                "img_url": r["img_url"] or "",
+                "stem_txt": r["stem_txt"] or "",
+                "student_ans": r["student_ans"] or "",
+                "correct_ans": r["correct_ans"] or "",
+                "wrong_txt": r["wrong_txt"] or "",
+                "why_txt": r["why_txt"] or "",
+                "created_at": r["created_at"] or "",
+                "status": st,
+                "done_count": done_cnt,
+                "ok_count": ok_cnt,
+                "total_checks": len(sm),
+            })
+
+        kp_rows = conn.execute(
+            "SELECT * FROM knowledge_points WHERE curriculum_key=? AND subject='数学' ORDER BY sort_order",
+            (ck,),
+        ).fetchall()
+        by_kp: Dict[str, Dict[str, Any]] = {}
+        for kr in kp_rows:
+            kp_code = kr["kp"]
+            unlocked = is_kp_unlocked(kp_code, lic)
+            items = mis_by_kp.get(kp_code, [])
+            p_cnt = sum(1 for x in items if x["status"] != "pass")
+            d_cnt = sum(1 for x in items if x["status"] == "doing")
+            ok_cnt = sum(1 for x in items if x["status"] == "pass")
+            kp_detail: Dict[str, Any] = {
+                "kp": kp_code,
+                "chapter": kr["chapter"],
+                "name": kr["name"],
+                "level": kr["level"],
+                "covers": kr["covers"],
+                "one_liner": kr["one_liner"] or "",
+                "locked": not unlocked,
+                "is_read": kp_code in read_kps,
+            }
+            if unlocked:
+                for field in ("theory", "formulas", "pitfalls", "solve_order", "mindset"):
+                    kp_detail[field] = decrypt_field(kr[field] or "", pack_key)
+            by_kp[kp_code] = {
+                "total": len(items),
+                "pending": p_cnt,
+                "doing": d_cnt,
+                "passed": ok_cnt,
+                "is_read": kp_code in read_kps,
+                "locked": not unlocked,
+                "mistakes": items,
+                "kp_detail": kp_detail,
+            }
+
+        return {
+            "ok": True,
+            "curriculum_key": ck,
+            "has_mistakes": total_mistakes > 0,
+            "summary": {
+                "total_mistakes": total_mistakes,
+                "pending_mistakes": pending_mistakes,
+                "passed_mistakes": passed_mistakes,
+                "weak_kp_count": sum(1 for v in by_kp.values() if v["pending"] > 0),
+                "passed_kp_count": sum(1 for v in by_kp.values() if v["total"] > 0 and v["pending"] == 0),
+            },
+            "by_kp": by_kp,
+        }
 
 
 # ---------------- 3. 压轴 17 模型 + 51 题详解 + SVG 图解 ----------------
@@ -671,6 +851,43 @@ def list_mistakes(student_id: int = 1):
             ).fetchall()
         }
 
+        # 建立试卷 -> 原上传整页图索引（支持事后重裁原图，同时平滑兼容旧版已入库错题）
+        upload_rows = conn.execute(
+            "SELECT id, exam_date, exam_title, files_json FROM uploads WHERE student_id=? ORDER BY created_at DESC",
+            (student_id,),
+        ).fetchall()
+        pages_by_exam_id: Dict[str, List[Dict[str, Any]]] = {}
+        pages_by_date: Dict[str, List[Dict[str, Any]]] = {}
+        pages_by_relpath: Dict[str, List[Dict[str, Any]]] = {}
+        for ur in upload_rows:
+            ufiles = []
+            for uf in json.loads(ur["files_json"] or "[]"):
+                rel = str(uf.get("path") or "").strip()
+                if rel and (DATA_DIR / rel).exists():
+                    ufiles.append({
+                        "page": int(uf.get("page") or len(ufiles) + 1),
+                        "path": rel,
+                        "url": uf.get("url") or f"/api/media/data/{rel}",
+                        "w": int(uf.get("w") or 0),
+                        "h": int(uf.get("h") or 0),
+                    })
+            if not ufiles:
+                continue
+            eid_guess = f"{ur['exam_date']}_{ur['exam_title']}"
+            if eid_guess not in pages_by_exam_id:
+                pages_by_exam_id[eid_guess] = ufiles
+            if ur["exam_date"] not in pages_by_date:
+                pages_by_date[ur["exam_date"]] = ufiles
+            else:
+                # 合并同一天多批上传的原卷页（去重）
+                seen = {x["path"] for x in pages_by_date[ur["exam_date"]]}
+                for uf in ufiles:
+                    if uf["path"] not in seen:
+                        pages_by_date[ur["exam_date"]].append(uf)
+                        seen.add(uf["path"])
+            for uf in ufiles:
+                pages_by_relpath[uf["path"]] = ufiles
+
         out_mistakes = []
         for m in mis_rows:
             sm_ids = json.loads(m.pop("same_method_json") or "[]")
@@ -701,6 +918,26 @@ def list_mistakes(student_id: int = 1):
                 m["rich"] = parsed_rich if (isinstance(parsed_rich, dict) and parsed_rich.get("deductions")) else None
             except Exception:
                 m["rich"] = None
+            raw_box = m.pop("crop_box_json", "") or ""
+            try:
+                m["crop_box"] = normalize_ai_box(json.loads(raw_box)) if raw_box else {"x": 0.02, "y": 0.05, "w": 0.96, "h": 0.25}
+            except Exception:
+                m["crop_box"] = {"x": 0.02, "y": 0.05, "w": 0.96, "h": 0.25}
+            src_rel = str(m.get("source_page_path") or "").strip()
+            has_src_file = bool(src_rel and (DATA_DIR / src_rel).exists())
+            m["source_page_url"] = f"/api/media/data/{src_rel}" if has_src_file else ""
+            # 关联所属上传批次的全部整页原图（即使历史错题未保存 source_page_path，也可按试卷/日期找回重裁）
+            if has_src_file and src_rel in pages_by_relpath:
+                src_pages = pages_by_relpath[src_rel]
+            elif has_src_file:
+                src_pages = [{"page": 1, "path": src_rel, "url": m["source_page_url"], "w": 0, "h": 0}]
+            elif not m.get("source_qid"):
+                src_pages = pages_by_exam_id.get(m["exam_id"]) or pages_by_date.get(m["created_at"]) or []
+            else:
+                src_pages = []
+            m["source_pages"] = src_pages
+            m["can_recrop"] = bool(src_pages)
+            m["has_figure"] = bool(m.get("has_figure", 0))
             m["teach"] = bool(m["teach"])
             m["guard_passed"] = bool(m["guard_passed"])
             m["checks"] = checks
@@ -831,6 +1068,136 @@ def add_mistake_from_question(body: QuickAddMistakeIn):
     return {"ok": True, "id": mid}
 
 
+class UpdateMistakeIn(BaseModel):
+    qno: Optional[str] = None
+    kp: Optional[str] = None
+    stem_txt: Optional[str] = None
+    has_figure: Optional[bool] = None
+    kaofa: Optional[str] = None
+    student_ans: Optional[str] = None
+    correct_ans: Optional[str] = None
+    wrong_txt: Optional[str] = None
+    why_txt: Optional[str] = None
+    fix_txt: Optional[str] = None
+    steps: Optional[List[str]] = None
+    teach: Optional[bool] = None
+    rematch_checks: bool = False
+
+
+@app.put("/api/mistakes/{mistake_id}")
+def update_mistake(mistake_id: str, body: UpdateMistakeIn):
+    """编辑已入库错题的题干、考点、答案、诊断与解题步骤（自动复核八上超纲护栏）。"""
+    with db_session() as conn:
+        row = conn.execute("SELECT * FROM mistakes WHERE id=?", (mistake_id,)).fetchone()
+        if not row:
+            raise HTTPException(404, "错题卡不存在")
+        stu = conn.execute("SELECT * FROM students WHERE id=?", (row["student_id"],)).fetchone()
+        ai = conn.execute("SELECT guard_enabled FROM ai_configs LIMIT 1").fetchone()
+        rules = json.loads(stu["forbidden_rules_json"] or "[]") if (stu and ai and ai["guard_enabled"]) else []
+
+        qno = body.qno if body.qno is not None else row["qno"]
+        kp = body.kp.strip() if body.kp is not None else row["kp"]
+        stem_txt = body.stem_txt if body.stem_txt is not None else row["stem_txt"]
+        has_figure = (1 if body.has_figure else 0) if body.has_figure is not None else int(row["has_figure"] or 0)
+        kaofa = body.kaofa if body.kaofa is not None else row["kaofa"]
+        student_ans = body.student_ans if body.student_ans is not None else row["student_ans"]
+        correct_ans = body.correct_ans if body.correct_ans is not None else row["correct_ans"]
+        wrong_txt = body.wrong_txt if body.wrong_txt is not None else row["wrong_txt"]
+        why_txt = body.why_txt if body.why_txt is not None else row["why_txt"]
+        fix_txt = body.fix_txt if body.fix_txt is not None else row["fix_txt"]
+        steps = body.steps if body.steps is not None else json.loads(row["steps_json"] or "[]")
+        teach = (1 if body.teach else 0) if body.teach is not None else int(row["teach"] or 0)
+
+        ok_guard, hits = check_guard([wrong_txt, why_txt, fix_txt] + list(steps or []), rules)
+
+        sm_json = row["same_method_json"]
+        if body.rematch_checks or (body.kp is not None and kp and kp != row["kp"]):
+            lic = get_license_status()
+            pack_key = get_pack_key((stu["curriculum_key"] if stu else "") or "sh-hujiao-8a") if lic["activated"] else None
+            kw = json.loads(row["kaofa_kw_json"] or "[]")
+            sm_ids = _pick_same_method_qids(conn, kp, exclude_qid=row["source_qid"] or "", kaofa_kw=kw, pack_key=pack_key, limit=3)
+            sm_json = json.dumps(sm_ids, ensure_ascii=False)
+
+        conn.execute(
+            """UPDATE mistakes
+               SET qno=?, kp=?, stem_txt=?, has_figure=?, kaofa=?, student_ans=?, correct_ans=?,
+                   wrong_txt=?, why_txt=?, fix_txt=?, steps_json=?, teach=?,
+                   guard_passed=?, guard_hits_json=?, same_method_json=?
+               WHERE id=?""",
+            (
+                qno, kp, stem_txt, has_figure, kaofa, student_ans, correct_ans,
+                wrong_txt, why_txt, fix_txt, json.dumps(steps, ensure_ascii=False), teach,
+                1 if ok_guard else 0, json.dumps(hits, ensure_ascii=False), sm_json,
+                mistake_id,
+            ),
+        )
+    return {"ok": True, "id": mistake_id, "guard_passed": ok_guard, "guard_hits": hits}
+
+
+class RecropMistakeIn(BaseModel):
+    box: Dict[str, float]
+    source_page_path: Optional[str] = None
+
+
+@app.post("/api/mistakes/{mistake_id}/recrop")
+def recrop_mistake(mistake_id: str, body: RecropMistakeIn):
+    """按用户手拖坐标重新从原卷大图裁切单题图（不重新消耗 AI API 费用）。"""
+    with db_session() as conn:
+        row = conn.execute("SELECT * FROM mistakes WHERE id=?", (mistake_id,)).fetchone()
+        if not row:
+            raise HTTPException(404, "错题卡不存在")
+        rel = (body.source_page_path or row["source_page_path"] or "").strip().replace("\\", "/")
+        if not rel:
+            raise HTTPException(400, "该错题缺少原卷页路径，请先选择对应的整页原卷图")
+        base_resolved = DATA_DIR.resolve()
+        src_img = (DATA_DIR / rel).resolve()
+        try:
+            src_img.relative_to(base_resolved)
+        except ValueError:
+            raise HTTPException(400, "非法文件路径")
+        if not src_img.is_file():
+            raise HTTPException(404, "原卷照片文件不存在，可能已被手动清理")
+
+        norm_box = normalize_ai_box(body.box)
+        crop_dst = CROPPED_DIR / f"{mistake_id}.jpg"
+        crop_box_normalized(src_img, crop_dst, norm_box)
+        img_url = f"/api/media/data/cropped/{mistake_id}.jpg?v={int(time.time() * 1000)}"
+        conn.execute(
+            "UPDATE mistakes SET img_url=?, source_page_path=?, crop_box_json=? WHERE id=?",
+            (img_url, rel, json.dumps(norm_box, ensure_ascii=False), mistake_id),
+        )
+    return {
+        "ok": True,
+        "id": mistake_id,
+        "img_url": img_url,
+        "crop_box": norm_box,
+        "source_page_path": rel,
+        "source_page_url": f"/api/media/data/{rel}",
+    }
+
+
+@app.delete("/api/mistakes/{mistake_id}")
+def delete_mistake(mistake_id: str):
+    """删除误识别/重复拆分的错题卡及对应裁剪图，若所属试卷已空则自动清理空试卷头。"""
+    with db_session() as conn:
+        row = conn.execute("SELECT id, exam_id FROM mistakes WHERE id=?", (mistake_id,)).fetchone()
+        if not row:
+            raise HTTPException(404, "错题卡不存在")
+        exam_id = row["exam_id"]
+        conn.execute("DELETE FROM attempts WHERE target_type='mistake_check' AND mistake_id=?", (mistake_id,))
+        conn.execute("DELETE FROM mistakes WHERE id=?", (mistake_id,))
+        rem = conn.execute("SELECT COUNT(*) AS cnt FROM mistakes WHERE exam_id=?", (exam_id,)).fetchone()["cnt"]
+        if rem == 0:
+            conn.execute("DELETE FROM exams WHERE id=?", (exam_id,))
+    crop_file = CROPPED_DIR / f"{mistake_id}.jpg"
+    try:
+        if crop_file.is_file():
+            crop_file.unlink()
+    except Exception:
+        pass
+    return {"ok": True, "deleted_id": mistake_id}
+
+
 # ---------------- 7. 家长中心：BYOK 自备 AI 接口与双孩档案 ----------------
 @app.get("/api/settings/ai")
 def get_ai_settings():
@@ -839,8 +1206,12 @@ def get_ai_settings():
         if not row:
             return {}
         plain = decrypt_secret(row["api_key_enc"]) if row["api_key_enc"] else ""
+        byok_ready = bool(row["base_url"] and (row["vision_model"] or row["text_model"]))
+        active_mode = "official_promo" if (row["provider"] == "official_promo" or not byok_ready) else "byok"
         return {
             "provider": row["provider"],
+            "mode": active_mode,
+            "byok_configured": byok_ready,
             "base_url": row["base_url"],
             "api_key_masked": mask_secret(plain),
             "has_api_key": bool(plain),
@@ -851,6 +1222,12 @@ def get_ai_settings():
             "last_test_ok": bool(row["last_test_ok"]),
             "last_test_msg": row["last_test_msg"] or "",
         }
+
+
+@app.get("/api/settings/ai/promo-quota")
+async def get_promo_quota():
+    """查询本设备在官方推广免费识卷通道的实时剩余页数（未激活 10 页 / 已激活 50 页 / 全站 500 页）。"""
+    return await fetch_promo_quota(LICENSE_SERVER_URL, get_device_id(), get_saved_license_token())
 
 
 class AiConfigIn(BaseModel):
@@ -1096,6 +1473,8 @@ async def analyze_upload(upload_id: str, page: Optional[int] = Query(None, ge=1)
     base_url = ai["base_url"] or ""
     api_key = decrypt_secret(ai["api_key_enc"]) if ai["api_key_enc"] else ""
     vmodel = ai["vision_model"] or ai["text_model"] or ""
+    byok_ready = bool(base_url and vmodel)
+    use_promo = (ai["provider"] == "official_promo") or not byok_ready
     rules = json.loads(stu["forbidden_rules_json"] or "[]") if ai["guard_enabled"] else []
     files = json.loads(up["files_json"] or "[]")
     existing_items = json.loads(up["detected_json"] or "[]") if page is not None else []
@@ -1108,19 +1487,35 @@ async def analyze_upload(upload_id: str, page: Optional[int] = Query(None, ge=1)
     page_errors: List[Dict[str, Any]] = []
     page_warnings: List[Dict[str, Any]] = []
     rec_title = up["exam_title"]
+    latest_promo_quota: Optional[Dict[str, Any]] = None
+    did = get_device_id() if use_promo else ""
+    lic_tok = get_saved_license_token() if use_promo else ""
 
     for f in target_files:
         p = DATA_DIR / f["path"]
         try:
-            res = await analyze_exam_image(
-                base_url=base_url,
-                api_key=api_key,
-                vision_model=vmodel,
-                image_path=p,
-                kp_catalog=kp_rows,
-                forbidden_rules=rules,
-                grade_label=f"{stu['region']}{stu['textbook']}{stu['grade_term']}数学",
-            )
+            if use_promo:
+                res = await analyze_exam_image_via_promo(
+                    server_url=LICENSE_SERVER_URL,
+                    device_id=did,
+                    license_token=lic_tok,
+                    image_path=p,
+                    kp_catalog=kp_rows,
+                    forbidden_rules=rules,
+                    grade_label=f"{stu['region']}{stu['textbook']}{stu['grade_term']}数学",
+                )
+                if isinstance(res.get("promo_quota"), dict):
+                    latest_promo_quota = res["promo_quota"]
+            else:
+                res = await analyze_exam_image(
+                    base_url=base_url,
+                    api_key=api_key,
+                    vision_model=vmodel,
+                    image_path=p,
+                    kp_catalog=kp_rows,
+                    forbidden_rules=rules,
+                    grade_label=f"{stu['region']}{stu['textbook']}{stu['grade_term']}数学",
+                )
             if not rec_title and res.get("exam_title"):
                 rec_title = str(res["exam_title"]).strip()
             if res.get("warning"):
@@ -1157,6 +1552,8 @@ async def analyze_upload(upload_id: str, page: Optional[int] = Query(None, ge=1)
         "items": merged_items,
         "page_errors": page_errors,
         "page_warnings": page_warnings,
+        "ai_mode": "official_promo" if use_promo else "byok",
+        "promo_quota": latest_promo_quota,
     }
 
 
@@ -1165,6 +1562,8 @@ class ConfirmItem(BaseModel):
     page_path: str
     qno: str
     kp: str = "19.1"
+    stem_txt: str = ""
+    has_figure: bool = False
     kaofa: str = ""
     kaofa_kw: List[str] = []
     student_ans: str = ""
@@ -1174,6 +1573,7 @@ class ConfirmItem(BaseModel):
     fix_txt: str = ""
     steps: List[str] = []
     teach: bool = True
+    user_adjusted: bool = False
     box: Dict[str, float] = {"x": 0.02, "y": 0.05, "w": 0.96, "h": 0.3}
 
 
@@ -1208,8 +1608,11 @@ def confirm_upload(upload_id: str, body: ConfirmUploadIn):
             src_img = DATA_DIR / it.page_path
             crop_dst = CROPPED_DIR / f"{mid}.jpg"
             img_url = ""
+            final_box = normalize_ai_box(it.box)
             if src_img.exists():
-                crop_box_normalized(src_img, crop_dst, it.box)
+                if not it.user_adjusted:
+                    final_box, _ = snap_and_check_box(src_img, final_box, auto_snap=False)
+                crop_box_normalized(src_img, crop_dst, final_box)
                 img_url = f"/api/media/data/cropped/{mid}.jpg"
 
             # 按考点 + 关键词自动从真题库挑 2~3 道同考法题（含激活解密关键词加权与同章兜底）
@@ -1222,13 +1625,16 @@ def confirm_upload(upload_id: str, body: ConfirmUploadIn):
             )
             conn.execute(
                 """INSERT INTO mistakes
-                (id, student_id, exam_id, subject, qno, kp, kaofa, kaofa_kw_json, img_url,
+                (id, student_id, exam_id, subject, qno, kp, stem_txt, has_figure,
+                 kaofa, kaofa_kw_json, img_url, source_page_path, crop_box_json,
                  same_method_json, student_ans, correct_ans, wrong_txt, why_txt, fix_txt,
                  steps_json, teach, guard_passed, guard_hits_json, created_at)
-                VALUES (?, ?, ?, '数学', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                VALUES (?, ?, ?, '数学', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
-                    mid, up["student_id"], exam_id, it.qno, it.kp, it.kaofa,
-                    json.dumps(it.kaofa_kw, ensure_ascii=False), img_url,
+                    mid, up["student_id"], exam_id, it.qno, it.kp,
+                    it.stem_txt.strip(), 1 if it.has_figure else 0,
+                    it.kaofa, json.dumps(it.kaofa_kw, ensure_ascii=False),
+                    img_url, it.page_path, json.dumps(final_box, ensure_ascii=False),
                     json.dumps(sm_ids, ensure_ascii=False),
                     it.student_ans, it.correct_ans, it.wrong_txt, it.why_txt, it.fix_txt,
                     json.dumps(it.steps, ensure_ascii=False),
@@ -1347,9 +1753,19 @@ def update_student_exam_date(student_id: int, body: ExamDateIn):
     return {"ok": True, "exam_date": val}
 
 
-def _build_daily_items(conn, student_id: int, curriculum_key: str, lic: dict) -> List[Dict[str, Any]]:
-    """根据薄弱度（有错题的未学高频考点 > 未学必考考点）与未通关错题，智能生成今日 3 项（约 20 分钟）任务。"""
+def _build_daily_items(
+    conn,
+    student_id: int,
+    curriculum_key: str,
+    lic: dict,
+    exclude_ids: Optional[set] = None,
+    shuffle_mode: bool = False,
+) -> List[Dict[str, Any]]:
+    """根据薄弱度（有错题的未学高频考点 > 未学必考考点）与未通关错题，智能生成今日 3 项（约 20 分钟）任务。
+    当用户点击「换一组今日任务」时，自动避开当前展示的 3 项并从高优候选池中轮换抽取。
+    """
     items: List[Dict[str, Any]] = []
+    excl = exclude_ids or set()
 
     read_kps = {
         r["target_id"]
@@ -1370,6 +1786,7 @@ def _build_daily_items(conn, student_id: int, curriculum_key: str, lic: dict) ->
         (curriculum_key,),
     ).fetchall()
     unlocked_kps = [dict(r) for r in kp_rows if is_kp_unlocked(r["kp"], lic)]
+    picked_kp_code = ""
     if unlocked_kps:
         def _kp_score(k: dict):
             m_cnt = mistake_cnt_by_kp.get(k["kp"], 0)
@@ -1378,7 +1795,15 @@ def _build_daily_items(conn, student_id: int, curriculum_key: str, lic: dict) ->
             return (-m_cnt, -unread, -lvl, -(k["covers"] or 0))
 
         unlocked_kps.sort(key=_kp_score)
-        best_kp = unlocked_kps[0]
+        fresh_kps = [k for k in unlocked_kps if f"kp:{k['kp']}" not in excl]
+        if shuffle_mode and fresh_kps:
+            # 优先从有错题的薄弱考点或前 6 个高优未学考点里随机换一个，避免来回只切两道
+            weak_fresh = [k for k in fresh_kps if mistake_cnt_by_kp.get(k["kp"], 0) > 0]
+            pool_kps = weak_fresh[:8] if weak_fresh else fresh_kps[:8]
+            best_kp = random.choice(pool_kps)
+        else:
+            best_kp = (fresh_kps or unlocked_kps)[0]
+        picked_kp_code = best_kp["kp"]
         m_cnt = mistake_cnt_by_kp.get(best_kp["kp"], 0)
         reason = (
             f"已有 {m_cnt} 道错题落在这一考点，优先补透"
@@ -1399,7 +1824,7 @@ def _build_daily_items(conn, student_id: int, curriculum_key: str, lic: dict) ->
 
     # 2) 挑选最多 2 道「未通关错题」重做检验（每道约 6 分钟）
     m_rows = conn.execute(
-        "SELECT id, qno, kp, kaofa, same_method_json, created_at FROM mistakes WHERE student_id=? ORDER BY created_at ASC, id ASC",
+        "SELECT id, qno, kp, kaofa, same_method_json, created_at FROM mistakes WHERE student_id=? ORDER BY created_at DESC, id ASC",
         (student_id,),
     ).fetchall()
     att_rows = conn.execute(
@@ -1418,7 +1843,16 @@ def _build_daily_items(conn, student_id: int, curriculum_key: str, lic: dict) ->
         if not passed:
             pending_mistakes.append((m, done_ok, len(sm)))
 
-    for m, done_ok, total_sm in pending_mistakes[:2]:
+    fresh_mistakes = [x for x in pending_mistakes if f"mistake:{x[0]['id']}" not in excl]
+    if shuffle_mode and len(fresh_mistakes) >= 2:
+        chosen_mistakes = random.sample(fresh_mistakes, 2)
+    elif shuffle_mode and fresh_mistakes:
+        rest = [x for x in pending_mistakes if x not in fresh_mistakes]
+        chosen_mistakes = fresh_mistakes + (random.sample(rest, min(1, len(rest))) if rest else [])
+    else:
+        chosen_mistakes = (fresh_mistakes + [x for x in pending_mistakes if x not in fresh_mistakes])[:2]
+
+    for m, done_ok, total_sm in chosen_mistakes:
         items.append(
             {
                 "id": f"mistake:{m['id']}",
@@ -1440,8 +1874,12 @@ def _build_daily_items(conn, student_id: int, curriculum_key: str, lic: dict) ->
         ).fetchall()
         unlocked_mods = [dict(r) for idx, r in enumerate(mod_rows) if is_model_unlocked(idx, lic)]
         if unlocked_mods:
-            day_idx = datetime.now().timetuple().tm_yday % len(unlocked_mods)
-            mod = unlocked_mods[day_idx]
+            fresh_mods = [m for m in unlocked_mods if f"model:{m['code']}" not in excl]
+            if shuffle_mode and fresh_mods:
+                mod = random.choice(fresh_mods)
+            else:
+                day_idx = datetime.now().timetuple().tm_yday % len(unlocked_mods)
+                mod = (fresh_mods or unlocked_mods)[day_idx % len(fresh_mods or unlocked_mods)]
             items.append(
                 {
                     "id": f"model:{mod['code']}",
@@ -1455,7 +1893,10 @@ def _build_daily_items(conn, student_id: int, curriculum_key: str, lic: dict) ->
             )
             need -= 1
     if need > 0 and unlocked_kps:
-        second_kp = unlocked_kps[min(1, len(unlocked_kps) - 1)]
+        prac_cands = [k for k in unlocked_kps if k["kp"] != picked_kp_code and f"practice:{k['kp']}" not in excl]
+        if not prac_cands:
+            prac_cands = [k for k in unlocked_kps if k["kp"] != picked_kp_code] or unlocked_kps
+        second_kp = random.choice(prac_cands[:8]) if shuffle_mode else prac_cands[0]
         items.append(
             {
                 "id": f"practice:{second_kp['kp']}",
@@ -1487,7 +1928,16 @@ def get_daily_plan(student_id: int = 1, refresh: int = 0):
             (student_id, today),
         ).fetchone()
         if not row or refresh:
-            items = _build_daily_items(conn, student_id, ck, lic)
+            prev_items = json.loads(row["items_json"] or "[]") if row else []
+            exclude_ids = {it.get("id") for it in prev_items if isinstance(it, dict)} if refresh else set()
+            items = _build_daily_items(
+                conn,
+                student_id,
+                ck,
+                lic,
+                exclude_ids=exclude_ids,
+                shuffle_mode=bool(refresh),
+            )
             completed = [] if refresh else (json.loads(row["completed_json"] or "[]") if row else [])
             # 清理掉不在新清单里的 completed id
             valid_ids = {it["id"] for it in items}

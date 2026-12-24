@@ -7,7 +7,7 @@ const props = defineProps({
   answerTxt: String,
   defaultOpen: { type: Boolean, default: false },
 })
-const emit = defineEmits(['jump-kp'])
+const emit = defineEmits(['jump-kp', 'toggle'])
 
 const condPillMap = {
   1: 'bg-[#e6f6ee] text-[#14533c] border-[#a7dec4]',
@@ -37,7 +37,12 @@ const kpsList = computed(() => {
 </script>
 
 <template>
-  <details v-if="rich?.deductions?.length" :open="defaultOpen" class="text-xs border border-[#dfe6e1] rounded-xl overflow-hidden bg-white">
+  <details
+    v-if="rich?.deductions?.length"
+    :open="defaultOpen"
+    @toggle="emit('toggle', $event.target.open)"
+    class="text-xs border border-[#dfe6e1] rounded-xl overflow-hidden bg-white"
+  >
     <summary class="px-3 py-2.5 bg-[#f4faf7] cursor-pointer font-bold text-[#1f6f54] select-none hover:bg-[#e8f3ee] flex items-center justify-between gap-2">
       <span>🧅 展开五步剥洋葱解析（找条件 → 条件生条件 → 知识点直达 → 学霸 Tips）</span>
       <span class="text-[10px] font-normal text-[#607268] shrink-0">点击展开</span>

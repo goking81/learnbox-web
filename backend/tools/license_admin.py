@@ -213,6 +213,17 @@ def cmd_waitlist(server: str, csv_out: str) -> None:
         print(f"   - [{item.get('created_at')}] {item.get('contact')} | 年级={item.get('grade')} | 平台={item.get('platform')} | 备注={item.get('note')}")
 
 
+def cmd_promo_stats(server: str) -> None:
+    raw = _admin_request(server, "/v1/admin/promo-stats", method="GET")
+    res = json.loads(raw.decode("utf-8"))
+    print(f"📊 官方推广免费识卷网关状态：enabled={res.get('enabled')} | configured={res.get('configured')}")
+    print(f"   全站总额度：已用 {res.get('global_used', 0)} / {res.get('global_limit', 2000)} 页（剩余 {res.get('global_remaining', 0)} 页）")
+    print(f"   单设备上限：未激活累计 {res.get('free_limit', 10)} 页 ｜ 已激活累计 {res.get('activated_limit', 50)} 页（每日上限 {res.get('daily_limit', 20)} 页）")
+    print(f"   累计使用设备数：{res.get('total_devices', 0)} 台")
+    for d in (res.get("top_devices") or [])[:20]:
+        print(f"   - {d.get('device_id')} | 已用 {d.get('used_pages')} 页 | 最近 {d.get('last_used_at')}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="学径 LearnBox Ed25519 授权与运营管理工具")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -243,6 +254,9 @@ def main() -> None:
     p_wl.add_argument("--server", default=DEFAULT_SERVER)
     p_wl.add_argument("--csv", default="", help="导出 CSV 路径（如 secrets/waitlist.csv）")
 
+    p_ps = sub.add_parser("promo-stats", help="查看推广期官方免费识卷网关 500 页总池与设备用量统计")
+    p_ps.add_argument("--server", default=DEFAULT_SERVER)
+
     p_s = sub.add_parser("sign", help="签发 30 天离线签名凭证 LBX1.<payload>.<sig>")
     p_s.add_argument("--code", required=True)
     p_s.add_argument("--device", required=True, help="目标机器匿名设备 ID（客户端弹窗中可复制）")
@@ -270,6 +284,8 @@ def main() -> None:
         cmd_revoke(args.server, args.code)
     elif args.cmd == "waitlist":
         cmd_waitlist(args.server, args.csv)
+    elif args.cmd == "promo-stats":
+        cmd_promo_stats(args.server)
     elif args.cmd == "sign":
         scopes = [s.strip() for s in args.scopes.split(",") if s.strip()]
         tok = sign_token(args.code, args.device, scopes, args.days, args.max_devices)

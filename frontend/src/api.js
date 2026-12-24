@@ -28,6 +28,8 @@ export const api = {
   },
   listMistakes: (studentId) =>
     req(`/api/mistakes?student_id=${studentId}`),
+  getExamMap: (studentId) =>
+    req(`/api/exam-map?student_id=${studentId}`),
   getMistakePool: (mid, page = 1) =>
     req(`/api/mistakes/${encodeURIComponent(mid)}/pool?page=${page}&page_size=6`),
   saveAttempt: (payload) =>
@@ -42,7 +44,22 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ student_id: studentId, qid }),
     }),
+  updateMistake: (mid, payload) =>
+    req(`/api/mistakes/${encodeURIComponent(mid)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  recropMistake: (mid, payload) =>
+    req(`/api/mistakes/${encodeURIComponent(mid)}/recrop`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  deleteMistake: (mid) =>
+    req(`/api/mistakes/${encodeURIComponent(mid)}`, { method: 'DELETE' }),
   getAiSettings: () => req('/api/settings/ai'),
+  getPromoQuota: () => req('/api/settings/ai/promo-quota'),
   saveAiSettings: (payload) =>
     req('/api/settings/ai', {
       method: 'PUT',

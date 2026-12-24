@@ -9,6 +9,8 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import httpx
 
+from image_ops import make_ruler_annotated_jpeg, normalize_ai_box, snap_and_check_box
+
 
 def _normalize_base_url(base_url: str) -> str:
     u = (base_url or "").strip().rstrip("/")
@@ -234,6 +236,202 @@ async def test_connection(base_url: str, api_key: str, model: str) -> Dict[str, 
         return {"ok": False, "latency_ms": ms, "message": f"连接失败：{exc}"}
 
 
+def _build_exam_prompt(
+    kp_catalog: List[Dict[str, str]],
+    forbidden_rules: List[str],
+    grade_label: str,
+) -> str:
+    kp_lines = "\n".join(f"- {k['kp']} {k['name']}" for k in kp_catalog[:45])
+    ban_str = "、".join(forbidden_rules) if forbidden_rules else "无"
+    return f"""你是经验丰富的{grade_label}教研老师。请仔细查看这张学生试卷/练习照片，找出所有做错或空着的题目（注意红笔打叉、圈改、订正痕迹或空白未写题）。
+
+【严格约束】
+1. 解法与步骤必须严格限定在{grade_label}已学范围内，严禁使用以下超纲工具：{ban_str}。
+2. 考点 kp 必须尽量从下方考点列表中选择精确编号：
+{kp_lines}
+3. **精准读尺定位 box_100 = [x1, y1, x2, y2]**（极重要！）：
+   - 图片四周已画好 0~100 标尺刻度（左右红色为 Y 刻度 0~100，上下蓝色为 X 刻度 0~100，图内每 10 格有极淡辅助线）。
+   - 请直接对照四周刻度读出每道错题的左上角 (x1, y1) 与右下角 (x2, y2) 四个 0~100 整数。
+   - **必须从本题“印刷题号（如 15. / 19.）顶端的上方留白”框到“本题对应几何图及手写区底端”**！
+   - **严禁只框红叉或手写过程而漏掉上方印刷题干，也绝不要把下面下一题的题号和题干框进来，更不要框到页底空白处！**
+   - 若同一道解答大题含 (1)(2) 小问且共用同一大题干与配图，请合并成一道错题（或在每小问的 box_100 里框住完整大题干与配图）。
+4. **纯净印刷题干 stem_txt（必填！）与 has_figure**：
+   - stem_txt 必须完整抄录本题的**印刷题干原文**（去掉学生手写答案、草稿和红笔批改，以便生成零红叉 A4 空白重做卷；有图题保留“如图…”即可）。
+   - has_figure：若本题包含必须看图才能做题的几何图形/示意图填 true；纯计算、方程、填空文字题填 false。
+5. 数学公式请使用简洁无反斜杠写法（前端会自动渲染成印刷级竖分式与完整顶线根号）：分数写 (分子)/(分母) 或 1/2，根号写 √(表达式) 或 √27、3√3，幂次写 x² 或 10^8，乘除用 ×、÷，不等号用 ≤、≥、≠、±。请勿在 JSON 中使用裸反斜杠 \\。
+6. 文字务必精炼：每题 wrong_txt / why_txt / fix_txt 各用 1~2 句说透，steps 控制在 3~5 步以内，避免冗长。
+7. 若某题批改痕迹模糊不确定是否做错，confidence 填 0.6~0.78。
+
+请直接输出一个严格合法的 JSON 对象（不要输出多余解释或长篇草稿），格式如下：
+{{
+  "exam_title": "从卷头识别出的试卷名，认不出则填 数学练习",
+  "items": [
+    {{
+      "qno": "第 15 题（填空）",
+      "kp": "21.6",
+      "stem_txt": "已知实数 m、n 分别满足 m² - 3m - 2 = 0，n² - 3n - 2 = 0，且 m ≠ n，则 1/m + 1/n = ______。",
+      "has_figure": false,
+      "kaofa": "一句话概括本题具体考法",
+      "kaofa_kw": ["关键词1", "关键词2"],
+      "student_ans": "学生卷面作答，空着写 未作答",
+      "correct_ans": "标准答案",
+      "wrong_txt": "具体错在哪一步、漏了什么",
+      "why_txt": "背后真正的错因（概念/审题/漏条件/计算）",
+      "fix_txt": "可执行的改进动作（1）… 2）…）",
+      "steps": ["第1步…", "第2步…", "检验…"],
+      "teach": true,
+      "confidence": 0.92,
+      "box_100": [4, 22, 96, 36]
+    }}
+  ]
+}}"""
+
+
+def _postprocess_exam_result(
+    parsed: Dict[str, Any],
+    was_partial: bool,
+    finish: str,
+    image_path: Path,
+    forbidden_rules: List[str],
+) -> Dict[str, Any]:
+    """统一执行八上超纲护栏校验、标尺坐标归一化、像素防腰斩与空白图告警。"""
+    for it in parsed.get("items") or []:
+        ok, hits = check_guard(
+            [it.get("wrong_txt"), it.get("why_txt"), it.get("fix_txt")] + list(it.get("steps") or []),
+            forbidden_rules,
+        )
+        it["guard_passed"] = ok
+        it["guard_hits"] = hits
+        it["stem_txt"] = str(it.get("stem_txt") or "").strip()
+        it["has_figure"] = bool(it.get("has_figure", False))
+        try:
+            it["confidence"] = float(it.get("confidence", 0.9))
+        except Exception:
+            it["confidence"] = 0.9
+        norm_box = normalize_ai_box(it.get("box"), it.get("box_100"))
+        snapped_box, crop_warn = snap_and_check_box(image_path, norm_box, auto_snap=True)
+        it["box"] = snapped_box
+        it["crop_warning"] = crop_warn
+    parsed["truncated"] = bool(was_partial or finish == "length")
+    if parsed["truncated"]:
+        cnt = len(parsed.get("items") or [])
+        parsed["warning"] = f"本页错题较多，输出接近单次长度上限，已自动抢救出前 {cnt} 道题；若有遗漏请将本页拆成上下两半重拍。"
+    else:
+        parsed["warning"] = ""
+    return parsed
+
+
+async def fetch_promo_quota(
+    server_url: str,
+    device_id: str,
+    license_token: str = "",
+) -> Dict[str, Any]:
+    """查询本设备在官方推广体验网关的实时剩余免费识卷页数（自动兼容系统代理抖动与直连回退）。"""
+    base = (server_url or "").strip().rstrip("/")
+    if not base or not device_id:
+        return {"ok": False, "can_use": False, "reason": "未配置官方体验网关地址"}
+    headers = {"User-Agent": "LearnBox-Client/1.3"}
+    if license_token:
+        headers["X-LearnBox-Token"] = license_token
+
+    last_err = ""
+    # 先走系统网络（支持代理），遇代理断开/TLS 抖动自动回退直连再试一次
+    for trust_env in (True, False):
+        try:
+            async with httpx.AsyncClient(timeout=10.0, trust_env=trust_env) as client:
+                resp = await client.get(f"{base}/v1/vision/quota", params={"device_id": device_id}, headers=headers)
+            data = resp.json() if resp.content else {}
+            if resp.status_code == 200 and isinstance(data, dict):
+                return data
+            return {
+                "ok": False,
+                "can_use": False,
+                "reason": data.get("error") or f"官方体验网关查询失败（HTTP {resp.status_code}）",
+            }
+        except Exception as exc:
+            last_err = type(exc).__name__
+            continue
+    return {
+        "ok": False,
+        "offline": True,
+        "can_use": False,
+        "reason": f"暂无法连接官方体验网关（{last_err or '网络波动'}），请稍后点「刷新额度」重试，或切换使用自己的 API。",
+    }
+
+
+async def analyze_exam_image_via_promo(
+    server_url: str,
+    device_id: str,
+    license_token: str,
+    image_path: Path,
+    kp_catalog: List[Dict[str, str]],
+    forbidden_rules: List[str],
+    grade_label: str = "上海沪教版八年级上数学",
+) -> Dict[str, Any]:
+    """通过 auth.learnbox.cc 官方推广免配置网关代调视觉模型（零本地密钥、云端严格控额、失败不扣次）。"""
+    base = (server_url or "").strip().rstrip("/")
+    if not base:
+        raise ValueError("官方体验网关地址未配置，请前往「家长与 API」填入您自己的 API。")
+
+    img_bytes = make_ruler_annotated_jpeg(image_path, max_side=1500)
+    b64 = base64.b64encode(img_bytes).decode("ascii")
+    prompt = _build_exam_prompt(kp_catalog, forbidden_rules, grade_label)
+
+    payload = {
+        "device_id": device_id,
+        "license_token": license_token or "",
+        "prompt": prompt,
+        "image_b64": b64,
+        "max_tokens": 8192,
+    }
+    resp = None
+    last_exc: Optional[Exception] = None
+    for trust_env in (True, False):
+        try:
+            async with httpx.AsyncClient(timeout=150.0, trust_env=trust_env) as client:
+                resp = await client.post(
+                    f"{base}/v1/vision/analyze",
+                    headers={"Content-Type": "application/json", "User-Agent": "LearnBox-Client/1.3"},
+                    json=payload,
+                )
+            break
+        except httpx.TimeoutException as exc:
+            raise ConnectionError(
+                "官方体验识别通道等待超时（超过 150 秒），建议稍后重试或将本页拆成上下两半重拍。"
+            ) from exc
+        except (httpx.ConnectError, httpx.ProxyError, httpx.RemoteProtocolError) as exc:
+            last_exc = exc
+            continue
+        except Exception as exc:
+            last_exc = exc
+            break
+    if resp is None:
+        raise ConnectionError(
+            f"无法连接官方体验识别网关（{base}），请检查网络连接，或前往「家长与 API」填写您自己的 API。"
+        ) from last_exc
+
+    data = resp.json() if resp.content else {}
+    if resp.status_code >= 400 or not data.get("ok"):
+        err = data.get("error") or f"官方体验网关返回异常（HTTP {resp.status_code}）"
+        raise RuntimeError(err)
+
+    candidate_text = str(data.get("content") or "").strip() or str(data.get("reasoning") or "").strip()
+    finish = str(data.get("finish_reason") or "")
+    if not candidate_text:
+        raise ValueError("官方体验模型返回空内容，请重试或拆成半页重拍。")
+
+    parsed, was_partial = _extract_json(candidate_text)
+    if isinstance(parsed, list):
+        parsed = {"exam_title": "数学练习", "items": parsed}
+    if not isinstance(parsed, dict) or not isinstance(parsed.get("items"), list):
+        raise ValueError("官方体验模型未返回合法的错题列表，请重试。")
+
+    out = _postprocess_exam_result(parsed, was_partial, finish, image_path, forbidden_rules)
+    if isinstance(data.get("quota"), dict):
+        out["promo_quota"] = data["quota"]
+    return out
+
+
 async def analyze_exam_image(
     base_url: str,
     api_key: str,
@@ -248,43 +446,10 @@ async def analyze_exam_image(
     if not url or not vision_model:
         raise ValueError("尚未配置视觉模型 API，请先在「家长与 API」页填入您的模型地址和名称。")
 
-    img_bytes = image_path.read_bytes()
+    # 发送给视觉模型的是带 0~100 四周红蓝标尺与轻淡辅助网格的内存临时副本（磁盘原图完全不动）
+    img_bytes = make_ruler_annotated_jpeg(image_path)
     b64 = base64.b64encode(img_bytes).decode("ascii")
-    kp_lines = "\n".join(f"- {k['kp']} {k['name']}" for k in kp_catalog[:45])
-    ban_str = "、".join(forbidden_rules) if forbidden_rules else "无"
-
-    prompt = f"""你是经验丰富的{grade_label}教研老师。请仔细查看这张学生试卷/练习照片，找出所有做错或空着的题目（注意红笔打叉、圈改、订正痕迹或空白未写题）。
-
-【严格约束】
-1. 解法与步骤必须严格限定在{grade_label}已学范围内，严禁使用以下超纲工具：{ban_str}。
-2. 考点 kp 必须尽量从下方考点列表中选择精确编号：
-{kp_lines}
-3. box 为每道错题在图片中的归一化边界框 [x, y, w, h]（0~1 之间小数，左上角为原点），方便系统裁出单题图。
-4. 数学公式请使用简洁无反斜杠写法（前端会自动渲染成印刷级竖分式与完整顶线根号）：分数写 (分子)/(分母) 或 1/2，根号写 √(表达式) 或 √27、3√3，幂次写 x² 或 10^8，乘除用 ×、÷，不等号用 ≤、≥、≠、±。请勿在 JSON 中使用裸反斜杠 \\。
-5. 文字务必精炼：每题 wrong_txt / why_txt / fix_txt 各用 1~2 句说透，steps 控制在 3~5 步以内，避免冗长。
-6. 若某题批改痕迹模糊不确定是否做错，confidence 填 0.6~0.78。
-
-请直接输出一个严格合法的 JSON 对象（不要输出多余解释或长篇草稿），格式如下：
-{{
-  "exam_title": "从卷头识别出的试卷名，认不出则填 数学练习",
-  "items": [
-    {{
-      "qno": "第 7 题（填空）",
-      "kp": "19.1",
-      "kaofa": "一句话概括本题具体考法",
-      "kaofa_kw": ["关键词1", "关键词2"],
-      "student_ans": "学生卷面作答，空着写 未作答",
-      "correct_ans": "标准答案",
-      "wrong_txt": "具体错在哪一步、漏了什么",
-      "why_txt": "背后真正的错因（概念/审题/漏条件/计算）",
-      "fix_txt": "可执行的改进动作（1）… 2）…）",
-      "steps": ["第1步…", "第2步…", "检验…"],
-      "teach": true,
-      "confidence": 0.92,
-      "box": {{"x": 0.04, "y": 0.12, "w": 0.92, "h": 0.18}}
-    }}
-  ]
-}}"""
+    prompt = _build_exam_prompt(kp_catalog, forbidden_rules, grade_label)
 
     base_payload: Dict[str, Any] = {
         "model": vision_model.strip(),
@@ -376,18 +541,4 @@ async def analyze_exam_image(
             raise ValueError("本页错题过多，超出模型单次输出上限（8192 tokens），请将本页试卷拆成上下两半分别拍摄。")
         raise ValueError(str(last_err or "模型未返回合法结构化结果，请重试。"))
 
-    # 逐题执行超纲护栏检查
-    for it in parsed.get("items") or []:
-        ok, hits = check_guard(
-            [it.get("wrong_txt"), it.get("why_txt"), it.get("fix_txt")] + list(it.get("steps") or []),
-            forbidden_rules,
-        )
-        it["guard_passed"] = ok
-        it["guard_hits"] = hits
-    parsed["truncated"] = bool(was_partial or finish == "length")
-    if parsed["truncated"]:
-        cnt = len(parsed.get("items") or [])
-        parsed["warning"] = f"本页错题较多，输出接近单次长度上限，已自动抢救出前 {cnt} 道题；若有遗漏请将本页拆成上下两半重拍。"
-    else:
-        parsed["warning"] = ""
-    return parsed
+    return _postprocess_exam_result(parsed, was_partial, finish, image_path, forbidden_rules)

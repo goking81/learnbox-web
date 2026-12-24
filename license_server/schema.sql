@@ -37,3 +37,22 @@ CREATE TABLE IF NOT EXISTS waitlist (
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_waitlist_contact_platform ON waitlist(contact, platform);
 CREATE INDEX IF NOT EXISTS idx_waitlist_created_at ON waitlist(created_at);
+
+-- 推广期官方免配置拍照识卷配额（全站 2000 页天花板 + 单设备未激活累计 10 页 / 已激活累计 50 页 + 每日上限 20 页）
+CREATE TABLE IF NOT EXISTS promo_global_quota (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  used_pages INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL
+);
+INSERT OR IGNORE INTO promo_global_quota (id, used_pages, updated_at) VALUES (1, 0, '2026-01-01T00:00:00Z');
+
+CREATE TABLE IF NOT EXISTS promo_device_usage (
+  device_id TEXT PRIMARY KEY,
+  used_pages INTEGER NOT NULL DEFAULT 0,
+  last_day_bucket TEXT NOT NULL DEFAULT '',
+  day_count INTEGER NOT NULL DEFAULT 0,
+  last_minute_bucket TEXT NOT NULL DEFAULT '',
+  minute_count INTEGER NOT NULL DEFAULT 0,
+  last_used_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_promo_device_last_used ON promo_device_usage(last_used_at);
