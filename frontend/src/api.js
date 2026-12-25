@@ -30,8 +30,8 @@ export const api = {
     req(`/api/mistakes?student_id=${studentId}`),
   getExamMap: (studentId) =>
     req(`/api/exam-map?student_id=${studentId}`),
-  getMistakePool: (mid, page = 1) =>
-    req(`/api/mistakes/${encodeURIComponent(mid)}/pool?page=${page}&page_size=6`),
+  getMistakePool: (mid, page = 1, source = 'auto') =>
+    req(`/api/mistakes/${encodeURIComponent(mid)}/pool?page=${page}&page_size=6&source=${encodeURIComponent(source)}`),
   saveAttempt: (payload) =>
     req('/api/attempts', {
       method: 'POST',

@@ -56,3 +56,17 @@ CREATE TABLE IF NOT EXISTS promo_device_usage (
   last_used_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_promo_device_last_used ON promo_device_usage(last_used_at);
+
+-- 客户端安装包下载打点日志（脱敏 IP 哈希 + 城市 + 版本，用于实时统计真实下载人数与地区分布）
+CREATE TABLE IF NOT EXISTS download_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  version TEXT NOT NULL,
+  source TEXT DEFAULT '',
+  ip_hash TEXT DEFAULT '',
+  country TEXT DEFAULT '',
+  city TEXT DEFAULT '',
+  user_agent TEXT DEFAULT '',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_download_events_created_at ON download_events(created_at);
+CREATE INDEX IF NOT EXISTS idx_download_events_ip_hash ON download_events(ip_hash);

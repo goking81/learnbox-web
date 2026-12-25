@@ -45,7 +45,7 @@ const PAGE_LIST = [
     short: '第 2 / 5 页 · 一、选择题（#7–#10）& 填空 #11',
     img: '/exam-xray/sh8a_p2.jpg',
     items: [
-      { num: 7, pts: 3, side: 'left', top: 4.0, h: 11.0, kps: ['19.7'], name: '科学记数法（负指数）', tip: '小数点与首非零数字之间恰有 3 个 0 ⇒ 10⁻⁴', bpNote: '沪教八上必考' },
+      { num: 7, pts: 3, side: 'left', top: 4.0, h: 11.0, kps: ['19.7'], name: '科学记数法（负指数）', tip: '小数点与首非零数字之间恰有 3 个 0 ⇒ 10^{-4}', bpNote: '沪教八上必考' },
       { num: 8, pts: 3, side: 'right', top: 15.3, h: 19.2, kps: ['19.4'], name: '无理数估值与数轴', tip: '拿中点 3.5 平方=12.25 < 13，说明 √13 更靠近 B', bpNote: '数轴估值经典题位' },
       { num: 9, pts: 3, side: 'left', top: 34.8, h: 17.5, kps: ['21.8'], name: '双循环赛制列方程', tip: '主客场各打一次不除以 2 ⇒ x(x−1)=156', bpNote: '方程应用高频模型' },
       { num: 10, pts: 3, side: 'right', top: 52.5, h: 38.0, kps: ['21.8'], name: '新教材阅读 · 理财收益率', tip: '总收益同为 10%，比较一年后回款比例（62.5% > 60%）', bpNote: '新教材课本原素材' },
@@ -525,7 +525,7 @@ onBeforeUnmount(() => {
           @click="openDrawer(it)"
         >
           <span class="note-q">第 {{ it.num }} 题 · {{ it.kps[0] }}（{{ it.pts }}分）</span>
-          <div class="note-title xray-hand">{{ it.name }}</div>
+          <div class="note-title xray-hand math-rich" v-html="renderMathHtml(it.name)"></div>
           <svg class="note-wave" viewBox="0 0 180 8" preserveAspectRatio="none">
             <path
               d="M 2 5 Q 25 1, 48 5 T 96 4 T 142 5 T 178 4"
@@ -536,7 +536,7 @@ onBeforeUnmount(() => {
               opacity="0.55"
             />
           </svg>
-          <div class="note-text xray-kai">{{ it.tip }}</div>
+          <div class="note-text xray-kai math-rich" v-html="renderMathHtml(it.tip)"></div>
           <div class="note-verdict xray-kai">{{ slotVerdict(it) }}</div>
         </div>
       </div>
@@ -644,7 +644,7 @@ onBeforeUnmount(() => {
           @click="openDrawer(it)"
         >
           <span class="note-q">第 {{ it.num }} 题 · {{ it.kps[0] }}（{{ it.pts }}分）</span>
-          <div class="note-title xray-hand">{{ it.name }}</div>
+          <div class="note-title xray-hand math-rich" v-html="renderMathHtml(it.name)"></div>
           <svg class="note-wave" viewBox="0 0 180 8" preserveAspectRatio="none">
             <path
               d="M 2 5 Q 25 1, 48 5 T 96 4 T 142 5 T 178 4"
@@ -655,7 +655,7 @@ onBeforeUnmount(() => {
               opacity="0.55"
             />
           </svg>
-          <div class="note-text xray-kai">{{ it.tip }}</div>
+          <div class="note-text xray-kai math-rich" v-html="renderMathHtml(it.tip)"></div>
           <div class="note-verdict xray-kai">{{ slotVerdict(it) }}</div>
         </div>
       </div>
@@ -696,7 +696,7 @@ onBeforeUnmount(() => {
               <div class="text-xs font-bold text-[#1b6e42] xray-kai">
                 期末真卷第 {{ drawerItem.num }} 题 · 关联考点 {{ drawerItem.kps.join(' / ') }}
               </div>
-              <h3 class="xray-hand text-[25px] leading-tight text-[#23201c] m-0 mt-0.5">{{ drawerItem.name }}</h3>
+              <h3 class="xray-hand text-[25px] leading-tight text-[#23201c] m-0 mt-0.5 math-rich" v-html="renderMathHtml(drawerItem.name)"></h3>
             </div>
             <button
               @click="closeDrawer"
@@ -1211,7 +1211,7 @@ onBeforeUnmount(() => {
 .note-text {
   font-size: 12.5px;
   color: #3a352c;
-  line-height: 1.42;
+  line-height: 1.95;
 }
 .note-verdict {
   margin-top: 2px;

@@ -15,6 +15,7 @@ const models = ref([])
 const activeCode = ref('')
 const vizStep = ref(1)
 const svgWrap = ref(null)
+const listCollapsed = ref(false)
 
 const current = computed(() => models.value.find((m) => m.code === activeCode.value) || models.value[0] || null)
 // 若该模型已把专属可拖动实验直接内嵌至下方例题卡片（M15），顶部不再重复堆叠同类动图
@@ -77,10 +78,27 @@ onMounted(load)
       当前学段暂无压轴模型数据，请切换至「八年级上」查看 16 个八上数学压轴模型。
     </div>
 
-    <div v-else class="grid lg:grid-cols-[270px_1fr] gap-4 items-start">
-      <!-- 左侧 17 模型导航 -->
-      <div class="bg-white border border-[#dfe6e1] rounded-2xl p-3 lg:sticky lg:top-4 max-h-[80vh] overflow-y-auto space-y-1.5">
-        <div class="text-xs font-bold text-[#607268] px-2 pb-1.5 border-b border-[#e6ece8]">{{ models.length }} 个核心压轴模型</div>
+    <div
+      v-else
+      class="grid gap-4 items-start"
+      :class="listCollapsed ? 'grid-cols-1' : 'lg:grid-cols-[270px_1fr]'"
+    >
+      <!-- 左侧核心模型导航（支持一键收起，给右侧看题腾出满屏空间） -->
+      <div
+        v-show="!listCollapsed"
+        class="bg-white border border-[#dfe6e1] rounded-2xl p-3 lg:sticky lg:top-4 max-h-[80vh] overflow-y-auto space-y-1.5"
+      >
+        <div class="flex items-center justify-between gap-2 px-2 pb-1.5 border-b border-[#e6ece8]">
+          <span class="text-xs font-bold text-[#607268]">{{ models.length }} 个核心压轴模型</span>
+          <button
+            type="button"
+            @click="listCollapsed = true"
+            class="hidden lg:inline-flex items-center text-[11px] px-1.5 py-0.5 rounded-md border border-[#dfe6e1] text-[#607268] hover:border-[#1f6f54] hover:text-[#1f6f54] cursor-pointer"
+            title="收起模型目录，全宽专注看图解与例题"
+          >
+            ◀ 收起
+          </button>
+        </div>
         <button
           v-for="m in models"
           :key="m.code"
@@ -103,6 +121,14 @@ onMounted(load)
         <!-- 七块核心破题逻辑 -->
         <div class="bg-white border border-[#dfe6e1] rounded-2xl p-5 space-y-3.5">
           <div class="flex flex-wrap items-center gap-2 pb-3 border-b border-[#e6ece8]">
+            <button
+              v-if="listCollapsed"
+              type="button"
+              @click="listCollapsed = false"
+              class="text-xs px-2.5 py-1 rounded-lg border border-[#dfe6e1] bg-[#f9faf9] hover:border-[#1f6f54] hover:text-[#1f6f54] font-semibold cursor-pointer"
+            >
+              ▶ 展开模型目录（{{ models.length }}）
+            </button>
             <span class="font-mono text-xs px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 font-bold">{{ current.code }}</span>
             <h3 class="text-lg font-bold">{{ current.name }}</h3>
             <span class="text-xs px-2 py-0.5 rounded-full bg-[#f4f6f4] text-[#607268]">{{ current.grp }}</span>

@@ -12,6 +12,9 @@ const props = defineProps({
 const emit = defineEmits(['zoom-img', 'jump-kp', 'open-license', 'changed'])
 
 const kps = ref([])
+const source = ref('clean') // 'clean' 公发精编母题 | 'raw' 本机私人 1,325 原卷
+const privateRawTotal = ref(0)
+const privateRawKpCounts = ref({})
 const kp = ref(props.initialKp || '')
 const section = ref('')
 const year = ref('')
@@ -27,6 +30,14 @@ const years = ref([])
 const isFreeLimited = ref(false)
 const toast = ref('')
 
+function switchSource(nextSrc) {
+  if (source.value === nextSrc) return
+  source.value = nextSrc
+  section.value = ''
+  year.value = ''
+  fetchList(true)
+}
+
 async function loadKps() {
   const res = await api.listKnowledge(props.curriculumKey, props.studentId)
   kps.value = res.items || []
@@ -39,6 +50,7 @@ async function fetchList(resetPage = false) {
     const res = await api.searchQuestions({
       curriculum_key: props.curriculumKey,
       student_id: props.studentId,
+      source: source.value,
       kp: kp.value,
       section: section.value,
       year: year.value,
@@ -51,6 +63,8 @@ async function fetchList(resetPage = false) {
     sections.value = res.sections || []
     years.value = res.years || []
     isFreeLimited.value = !!res.is_free_limited
+    privateRawTotal.value = res.private_raw_total || 0
+    privateRawKpCounts.value = res.private_raw_kp_counts || {}
   } finally {
     loading.value = false
   }
@@ -110,10 +124,30 @@ onMounted(() => {
       <div>
         <h2 class="text-lg font-bold">上海八上历年真题库（按题型 · 按考点 · 按年份）</h2>
         <p class="text-xs text-[#607268] mt-0.5">
-          高仿真上海期末印刷卷面 · 默认纯净无剧透，展开五步剥洋葱自动荧光笔高亮条件 ①②③
+          {{ source === 'raw'
+            ? '本机私人原卷扫描库（仅本机可见，已自动剔除旧教材八下超纲题，纯题图无剧透，点图可放大）'
+            : '高仿真上海期末印刷卷面 · 默认纯净无剧透，展开五步剥洋葱自动荧光笔高亮条件 ①②③' }}
         </p>
       </div>
       <span class="text-xs text-[#607268]">共命中 <b class="text-[#1f6f54]">{{ total }}</b> 道真题</span>
+    </div>
+
+    <!-- 双轨库切换（仅当检测到本机存在私人 1,325 原卷索引库时显示） -->
+    <div v-if="privateRawTotal > 0" class="flex flex-wrap items-center gap-2">
+      <button
+        @click="switchSource('clean')"
+        class="px-3.5 py-2 rounded-xl text-xs font-semibold border cursor-pointer transition"
+        :class="source === 'clean' ? 'bg-[#1f6f54] text-white border-[#1f6f54] shadow-xs' : 'bg-white text-[#55675e] border-[#dfe6e1] hover:border-[#1f6f54]'"
+      >
+        ✨ 精编母题库（五步剥洋葱 · 35 考点全覆盖）
+      </button>
+      <button
+        @click="switchSource('raw')"
+        class="px-3.5 py-2 rounded-xl text-xs font-semibold border cursor-pointer transition"
+        :class="source === 'raw' ? 'bg-amber-600 text-white border-amber-600 shadow-xs' : 'bg-white text-[#55675e] border-[#dfe6e1] hover:border-amber-500'"
+      >
+        🗂️ 本机私人原卷库（{{ privateRawTotal }} 题 · 高清扫描图 · 仅本机可见）
+      </button>
     </div>
 
     <div v-if="isFreeLimited" class="px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex flex-wrap items-center justify-between gap-2">
@@ -131,7 +165,9 @@ onMounted(() => {
     <div class="bg-white border border-[#dfe6e1] rounded-2xl p-4 flex flex-wrap gap-2.5 items-center">
       <select v-model="kp" @change="fetchList(true)" class="text-xs px-3 py-2 rounded-xl border border-[#dfe6e1] bg-[#f9faf9]">
         <option value="">全部考点</option>
-        <option v-for="k in kps" :key="k.kp" :value="k.kp">{{ k.kp }} {{ k.name }} ({{ k.q_count }})</option>
+        <option v-for="k in kps" :key="k.kp" :value="k.kp">
+          {{ k.kp }} {{ k.name }} ({{ source === 'raw' ? (privateRawKpCounts[k.kp] || 0) : k.q_count }})
+        </option>
       </select>
 
       <select v-model="section" @change="fetchList(true)" class="text-xs px-3 py-2 rounded-xl border border-[#dfe6e1] bg-[#f9faf9]">

@@ -5,10 +5,10 @@
 **不刷题海。拆解一道真题，填补一个盲点。**
 
 专为中国中小学家庭打造的**自主学习整理软件 / 离线知识图谱与错题管理工具**  
-（首发聚焦上海新教材沪教版初中数学，当前已完整上线 **八年级上数学 `v1.4.0`**）
+（首发聚焦上海新教材沪教版初中数学，当前已完整上线 **八年级上数学 `v1.5.0`**）
 
 [![在线体验](https://img.shields.io/badge/🌐_免下载在线体验-k12.learnbox.cc-1f6f54?style=for-the-badge)](https://k12.learnbox.cc)
-[![Latest Release](https://img.shields.io/badge/Windows_绿色版-v1.4.0_(30MB)-1d4ed8?style=for-the-badge)](https://github.com/goking81/learnbox-web/releases/latest)
+[![Latest Release](https://img.shields.io/badge/Windows_绿色版-v1.5.0_(31MB)-1d4ed8?style=for-the-badge)](https://github.com/goking81/learnbox-web/releases/latest)
 [![Vue 3](https://img.shields.io/badge/Frontend-Vue_3_+_Tailwind-42b883?style=for-the-badge&logo=vue.js&logoColor=white)](#技术架构)
 [![FastAPI](https://img.shields.io/badge/Backend-FastAPI_+_SQLite-009688?style=for-the-badge&logo=fastapi&logoColor=white)](#技术架构)
 [![BYOK](https://img.shields.io/badge/AI-BYOK_自备接口-b45309?style=for-the-badge)](#自备-ai-接口byok与超纲护栏)
@@ -24,7 +24,7 @@
 无需注册账号、无需安装环境，手机与电脑浏览器打开官网即可直接上手体验核心必考模块、五步剥洋葱拆题与可拖动几何实验：
 
 - **产品官网与在线体验工作台**：[https://k12.learnbox.cc](https://k12.learnbox.cc)
-- **Windows 64 位绿色便携版（`v1.4.0`，约 30 MB）**：解压双击 `LearnBox.exe` 即用，免安装免配环境，所有数据仅存本地 `user_data/`
+- **Windows 64 位绿色便携版（`v1.5.0`，约 31 MB）**：解压双击 `LearnBox.exe` 即用，免安装免配环境，所有数据仅存本地 `user_data/`
 
 ![学径 LearnBox 产品官网首屏](docs/screenshots/01-landing-hero.png)
 
@@ -58,10 +58,10 @@
 
 ![压轴辅助线分步动态图解](docs/screenshots/03-geometry-sandbox.png)
 
-### 3. 📖 35 个新教材全册核心考点 8 块精讲 + 44 道 SymPy 验算母题
-- 严格按上海新教材 **第 19 → 20 → 21 → 22 章** 正序编排 **35/35 核心考点（0 空白考点）**；
+### 3. 📖 35 个新教材全册核心考点 8 块精讲（68 套考频排行）+ 138 道五步剥洋葱重构母题
+- 严格按上海新教材 **第 19 → 20 → 21 → 22 章** 正序编排 **35/35 核心考点（0 空白考点）**，支持一键切换「按教材章 / 按 68 套期末卷考频排行（`🔥必考 / ⭐高频` 直观分层）」；
 - 每个考点均配备结构化 **8 块实战精讲**（一句话讲透 · 核心考法 · 公式速记 · 孩子最常踩的坑 · 答题逻辑顺序 · 学霸小抄 · 真题题型模拟）；
-- 全部 **44 道重构母题**经由 Python SymPy 数学引擎逐题自动验算，全站采用**印刷级完整根号（带顶横线）与上下竖分数**渲染。
+- 全部 **138 道重构母题**（全 35 考点均 ≥ 3 题，高频考点 5~6 种细分考法，0 雷同、0 超纲）配 4 维精准同考法匹配，全站采用**印刷级完整根号（带顶横线）与上下竖分数**渲染。
 
 ![知识点精讲与同屏例题演练](docs/screenshots/04-handbook-sandbox.png)
 

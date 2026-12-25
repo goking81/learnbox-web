@@ -12,6 +12,7 @@ import time
 import uuid
 import zipfile
 from datetime import datetime, timedelta
+from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -96,7 +97,15 @@ app.add_middleware(
 @app.on_event("startup")
 def _startup():
     init_db()
-    sync_local_packs_on_startup()
+    applied = sync_local_packs_on_startup()
+    if applied:
+        try:
+            lic = get_license_status()
+            pk = get_pack_key("sh-hujiao-8a") if lic.get("activated") else None
+            with db_session() as conn:
+                _rematch_unpassed_mistakes_lossless(conn, pack_key=pk)
+        except Exception as exc:
+            print(f"[startup] rematch_unpassed_mistakes_lossless failed: {exc}")
 
 
 @app.get("/api/health")
@@ -144,6 +153,57 @@ def _ensure_cropped_question_urls(q_row: dict) -> Tuple[List[str], List[str]]:
         if ok_s and f"/api/media/data/qimg_cache/{s_dst.name}" not in out_s:
             out_s.insert(0, f"/api/media/data/qimg_cache/{s_dst.name}")
     return (out_q or q_imgs), out_s
+
+
+def _open_private_raw_db() -> Optional[sqlite3.Connection]:
+    """打开本机私人 1,325 道历年原卷只读索引库（仅存在于开发者/自家机器 user_data/private_raw_sh_8a.db，公发版不存在时静默返回 None）。"""
+    p = USER_DATA_DIR / "private_raw_sh_8a.db"
+    if not p.is_file():
+        return None
+    conn = sqlite3.connect(f"file:{p}?mode=ro", uri=True)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def _private_raw_kp_counts() -> Dict[str, int]:
+    rconn = _open_private_raw_db()
+    if not rconn:
+        return {}
+    try:
+        return {
+            r[0]: int(r[1])
+            for r in rconn.execute("SELECT kp, COUNT(*) FROM raw_questions GROUP BY kp").fetchall()
+        }
+    except Exception:
+        return {}
+    finally:
+        rconn.close()
+
+
+def _format_raw_question(row) -> Dict[str, Any]:
+    """格式化本机私人原卷真题：强制走自动切题图管线（纯题目图 + 可折叠原卷解析图），屏蔽残缺 PDF OCR 文本。"""
+    d = dict(row)
+    q_imgs, sol_imgs = _ensure_cropped_question_urls(d)
+    ans = (d.get("answer_txt") or "").strip()
+    return {
+        "qid": d["qid"],
+        "kp": d["kp"],
+        "kp_name": d["kp_name"],
+        "year": d["year"] or "",
+        "exam": d["exam"] or "",
+        "section": d["section"] or "",
+        "pos": d["pos"] or "",
+        "num": int(d["num"] or 0),
+        "q_images": q_imgs,
+        "sol_images": sol_imgs,
+        "stem_txt": "" if q_imgs else (d.get("stem_txt") or ""),
+        "svg_code": "",
+        "rich": None,
+        "answer_safe": ans if answer_text_safe(ans) else "",
+        "answer_txt": ans,
+        "analysis_txt": "" if sol_imgs else (d.get("analysis_txt") or ""),
+        "is_private_raw": True,
+    }
 
 
 def _format_question(row, pack_key: Optional[str] = None) -> Dict[str, Any]:
@@ -365,7 +425,7 @@ def get_knowledge_detail(kp: str, curriculum_key: str = "sh-hujiao-8a", student_
             }
         q_rows = conn.execute(
             """SELECT * FROM questions WHERE curriculum_key=? AND subject='数学' AND kp=?
-               ORDER BY CAST(year AS INTEGER) DESC, num ASC LIMIT 4""",
+               ORDER BY CAST(year AS INTEGER) DESC, num ASC LIMIT 6""",
             (curriculum_key, kp),
         ).fetchall()
         done_map = {
@@ -584,11 +644,12 @@ def list_models(curriculum_key: str = "sh-hujiao-8a"):
         return {"items": items, "license": lic}
 
 
-# ---------------- 4. 1752 道历年真题库分页刷题 ----------------
+# ---------------- 4. 历年真题库分页刷题（公发精编母题 + 本机私人 1,325 原卷双轨） ----------------
 @app.get("/api/questions")
 def search_questions(
     curriculum_key: str = "sh-hujiao-8a",
     student_id: int = 1,
+    source: str = Query("clean"),
     kp: str = "",
     section: str = "",
     year: str = "",
@@ -597,6 +658,77 @@ def search_questions(
     page_size: int = Query(10, ge=1, le=30),
 ):
     lic = get_license_status()
+    raw_counts = _private_raw_kp_counts()
+    raw_total_all = sum(raw_counts.values())
+
+    # 私人本机原卷模式（仅当 user_data/private_raw_sh_8a.db 存在时可用）
+    if source == "raw" and raw_total_all > 0:
+        rconn = _open_private_raw_db()
+        try:
+            rwhere = ["curriculum_key=?", "subject='数学'"]
+            rparams: List[Any] = [curriculum_key]
+            if kp:
+                rwhere.append("kp=?")
+                rparams.append(kp)
+            if section:
+                rwhere.append("section=?")
+                rparams.append(section)
+            if year:
+                rwhere.append("year=?")
+                rparams.append(year)
+            if q.strip():
+                like = f"%{q.strip()}%"
+                rwhere.append("(exam LIKE ? OR kp_name LIKE ? OR stem_txt LIKE ?)")
+                rparams.extend([like, like, like])
+            rwsql = " AND ".join(rwhere)
+            rtotal = rconn.execute(f"SELECT COUNT(*) FROM raw_questions WHERE {rwsql}", rparams).fetchone()[0]
+            rrows = rconn.execute(
+                f"""SELECT * FROM raw_questions WHERE {rwsql}
+                    ORDER BY CAST(year AS INTEGER) DESC, exam ASC, num ASC
+                    LIMIT ? OFFSET ?""",
+                rparams + [page_size, (page - 1) * page_size],
+            ).fetchall()
+            sections = [
+                r[0]
+                for r in rconn.execute(
+                    "SELECT DISTINCT section FROM raw_questions WHERE section!='' ORDER BY section"
+                ).fetchall()
+            ]
+            years = [
+                r[0]
+                for r in rconn.execute(
+                    "SELECT DISTINCT year FROM raw_questions WHERE year!='' ORDER BY CAST(year AS INTEGER) DESC"
+                ).fetchall()
+            ]
+        finally:
+            rconn.close()
+
+        with db_session() as conn:
+            done_map = {
+                r["target_id"]: r["result"]
+                for r in conn.execute(
+                    "SELECT target_id, result FROM attempts WHERE student_id=? AND target_type='question'",
+                    (student_id,),
+                ).fetchall()
+            }
+        items = []
+        for r in rrows:
+            it = _format_raw_question(r)
+            it["my_result"] = done_map.get(it["qid"], "")
+            items.append(it)
+        return {
+            "source": "raw",
+            "total": rtotal,
+            "page": page,
+            "page_size": page_size,
+            "sections": sections,
+            "years": years,
+            "items": items,
+            "is_free_limited": False,
+            "private_raw_total": raw_total_all,
+            "private_raw_kp_counts": raw_counts,
+        }
+
     where = ["curriculum_key=?", "subject='数学'"]
     params: List[Any] = [curriculum_key]
     if not lic["activated"]:
@@ -656,6 +788,7 @@ def search_questions(
             ).fetchall()
         ]
         return {
+            "source": "clean",
             "total": total,
             "page": page,
             "page_size": page_size,
@@ -663,7 +796,50 @@ def search_questions(
             "years": years,
             "items": items,
             "is_free_limited": not lic["activated"],
+            "private_raw_total": raw_total_all,
+            "private_raw_kp_counts": raw_counts,
         }
+
+
+def _infer_q_kind(qno: str = "", section: str = "", kaofa: str = "", stem: str = "") -> str:
+    """将题目归类为 choice / fill / proof / calc，用于同考法检验题精准对齐题型。"""
+    head = f"{qno} {section}"
+    if "选择" in head:
+        return "choice"
+    if "填空" in head:
+        return "fill"
+    if "计算" in head:
+        return "calc"
+    if any(w in head for w in ("证明", "作图", "几何")):
+        return "proof"
+    body = f"{kaofa} {stem}"
+    if any(w in body for w in ("求证", "如图", "全等", "三角形", "角平分线", "垂直平分线", "折叠")):
+        return "proof"
+    if any(w in body for w in ("概念", "判断", "说法", "辨析", "识别")):
+        return "choice"
+    return "calc"
+
+
+def _extract_math_terms(text: str) -> List[str]:
+    """从考法描述与题干中提取细粒度数学关键词（去除泛词，提高子考法命中精度）。"""
+    s = str(text or "")
+    if not s:
+        return []
+    vocab = [
+        "算术平方根", "平方根", "立方根", "无理数", "有理数", "实数", "数轴", "绝对值", "相反数",
+        "大小比较", "估算", "整数部分", "小数部分", "科学记数法", "近似数", "精确", "有效数字",
+        "有意义", "最简", "同类", "分母有理化", "有理化因式", "裂项", "非负", "完全平方", "平方差",
+        "移项", "降次", "一般形式", "系数", "因式分解", "十字相乘", "提公因式", "配方法", "配方",
+        "直接开平方", "公式法", "判别式", "无实", "相等", "不等", "韦达", "两根", "整体代入",
+        "实际应用", "修路", "草坪", "双循环", "单循环", "握手", "增长率", "利润", "分式方程", "增根",
+        "实数范围", "换元", "斜边中线", "30°", "互余", "判定", "勾股定理", "勾股数", "逆定理",
+        "等面积", "梯子", "双解", "分类讨论", "角平分线", "内心", "外心", "HL", "全等", "垂直平分线",
+        "不等式", "变号", "手拉手", "截长补短", "折叠", "尺规", "长方体", "周长", "库存", "折断",
+        "中垂线", "周长", "等腰", "等边", "三线合一", "轨迹", "尺规", "折叠", "将军饮马", "最值",
+        "不等式", "变号", "概念", "判断", "定义",
+    ]
+    found = [w for w in vocab if w in s]
+    return found
 
 
 def _pick_same_method_qids(
@@ -673,40 +849,104 @@ def _pick_same_method_qids(
     kaofa_kw: Optional[List[str]] = None,
     pack_key: Optional[str] = None,
     limit: int = 3,
+    qno: str = "",
+    kaofa: str = "",
+    stem_txt: str = "",
 ) -> List[str]:
-    """优先从同考点匹配同考法检验题；若该考点内置母题不足 2 道，自动用同章相邻高频考点题型补齐至 2~3 道，确保永不出现 0 题。"""
+    """4 维精准同考法匹配引擎：
+    1) 严格同考点锁定（35/35 考点均 ≥3 题，绝不再跨考点乱凑不相关大题）；
+    2) 题型对齐加权（选择/填空概念题优先配选择/填空，计算/证明大题优先配计算/解答）；
+    3) 细粒度子考法语义打分（综合 kaofa / kaofa_kw / stem_txt 命中母题 exam / key_point / stem）；
+    4) 题干相似度去重防线（同组任意两题相似度 ≥ 0.65 自动剔除，杜绝伪变式）。
+    """
+    from difflib import SequenceMatcher
+
     cand_rows = conn.execute(
-        "SELECT qid, kp, year, stem_txt, analysis_txt FROM questions WHERE subject='数学' AND kp=?",
+        "SELECT qid, kp, year, exam, section, stem_txt, analysis_txt, rich_json FROM questions WHERE subject='数学' AND kp=?",
         (kp,),
     ).fetchall()
-    kws = [k for k in (kaofa_kw or []) if k]
 
-    def _score_rows(rows):
-        out = []
+    target_kind = _infer_q_kind(qno=qno, kaofa=kaofa, stem=stem_txt)
+    kws = []
+    seen_kw = set()
+    for w in list(kaofa_kw or []) + _extract_math_terms(f"{kaofa} {stem_txt}"):
+        w = str(w or "").strip()
+        if w and len(w) >= 2 and w not in seen_kw:
+            seen_kw.add(w)
+            kws.append(w)
+
+    def _prepare_scored(rows):
+        scored = []
         for r in rows:
             if exclude_qid and r["qid"] == exclude_qid:
                 continue
             stem_p = decrypt_field(r["stem_txt"] or "", pack_key)
             ana_p = decrypt_field(r["analysis_txt"] or "", pack_key)
-            txt = ana_p + " " + stem_p
-            sc = sum(2 * txt.count(k) for k in kws)
-            out.append((sc, int(r["year"] or 0), r["qid"]))
-        out.sort(key=lambda t: (-t[0], -t[1], t[2]))
-        return [t[2] for t in out]
+            rich_raw = decrypt_field(r["rich_json"] or "", pack_key)
+            key_pt = ""
+            if rich_raw:
+                try:
+                    key_pt = str(json.loads(rich_raw).get("key_point") or "")
+                except Exception:
+                    key_pt = ""
+            exam_tag = str(r["exam"] or "")
+            cand_kind = _infer_q_kind(section=str(r["section"] or ""), kaofa=exam_tag, stem=stem_p)
 
-    picked = _score_rows(cand_rows)[:limit]
-    if len(picked) < 2 and "." in kp:
+            sc = 0.0
+            # 维度 2：题型对齐加权
+            if cand_kind == target_kind:
+                sc += 8.0
+            elif {cand_kind, target_kind} <= {"choice", "fill"}:
+                sc += 4.5
+            elif {cand_kind, target_kind} <= {"calc", "proof"}:
+                sc += 2.5
+
+            # 维度 3：细粒度子考法语义打分
+            meta_txt = f"{exam_tag} {key_pt}"
+            body_txt = f"{stem_p} {ana_p}"
+            for k in kws:
+                if k in meta_txt:
+                    sc += 5.0
+                if k in body_txt:
+                    sc += 2.0
+
+            # 若母题与原错题完全一样，略微降权让真正变式排在更前
+            if stem_txt and stem_p:
+                self_sim = SequenceMatcher(None, stem_txt[:120], stem_p[:120]).ratio()
+                if self_sim > 0.85:
+                    sc -= 6.0
+
+            scored.append((sc, int(r["year"] or 0), r["qid"], stem_p))
+        scored.sort(key=lambda t: (-t[0], -t[1], t[2]))
+        return scored
+
+    picked_ids: List[str] = []
+    picked_stems: List[str] = []
+
+    def _absorb(scored_list, min_score: float = -999.0):
+        for sc, _yr, qid, st_txt in scored_list:
+            if len(picked_ids) >= limit:
+                break
+            if sc < min_score or qid in picked_ids:
+                continue
+            # 维度 4：题干高相似度去重防线，彻底杜绝伪变式同时入选
+            if st_txt and any(SequenceMatcher(None, st_txt, prev).ratio() >= 0.65 for prev in picked_stems):
+                continue
+            picked_ids.append(qid)
+            picked_stems.append(st_txt)
+
+    _absorb(_prepare_scored(cand_rows))
+
+    # 仅在极罕见情况下（如未知/历史非标准考点，同考点不足 2 题）才启用同章语义兜底
+    if len(picked_ids) < 2 and "." in kp:
         ch_prefix = kp.split(".")[0] + ".%"
         near_rows = conn.execute(
-            "SELECT qid, kp, year, stem_txt, analysis_txt FROM questions WHERE subject='数学' AND kp LIKE ? AND kp!=?",
+            "SELECT qid, kp, year, exam, section, stem_txt, analysis_txt, rich_json FROM questions WHERE subject='数学' AND kp LIKE ? AND kp!=?",
             (ch_prefix, kp),
         ).fetchall()
-        for qid in _score_rows(near_rows):
-            if qid not in picked:
-                picked.append(qid)
-            if len(picked) >= min(limit, 3):
-                break
-    return picked[:limit]
+        _absorb(_prepare_scored(near_rows))
+
+    return picked_ids[:limit]
 
 
 def _extract_steps_from_question(q_fmt: Dict[str, Any]) -> List[str]:
@@ -755,7 +995,16 @@ def _heal_legacy_mistake_from_db(conn, m: Dict[str, Any], pack_key: Optional[str
     steps = _extract_steps_from_question(q_fmt)
     sm_ids = json.loads(m.get("same_method_json") or "[]")
     if not sm_ids:
-        sm_ids = _pick_same_method_qids(conn, m["kp"], exclude_qid=src_q["qid"], pack_key=pack_key, limit=3)
+        sm_ids = _pick_same_method_qids(
+            conn,
+            m["kp"],
+            exclude_qid=src_q["qid"],
+            pack_key=pack_key,
+            limit=3,
+            qno=m.get("qno") or "",
+            kaofa=m.get("kaofa") or "",
+            stem_txt=q_fmt["stem_txt"],
+        )
 
     new_correct = q_fmt.get("answer_txt") or m.get("correct_ans") or "见下方解题步骤"
     new_wrong = m.get("wrong_txt") or ""
@@ -795,7 +1044,101 @@ def _heal_legacy_mistake_from_db(conn, m: Dict[str, Any], pack_key: Optional[str
     m["same_method_json"] = sm_str
 
 
+def _rematch_unpassed_mistakes_lossless(conn, pack_key: Optional[str] = None, student_id: Optional[int] = None) -> Dict[str, int]:
+    """题库扩容或算法升级后，无损为未通关错题重配同考法题：
+    - 已通关错题（全部检验题均已标记 ok）原封不动，绝不擦除通关记录；
+    - 部分已做错题严格保留已作答的 qid，仅用 4 维精准匹配替换未做槽位并补足 3 题；
+    - 保留题与新选变式同样过 SequenceMatcher < 0.65 去重门槛。
+    """
+    q_rows = conn.execute("SELECT qid, kp, stem_txt FROM questions WHERE subject='数学'").fetchall()
+    valid_qids = {r["qid"] for r in q_rows}
+    stem_by_qid = {r["qid"]: decrypt_field(r["stem_txt"] or "", pack_key) for r in q_rows}
+
+    if student_id is not None:
+        m_rows = conn.execute(
+            "SELECT * FROM mistakes WHERE subject='数学' AND student_id=?", (student_id,)
+        ).fetchall()
+    else:
+        m_rows = conn.execute("SELECT * FROM mistakes WHERE subject='数学'").fetchall()
+
+    updated = 0
+    skipped_pass = 0
+    for m in m_rows:
+        cur_sm = json.loads(m["same_method_json"] or "[]")
+        att_rows = conn.execute(
+            "SELECT target_id, result FROM attempts WHERE student_id=? AND target_type='mistake_check' AND mistake_id=?",
+            (m["student_id"], m["id"]),
+        ).fetchall()
+        marks = {r["target_id"]: r["result"] for r in att_rows}
+        if cur_sm and all(marks.get(q) == "ok" for q in cur_sm):
+            skipped_pass += 1
+            continue
+
+        kept = [q for q in cur_sm if q in marks and q in valid_qids]
+        kept_stems = [stem_by_qid.get(q, "") for q in kept]
+        kaofa_kw = json.loads(m["kaofa_kw_json"] or "[]")
+        cands = _pick_same_method_qids(
+            conn,
+            m["kp"],
+            kaofa_kw=kaofa_kw,
+            exclude_qid=m["source_qid"] or "",
+            pack_key=pack_key,
+            limit=6,
+            qno=m["qno"] or "",
+            kaofa=m["kaofa"] or "",
+            stem_txt=m["stem_txt"] or "",
+        )
+        new_sm = list(kept)
+        for qid in cands:
+            if len(new_sm) >= 3:
+                break
+            if qid in new_sm:
+                continue
+            cand_stem = stem_by_qid.get(qid, "")
+            if cand_stem and any(
+                ks and SequenceMatcher(None, ks[:120], cand_stem[:120]).ratio() >= 0.65
+                for ks in kept_stems
+            ):
+                continue
+            new_sm.append(qid)
+            kept_stems.append(cand_stem)
+
+        if new_sm and new_sm != cur_sm:
+            conn.execute(
+                "UPDATE mistakes SET same_method_json=? WHERE id=?",
+                (json.dumps(new_sm, ensure_ascii=False), m["id"]),
+            )
+            updated += 1
+    return {"total": len(m_rows), "updated": updated, "skipped_pass": skipped_pass}
+
+
+@app.post("/api/mistakes/rematch")
+def rematch_mistakes_endpoint(student_id: int = 1):
+    """手动触发当前学生未通关错题的无损同考法重配（严格保留已作答/已通关记录）。"""
+    lic = get_license_status()
+    pk = get_pack_key("sh-hujiao-8a") if lic.get("activated") else None
+    with db_session() as conn:
+        res = _rematch_unpassed_mistakes_lossless(conn, pack_key=pk, student_id=student_id)
+    return {"ok": True, **res}
+
+
 # ---------------- 5. 错题本 + 同考法检验 + 备选池分页 ----------------
+def _qno_sort_key(qno: str) -> Tuple[int, int, str]:
+    """从题号文本（如 '第 6 题（选择）'、'解答题第22题(2)'）提取数字顺序 (主序号, 小问序号, 原文)。"""
+    s = str(qno or "").strip()
+    m = re.search(r"第\s*(\d+)", s)
+    if not m:
+        m = re.search(r"(\d+)", s)
+    main_num = int(m.group(1)) if m else 9999
+    sub_num = 0
+    if m:
+        rest = s[m.end() :]
+        ms = re.search(r"[（(]\s*(\d+)\s*[）)]|第\s*(\d+)\s*小?问", rest)
+        if ms:
+            sub_num = int(ms.group(1) or ms.group(2) or 0)
+    return (main_num, sub_num, s)
+
+
 @app.get("/api/mistakes")
 def list_mistakes(student_id: int = 1):
     with db_session() as conn:
@@ -805,6 +1148,7 @@ def list_mistakes(student_id: int = 1):
                 "SELECT * FROM exams WHERE student_id=? ORDER BY date DESC, id DESC", (student_id,)
             ).fetchall()
         ]
+        exam_rank = {e["id"]: idx for idx, e in enumerate(exams)}
         mis_rows = [
             dict(r)
             for r in conn.execute(
@@ -812,6 +1156,15 @@ def list_mistakes(student_id: int = 1):
                 (student_id,),
             ).fetchall()
         ]
+        # 同一份试卷内按题号数字从小到大排序（如 第6题 → 第11题 → 第16题 → … → 第24题），最新试卷排最前
+        mis_rows.sort(
+            key=lambda m: (
+                exam_rank.get(m.get("exam_id"), 9999),
+                -(int(str(m.get("created_at") or "0").replace("-", "")[:8]) if str(m.get("created_at") or "")[:4].isdigit() else 0),
+                _qno_sort_key(m.get("qno") or ""),
+                str(m.get("id") or ""),
+            )
+        )
         lic = get_license_status()
         pack_key = get_pack_key("sh-hujiao-8a") if lic["activated"] else None
 
@@ -843,13 +1196,14 @@ def list_mistakes(student_id: int = 1):
             for qr in conn.execute(f"SELECT * FROM questions WHERE qid IN ({ph})", list(all_qids)).fetchall():
                 q_map[qr["qid"]] = _format_question(qr, pack_key)
 
-        # 统计同考点备选题量
+        # 统计同考点备选题量（公发精编 + 本机私人原卷）
         kp_counts = {
             r["kp"]: r["cnt"]
             for r in conn.execute(
                 "SELECT kp, COUNT(*) AS cnt FROM questions WHERE subject='数学' GROUP BY kp"
             ).fetchall()
         }
+        raw_kp_counts = _private_raw_kp_counts()
 
         # 建立试卷 -> 原上传整页图索引（支持事后重裁原图，同时平滑兼容旧版已入库错题）
         upload_rows = conn.execute(
@@ -946,37 +1300,99 @@ def list_mistakes(student_id: int = 1):
             m["ok_count"] = ok_cnt
             self_used = 1 if (m.get("source_qid") and m.get("source_qid") not in sm_ids) else 0
             m["pool_count"] = max(0, kp_counts.get(m["kp"], 0) - same_kp_used - self_used)
+            m["raw_pool_count"] = raw_kp_counts.get(m["kp"], 0)
             out_mistakes.append(m)
 
         return {"exams": exams, "mistakes": out_mistakes}
 
 
 @app.get("/api/mistakes/{mistake_id}/pool")
-def get_mistake_pool(mistake_id: str, page: int = Query(1, ge=1), page_size: int = Query(8, ge=1, le=20)):
+def get_mistake_pool(
+    mistake_id: str,
+    source: str = Query("auto"),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(6, ge=1, le=20),
+):
     with db_session() as conn:
-        m = conn.execute("SELECT kp, source_qid, same_method_json FROM mistakes WHERE id=?", (mistake_id,)).fetchone()
+        m = conn.execute(
+            "SELECT kp, qno, kaofa, source_qid, same_method_json FROM mistakes WHERE id=?",
+            (mistake_id,),
+        ).fetchone()
         if not m:
             raise HTTPException(404, "未找到该错题")
         excl = set(json.loads(m["same_method_json"] or "[]"))
         if m["source_qid"]:
             excl.add(m["source_qid"])
-        rows = conn.execute(
+
+        clean_rows = conn.execute(
             "SELECT * FROM questions WHERE subject='数学' AND kp=? ORDER BY CAST(year AS INTEGER) DESC, num ASC",
             (m["kp"],),
         ).fetchall()
-        filtered = [r for r in rows if r["qid"] not in excl]
-        if not filtered and "." in m["kp"]:
+        clean_filtered = [r for r in clean_rows if r["qid"] not in excl]
+        clean_same_kp = len(clean_filtered) > 0
+        if not clean_filtered and "." in m["kp"]:
             ch_prefix = m["kp"].split(".")[0] + ".%"
             near_rows = conn.execute(
                 "SELECT * FROM questions WHERE subject='数学' AND kp LIKE ? AND kp!=? ORDER BY kp ASC, num ASC",
                 (ch_prefix, m["kp"]),
             ).fetchall()
-            filtered = [r for r in near_rows if r["qid"] not in excl]
-        lic = get_license_status()
-        pack_key = get_pack_key("sh-hujiao-8a") if lic["activated"] else None
-        total = len(filtered)
-        chunk = filtered[(page - 1) * page_size : page * page_size]
-        return {"total": total, "page": page, "page_size": page_size, "items": [_format_question(r, pack_key) for r in chunk]}
+            clean_filtered = [r for r in near_rows if r["qid"] not in excl]
+        clean_total = len(clean_filtered)
+
+        # 检查本机私人 1,325 道原卷池
+        raw_filtered = []
+        rconn = _open_private_raw_db()
+        if rconn:
+            try:
+                rrows = rconn.execute(
+                    "SELECT * FROM raw_questions WHERE kp=? ORDER BY CAST(year AS INTEGER) DESC, exam ASC, num ASC",
+                    (m["kp"],),
+                ).fetchall()
+                target_kind = _infer_q_kind(qno=m["qno"] or "", kaofa=m["kaofa"] or "")
+                # 同题型（选择/填空/解答）排前面，再按年份倒序，让加练更贴合错题题型
+                scored_raw = []
+                for rr in rrows:
+                    if rr["qid"] in excl:
+                        continue
+                    ck = _infer_q_kind(section=rr["section"] or "")
+                    rank = 0 if ck == target_kind else (1 if {ck, target_kind} <= {"choice", "fill"} else 2)
+                    scored_raw.append((rank, -int(rr["year"] or 0), rr["exam"] or "", int(rr["num"] or 0), rr))
+                scored_raw.sort(key=lambda t: (t[0], t[1], t[2], t[3]))
+                raw_filtered = [t[4] for t in scored_raw]
+            finally:
+                rconn.close()
+        raw_total = len(raw_filtered)
+
+        # source=auto：本机有同考点原卷时优先直出原卷扫描池（上方已给 3 道精编母题），用户可一键切换精编母题池
+        if source == "raw" and raw_total > 0:
+            active_source = "raw"
+        elif source == "clean":
+            active_source = "clean"
+        else:
+            active_source = "raw" if raw_total > 0 else "clean"
+
+        if active_source == "raw":
+            chunk = raw_filtered[(page - 1) * page_size : page * page_size]
+            items = [_format_raw_question(r) for r in chunk]
+            total = raw_total
+        else:
+            lic = get_license_status()
+            pack_key = get_pack_key("sh-hujiao-8a") if lic["activated"] else None
+            chunk = clean_filtered[(page - 1) * page_size : page * page_size]
+            items = [_format_question(r, pack_key) for r in chunk]
+            total = clean_total
+
+        return {
+            "source": active_source,
+            "raw_available": raw_total > 0,
+            "raw_total": raw_total,
+            "clean_total": clean_total,
+            "clean_same_kp": clean_same_kp,
+            "total": total,
+            "page": page,
+            "page_size": page_size,
+            "items": items,
+        }
 
 
 # ---------------- 6. 云端打卡与一键加错题 ----------------
@@ -1017,11 +1433,22 @@ def add_mistake_from_question(body: QuickAddMistakeIn):
     """在真题库刷错题时一键加入错题本：完整保留题干/SVG/答案/五步剥洋葱解析，并自动匹配 2~3 道同考法检验题。"""
     with db_session() as conn:
         q = conn.execute("SELECT * FROM questions WHERE qid=?", (body.qid,)).fetchone()
+        is_raw = False
+        if not q:
+            rconn = _open_private_raw_db()
+            if rconn:
+                try:
+                    q = rconn.execute("SELECT * FROM raw_questions WHERE qid=?", (body.qid,)).fetchone()
+                    if q:
+                        q = dict(q)
+                        is_raw = True
+                finally:
+                    rconn.close()
         if not q:
             raise HTTPException(404, "题目不存在")
         lic = get_license_status()
-        pack_key = get_pack_key(q["curriculum_key"] or "sh-hujiao-8a") if lic["activated"] else None
-        q_fmt = _format_question(q, pack_key)
+        pack_key = get_pack_key((q["curriculum_key"] if not is_raw else "sh-hujiao-8a") or "sh-hujiao-8a") if lic["activated"] else None
+        q_fmt = _format_raw_question(q) if is_raw else _format_question(q, pack_key)
 
         today = datetime.now().strftime("%Y-%m-%d")
         exam_id = f"{today}_真题库错题收录"
@@ -1030,7 +1457,16 @@ def add_mistake_from_question(body: QuickAddMistakeIn):
                VALUES (?, ?, '数学', ?, '真题库刷题错题本', '真题库一键收录', '', ?)""",
             (exam_id, body.student_id, today, now_iso()),
         )
-        sm_ids = _pick_same_method_qids(conn, q["kp"], exclude_qid=q["qid"], pack_key=pack_key, limit=3)
+        sm_ids = _pick_same_method_qids(
+            conn,
+            q["kp"],
+            exclude_qid=q["qid"],
+            pack_key=pack_key,
+            limit=3,
+            qno=f"{q['section']}第{q['num']}题",
+            kaofa=q["exam"] or "",
+            stem_txt=q_fmt.get("stem_txt") or "",
+        )
         rich = q_fmt.get("rich") or {}
         steps = _extract_steps_from_question(q_fmt)
         wrong_txt = rich.get("pitfalls") or "从历年真题库标记做错，需重点复盘本题条件拆解与易错坑。"
@@ -1115,7 +1551,17 @@ def update_mistake(mistake_id: str, body: UpdateMistakeIn):
             lic = get_license_status()
             pack_key = get_pack_key((stu["curriculum_key"] if stu else "") or "sh-hujiao-8a") if lic["activated"] else None
             kw = json.loads(row["kaofa_kw_json"] or "[]")
-            sm_ids = _pick_same_method_qids(conn, kp, exclude_qid=row["source_qid"] or "", kaofa_kw=kw, pack_key=pack_key, limit=3)
+            sm_ids = _pick_same_method_qids(
+                conn,
+                kp,
+                exclude_qid=row["source_qid"] or "",
+                kaofa_kw=kw,
+                pack_key=pack_key,
+                limit=3,
+                qno=qno,
+                kaofa=kaofa,
+                stem_txt=stem_txt,
+            )
             sm_json = json.dumps(sm_ids, ensure_ascii=False)
 
         conn.execute(
@@ -1618,7 +2064,16 @@ def confirm_upload(upload_id: str, body: ConfirmUploadIn):
             # 按考点 + 关键词自动从真题库挑 2~3 道同考法题（含激活解密关键词加权与同章兜底）
             lic = get_license_status()
             pack_key = get_pack_key(stu["curriculum_key"] or "sh-hujiao-8a") if lic["activated"] else None
-            sm_ids = _pick_same_method_qids(conn, it.kp, kaofa_kw=it.kaofa_kw, pack_key=pack_key, limit=3)
+            sm_ids = _pick_same_method_qids(
+                conn,
+                it.kp,
+                kaofa_kw=it.kaofa_kw,
+                pack_key=pack_key,
+                limit=3,
+                qno=it.qno,
+                kaofa=it.kaofa,
+                stem_txt=it.stem_txt,
+            )
 
             ok_guard, hits = check_guard(
                 [it.wrong_txt, it.why_txt, it.fix_txt] + list(it.steps or []), rules

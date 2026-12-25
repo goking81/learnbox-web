@@ -33,6 +33,8 @@ from model_examples_51 import (
     MODEL_SOLUTIONS_OVERRIDE,
 )
 from extra_kps_questions import EXTRA_KPS_QUESTIONS
+from kp_bank_105 import EXTRA_BANK_105, OVERRIDE_QIDS
+from kp_bank_highfreq_plus import EXTRA_HIGHFREQ_31
 from math_fmt import normalize_math_syntax
 
 SRC_DB = ROOT_DIR / "data" / "learnbox.db"
@@ -128,18 +130,37 @@ def _kp_sort_key(kp: str) -> int:
     return int(parts[0]) * 100 + int(parts[1])
 
 
-def build_pack(version: str = "1.4.0") -> None:
+def build_pack(version: str = "1.5.0", skip_site_manifest: bool = False) -> None:
     if not SRC_DB.exists():
         raise FileNotFoundError(f"未找到源数据库：{SRC_DB}")
     if not SAMPLE_20_JSON.exists():
         raise FileNotFoundError(f"未找到 20 题验算样板：{SAMPLE_20_JSON}，请先运行 generate_sample_20.py")
 
     pack_key = _load_pack_key("sh-hujiao-8a")
-    sample_20 = json.loads(SAMPLE_20_JSON.read_text(encoding="utf-8"))
+    sample_20 = [q for q in json.loads(SAMPLE_20_JSON.read_text(encoding="utf-8")) if q["qid"] not in OVERRIDE_QIDS]
+    extra_base = [q for q in EXTRA_KPS_QUESTIONS if q["qid"] not in OVERRIDE_QIDS]
     all_questions = sorted(
-        sample_20 + EXTRA_KPS_QUESTIONS,
+        sample_20 + extra_base + EXTRA_BANK_105 + EXTRA_HIGHFREQ_31,
         key=lambda q: (_kp_sort_key(q["kp"]), q["qid"]),
     )
+
+    # 质量红线断言：同考点题量 ≥ 3、严禁重复 qid、严禁同考点雷同题（伪变式）！
+    from difflib import SequenceMatcher
+    seen_qids = set()
+    by_kp_stems: dict[str, list[tuple[str, str]]] = {}
+    for q in all_questions:
+        assert q["qid"] not in seen_qids, f"重复 qid：{q['qid']}"
+        seen_qids.add(q["qid"])
+        for bad_draft in ("待验", "不成立则改", "重新验算"):
+            assert bad_draft not in (q["stem_txt"] + q["analysis_txt"] + q["answer_txt"]), f"草稿残留：{q['qid']}"
+        by_kp_stems.setdefault(q["kp"], []).append((q["qid"], q["stem_txt"]))
+
+    for kp_code, pairs in by_kp_stems.items():
+        assert len(pairs) >= 3, f"题量红线断言失败：考点 {kp_code} 仅有 {len(pairs)} 道题（要求 ≥ 3）"
+        for i in range(len(pairs)):
+            for j in range(i + 1, len(pairs)):
+                sim = SequenceMatcher(None, pairs[i][1], pairs[j][1]).ratio()
+                assert sim < 0.65, f"雷同题断言失败：{kp_code} 的 {pairs[i][0]} 与 {pairs[j][0]} 题干相似度={sim:.2f}（要求 < 0.65）"
 
     OUT_PACK.parent.mkdir(parents=True, exist_ok=True)
     if OUT_PACK.exists():
@@ -360,9 +381,10 @@ def build_pack(version: str = "1.4.0") -> None:
             "latest_version": version,
             "download_url": "https://auth.learnbox.cc/download/LearnBox-win64.zip",
             "changelog": [
-                "v1.4.0 期末真卷手绘红绿热力地图首屏直出：实时联动孩子错题库，左右直接翻页，新用户自动呈现纯命题规律批注",
-                "内测推广期内置「免配置拍照识卷通道」（未激活送 10 页、激活送 50 页），并全面升级 4 层精准切图、拖框重裁与错题编辑删除",
-                "全站题面升级「微暖真卷扫描质感」与按需剥洋葱条件标色；全面打通复习地图 ↔ 知识点精讲 ↔ 错题攻克定向筛选跳转",
+                "v1.5.0 重构母题库重磅扩容至 138 道（35 个新八上考点全 ≥ 3 题，Top 13 高频考点达 5~6 种细分考法，0 雷同、0 串词、0 超纲）",
+                "同考法匹配升级 4 维精准算法（严格同考点 + 题型对齐 + 数学术语语义打分 + 防雷同去重），更新后自动无损重配未通关错题且完整保留已做进度",
+                "「知识点精讲」融合 68 套上海期末真题考频分层（🔥必考 / ⭐高频徽标与覆盖热度条），支持「按教材章 / 按考频排行」一键切换",
+                "全站主侧栏、错题目录与压轴模型目录均支持一键收起全宽阅读；错题按同卷题号正序排列，并修复手绘期末地图公式排版细节",
             ],
         },
         "packs": [
@@ -378,14 +400,15 @@ def build_pack(version: str = "1.4.0") -> None:
     }
     manifest_text = json.dumps(manifest, ensure_ascii=False, indent=2)
     OUT_MANIFEST.write_text(manifest_text, encoding="utf-8")
-    SITE_MANIFEST.parent.mkdir(parents=True, exist_ok=True)
-    SITE_MANIFEST.write_text(manifest_text, encoding="utf-8")
+    if not skip_site_manifest:
+        SITE_MANIFEST.parent.mkdir(parents=True, exist_ok=True)
+        SITE_MANIFEST.write_text(manifest_text, encoding="utf-8")
     print(f"✅ 混合加密合规资料包已生成：{OUT_PACK} ({OUT_PACK.stat().st_size} bytes)")
     print(
-        f"   加密分块统计：{enc_kp_cnt}/35 付费考点已加密 | {enc_model_cnt}/16 付费模型已加密（{total_model_ex}/48 全对板例题，{svg_model_ex} 幅精确 SVG 图） | {enc_q_cnt}/{len(all_questions)} 付费母题已加密（35/35 考点 100% 覆盖）"
+        f"   加密分块统计：{enc_kp_cnt}/35 付费考点已加密 | {enc_model_cnt}/16 付费模型已加密（{total_model_ex}/48 全对板例题，{svg_model_ex} 幅精确 SVG 图） | {enc_q_cnt}/{len(all_questions)} 付费母题已加密（35/35 考点均 ≥3 题，0 雷同伪变式！）"
     )
-    print(f"   SHA256={h[:16]}… | 已同步更新 {SITE_MANIFEST} | 0 第三方扫描图 | 0 非八上超纲词 | 0 明文付费内容泄漏")
+    print(f"   SHA256={h[:16]}… | {'跳过 site/manifest.json（本地验证模式）' if skip_site_manifest else f'已同步更新 {SITE_MANIFEST}'} | 0 第三方扫描图 | 0 非八上超纲词 | 0 明文付费内容泄漏")
 
 
 if __name__ == "__main__":
-    build_pack()
+    build_pack(skip_site_manifest=("--local-only" in sys.argv))

@@ -14,7 +14,7 @@ const ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'
 const GITHUB_OWNER = 'goking81'
 const GITHUB_REPO = 'learnbox-web'
 const MANIFEST_URL = 'https://k12.learnbox.cc/manifest.json'
-const FALLBACK_VERSION = '1.4.0'
+const FALLBACK_VERSION = '1.5.0'
 const DEFAULT_PUBLIC_KEY_B64 = 'qTb8o6wIzzAowV51U+XkJO0WNFifXT5oXU/yxSl03GU='
 
 function jsonResp(data, status = 200) {
@@ -293,7 +293,45 @@ async function handleAdminWaitlist(request, env, url) {
   })
 }
 
-async function handleDownload(request, url) {
+async function sha256Short(text) {
+  if (!text) return ''
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
+  const arr = new Uint8Array(buf)
+  let hex = ''
+  for (let i = 0; i < 6; i++) hex += arr[i].toString(16).padStart(2, '0')
+  return hex
+}
+
+async function recordDownloadEvent(request, env, url, ver) {
+  try {
+    // 忽略续传分片请求（仅记录整包首次下载，防止多线程下载器把 1 次下载算成多次）
+    const rng = (request.headers.get('Range') || '').trim()
+    if (rng && !/^bytes=0-/i.test(rng)) return
+    const ip = request.headers.get('CF-Connecting-IP') || ''
+    const ipHash = await sha256Short(`lbx-dl:${ip}`)
+    const ref = request.headers.get('Referer') || ''
+    let src = (url.searchParams.get('src') || '').trim().slice(0, 40)
+    if (!src && ref) {
+      try {
+        src = new URL(ref).hostname.slice(0, 40)
+      } catch {
+        src = ref.slice(0, 40)
+      }
+    }
+    const cf = request.cf || {}
+    const country = String(cf.country || '').slice(0, 16)
+    const city = String(cf.city || cf.region || '').slice(0, 48)
+    const ua = String(request.headers.get('User-Agent') || '').slice(0, 160)
+    const nowIso = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')
+    await env.DB.prepare(
+      'INSERT INTO download_events (version, source, ip_hash, country, city, user_agent, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    )
+      .bind(ver, src || 'direct', ipHash, country, city, ua, nowIso)
+      .run()
+  } catch {}
+}
+
+async function handleDownload(request, env, ctx, url) {
   // 支持显式版本 ?v=1.1.4 或默认从 k12.learnbox.cc/manifest.json 自动取最新版本号
   let ver = (url.searchParams.get('v') || '').replace(/^v/i, '').trim()
   if (!ver || !/^\d+\.\d+\.\d+$/.test(ver)) {
@@ -337,6 +375,16 @@ async function handleDownload(request, url) {
   headers.set('X-LearnBox-Version', ver)
   const cl = upstream.headers.get('Content-Length')
   if (cl) headers.set('Content-Length', cl)
+
+  // 仅对真实 GET 下载异步写入 D1 打点（HEAD 探活不计数，waitUntil 零延迟影响下载速度）
+  if (!isHead && env.DB) {
+    const p = recordDownloadEvent(request, env, url, ver)
+    if (ctx && typeof ctx.waitUntil === 'function') {
+      ctx.waitUntil(p)
+    } else {
+      await p
+    }
+  }
 
   return new Response(isHead ? null : upstream.body, {
     status: 200,
@@ -747,8 +795,206 @@ async function handleAdminPromoStats(request, env) {
   })
 }
 
+async function handleAdminPromoPing(request, env) {
+  const auth = request.headers.get('Authorization') || ''
+  if (!env.ADMIN_TOKEN || auth !== `Bearer ${env.ADMIN_TOKEN}`) {
+    return jsonResp({ error: 'Unauthorized' }, 401)
+  }
+  const cfg = getPromoCfg(env)
+  let parsed = null
+  try {
+    parsed = new URL(cfg.baseUrl)
+  } catch {}
+  const host = parsed ? parsed.hostname : ''
+  const isPrivateHost =
+    host === 'localhost' ||
+    /^127\./.test(host) ||
+    /^10\./.test(host) ||
+    /^192\.168\./.test(host) ||
+    /^172\.(1[6-9]|2\d|3[0-1])\./.test(host)
+  const isRawIp = /^\d{1,3}(\.\d{1,3}){3}$/.test(host)
+  const info = {
+    configured: cfg.configured,
+    scheme: parsed ? parsed.protocol : 'invalid',
+    has_port: Boolean(parsed && parsed.port),
+    path_suffix: parsed ? parsed.pathname : '',
+    is_private_host: isPrivateHost,
+    is_raw_ip: isRawIp,
+    model_name: cfg.model,
+    has_api_key: Boolean(cfg.apiKey && cfg.apiKey.toLowerCase() !== 'none'),
+  }
+  const headers = { 'Content-Type': 'application/json' }
+  if (info.has_api_key) headers.Authorization = `Bearer ${cfg.apiKey}`
+
+  async function probe(name, targetUrl, init) {
+    const t0 = Date.now()
+    try {
+      const r = await fetch(targetUrl, init)
+      const txt = (await r.text().catch(() => '')).slice(0, 320)
+      return {
+        name,
+        status: r.status,
+        latency_ms: Date.now() - t0,
+        server_hdr: r.headers.get('server') || '',
+        cf_ray: r.headers.get('cf-ray') || '',
+        body_snippet: txt,
+      }
+    } catch (e) {
+      return { name, error: String(e).slice(0, 220), latency_ms: Date.now() - t0 }
+    }
+  }
+
+  const modelsRes = await probe('GET /models', `${cfg.baseUrl}/models`, { method: 'GET', headers })
+  const chatRes = await probe('POST /chat/completions', `${cfg.baseUrl}/chat/completions`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      model: cfg.model,
+      messages: [{ role: 'user', content: '回复OK' }],
+      max_tokens: 16,
+      temperature: 0,
+    }),
+  })
+  return jsonResp({ ok: true, info, modelsRes, chatRes })
+}
+
+async function handleAdminOverview(request, env) {
+  const auth = request.headers.get('Authorization') || ''
+  if (!env.ADMIN_TOKEN || auth !== `Bearer ${env.ADMIN_TOKEN}`) {
+    return jsonResp({ error: 'Unauthorized' }, 401)
+  }
+
+  // 今日起止按北京时间（UTC+8）换算为 UTC ISO
+  const nowMs = Date.now()
+  const bjNow = new Date(nowMs + 8 * 3600 * 1000)
+  const bjDateStr = bjNow.toISOString().slice(0, 10)
+  const bjTodayStartUtc = new Date(`${bjDateStr}T00:00:00+08:00`).toISOString().replace(/\.\d{3}Z$/, 'Z')
+
+  // 1. 下载统计
+  let downloads = {
+    total: 0,
+    unique_downloaders: 0,
+    today: 0,
+    today_unique: 0,
+    by_version: [],
+    by_city: [],
+    recent: [],
+  }
+  try {
+    const dlSummary = await env.DB.prepare(
+      `SELECT COUNT(*) AS total,
+              COUNT(DISTINCT ip_hash) AS uniq,
+              SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS today_cnt
+       FROM download_events`,
+    )
+      .bind(bjTodayStartUtc)
+      .first()
+    const dlTodayUniq = await env.DB.prepare(
+      'SELECT COUNT(DISTINCT ip_hash) AS cnt FROM download_events WHERE created_at >= ?',
+    )
+      .bind(bjTodayStartUtc)
+      .first()
+    const byVer = await env.DB.prepare(
+      'SELECT version, COUNT(*) AS cnt, COUNT(DISTINCT ip_hash) AS uniq FROM download_events GROUP BY version ORDER BY cnt DESC',
+    ).all()
+    const byCity = await env.DB.prepare(
+      "SELECT COALESCE(NULLIF(city, ''), country, 'Unknown') AS loc, COUNT(*) AS cnt, COUNT(DISTINCT ip_hash) AS uniq FROM download_events GROUP BY loc ORDER BY cnt DESC LIMIT 15",
+    ).all()
+    const recentDl = await env.DB.prepare(
+      'SELECT version, source, ip_hash, country, city, created_at FROM download_events ORDER BY id DESC LIMIT 20',
+    ).all()
+    downloads = {
+      total: Number(dlSummary?.total || 0),
+      unique_downloaders: Number(dlSummary?.uniq || 0),
+      today: Number(dlSummary?.today_cnt || 0),
+      today_unique: Number(dlTodayUniq?.cnt || 0),
+      by_version: byVer.results || [],
+      by_city: byCity.results || [],
+      recent: recentDl.results || [],
+    }
+  } catch {}
+
+  // 2. 激活码与绑定设备
+  const licRows = (
+    await env.DB.prepare(
+      'SELECT code, status, max_devices, note, created_at FROM licenses ORDER BY created_at DESC',
+    ).all()
+  ).results || []
+  const bindRows = (
+    await env.DB.prepare(
+      'SELECT code, device_id, app_version, first_seen, last_seen FROM device_bindings ORDER BY last_seen DESC',
+    ).all()
+  ).results || []
+  const bindsByCode = {}
+  for (const b of bindRows) {
+    if (!bindsByCode[b.code]) bindsByCode[b.code] = []
+    bindsByCode[b.code].push(b)
+  }
+  const byBatch = {}
+  const activeDetails = []
+  for (const l of licRows) {
+    const batch = l.note || 'default'
+    if (!byBatch[batch]) byBatch[batch] = { total: 0, activated_codes: 0, bound_devices: 0 }
+    byBatch[batch].total += 1
+    const bs = bindsByCode[l.code] || []
+    if (bs.length > 0) {
+      byBatch[batch].activated_codes += 1
+      byBatch[batch].bound_devices += bs.length
+      activeDetails.push({
+        code: l.code,
+        note: batch,
+        status: l.status,
+        max_devices: l.max_devices,
+        devices: bs,
+      })
+    }
+  }
+
+  // 3. 官方免费拍照识卷通道
+  const cfg = getPromoCfg(env)
+  const gRow = await env.DB.prepare('SELECT used_pages, updated_at FROM promo_global_quota WHERE id = 1').first()
+  const devRows = (
+    await env.DB.prepare(
+      'SELECT device_id, used_pages, day_count, last_day_bucket, last_used_at FROM promo_device_usage ORDER BY last_used_at DESC LIMIT 50',
+    ).all()
+  ).results || []
+
+  // 4. 官网早鸟留资
+  const wlRows = (
+    await env.DB.prepare(
+      'SELECT contact, grade, platform, source, note, created_at FROM waitlist ORDER BY id DESC LIMIT 30',
+    ).all()
+  ).results || []
+  const wlTotalRow = await env.DB.prepare('SELECT COUNT(*) AS cnt FROM waitlist').first()
+
+  return jsonResp({
+    ok: true,
+    bj_date: bjDateStr,
+    generated_at: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),
+    downloads,
+    licenses: {
+      total_codes: licRows.length,
+      activated_codes: activeDetails.length,
+      total_bound_devices: bindRows.length,
+      by_batch: byBatch,
+      activated_list: activeDetails,
+    },
+    promo_vision: {
+      global_used: Number(gRow?.used_pages || 0),
+      global_limit: cfg.globalLimit,
+      global_remaining: Math.max(0, cfg.globalLimit - Number(gRow?.used_pages || 0)),
+      active_devices: devRows.length,
+      devices: devRows,
+    },
+    waitlist: {
+      total: Number(wlTotalRow?.cnt || 0),
+      recent: wlRows,
+    },
+  })
+}
+
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     if (request.method === 'OPTIONS') return jsonResp({ ok: true })
     const url = new URL(request.url)
 
@@ -756,7 +1002,10 @@ export default {
       return jsonResp({ ok: true, service: 'learnbox-license-api' })
     }
     if ((request.method === 'GET' || request.method === 'HEAD') && (url.pathname === '/download/LearnBox-win64.zip' || url.pathname === '/download/latest')) {
-      return handleDownload(request, url)
+      return handleDownload(request, env, ctx, url)
+    }
+    if (request.method === 'GET' && url.pathname === '/v1/admin/overview') {
+      return handleAdminOverview(request, env)
     }
     if (request.method === 'POST' && url.pathname === '/v1/activate') {
       return handleActivateOrRenew(request, env, false)
@@ -784,6 +1033,9 @@ export default {
     }
     if (request.method === 'GET' && url.pathname === '/v1/admin/promo-stats') {
       return handleAdminPromoStats(request, env)
+    }
+    if (request.method === 'GET' && url.pathname === '/v1/admin/promo-ping') {
+      return handleAdminPromoPing(request, env)
     }
     return jsonResp({ error: 'Not Found' }, 404)
   },

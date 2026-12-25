@@ -17,17 +17,81 @@ const currentKp = ref(props.initialKp || '')
 const detail = ref(null)
 const loading = ref(false)
 const filterText = ref('')
+const sortMode = ref('chapter') // 'chapter' 按教材章节(19→22) | 'freq' 按68套考频排行
+const levelFilter = ref('') // '' 全部 | '必考' | '高频' | '中频' | '基础'
 const addedToast = ref('')
 const genItem = ref(null)
 const genBusy = ref(false)
 const sidebarCollapsed = ref(false)
 const viewMode = ref('all') // 'all' (精讲 + 宽屏演练) | 'practice' (专注刷本节例题)
 
+const LEVEL_ORDER = ['必考', '高频', '中频', '基础']
+const LEVEL_GROUP_TITLES = {
+  必考: '🔥 必考核心（覆盖 ≥ 35/68 套）',
+  高频: '⭐ 高频常考（覆盖 21~34/68 套）',
+  中频: '📌 中频考点（覆盖 10~20/68 套）',
+  基础: '📘 基础低频（覆盖 ≤ 9/68 套）',
+}
+
+function levelBadgeText(lv) {
+  if (lv === '必考') return '🔥必考'
+  if (lv === '高频') return '⭐高频'
+  if (lv === '中频') return '中频'
+  return '基础'
+}
+
+function levelBadgeClass(lv, active = false) {
+  if (active) {
+    if (lv === '必考') return 'bg-rose-500/90 text-white border-rose-300/40'
+    if (lv === '高频') return 'bg-amber-400/90 text-[#17261f] border-amber-200/50'
+    return 'bg-white/20 text-white border-white/25'
+  }
+  if (lv === '必考') return 'bg-rose-50 text-rose-700 border-rose-200'
+  if (lv === '高频') return 'bg-amber-50 text-amber-800 border-amber-200'
+  if (lv === '中频') return 'bg-sky-50 text-sky-700 border-sky-200'
+  return 'bg-[#f4f6f4] text-[#6b7b73] border-[#dfe6e1]'
+}
+
+function coverBarClass(lv, active = false) {
+  if (active) return 'bg-white/80'
+  if (lv === '必考') return 'bg-gradient-to-r from-rose-500 to-orange-400'
+  if (lv === '高频') return 'bg-gradient-to-r from-amber-500 to-emerald-500'
+  if (lv === '中频') return 'bg-sky-500'
+  return 'bg-[#b5c2bc]'
+}
+
+function coverPct(covers) {
+  return Math.min(100, Math.round(((Number(covers) || 0) / 68) * 100))
+}
+
+const levelCounts = computed(() => {
+  const cnt = { 必考: 0, 高频: 0, 中频: 0, 基础: 0 }
+  for (const it of list.value) {
+    if (cnt[it.level] !== undefined) cnt[it.level]++
+  }
+  return cnt
+})
+
 const grouped = computed(() => {
   const kw = filterText.value.trim().toLowerCase()
+  const filtered = list.value.filter((item) => {
+    if (levelFilter.value && item.level !== levelFilter.value) return false
+    if (kw && !(`${item.kp} ${item.name} ${item.chapter} ${item.level}`.toLowerCase().includes(kw))) return false
+    return true
+  })
+
+  if (sortMode.value === 'freq') {
+    const sorted = [...filtered].sort((a, b) => (b.covers - a.covers) || (b.q_count - a.q_count))
+    const map = new Map()
+    for (const lv of LEVEL_ORDER) {
+      const bucket = sorted.filter((x) => x.level === lv)
+      if (bucket.length) map.set(LEVEL_GROUP_TITLES[lv] || lv, bucket)
+    }
+    return Array.from(map.entries())
+  }
+
   const map = new Map()
-  for (const item of list.value) {
-    if (kw && !(`${item.kp} ${item.name} ${item.chapter}`.toLowerCase().includes(kw))) continue
+  for (const item of filtered) {
     if (!map.has(item.chapter)) map.set(item.chapter, [])
     map.get(item.chapter).push(item)
   }
@@ -125,15 +189,15 @@ onMounted(loadList)
     <div
       v-else
       class="grid gap-4 items-start"
-      :class="sidebarCollapsed ? 'grid-cols-1' : 'lg:grid-cols-[240px_1fr]'"
+      :class="sidebarCollapsed ? 'grid-cols-1' : 'lg:grid-cols-[276px_1fr]'"
     >
-      <!-- 左栏：本学期 41 考点目录树（支持一键折叠，给精讲与例题腾出满屏宽度） -->
+      <!-- 左栏：本学期 35 考点目录树（支持「按教材章 / 按68套考频排行」切换 + 必考/高频直显 + 一键折叠） -->
       <div
         v-show="!sidebarCollapsed"
         class="bg-white border border-[#dfe6e1] rounded-2xl p-3 lg:sticky lg:top-[72px] max-h-[calc(100vh-92px)] flex flex-col"
       >
         <div class="flex items-center justify-between gap-1 px-1 pb-2">
-          <span class="text-xs font-bold text-[#607268]">八上数学 · {{ list.length }} 个考点</span>
+          <span class="text-xs font-bold text-[#17261f]">八上数学 · {{ list.length }} 考点</span>
           <button
             @click="sidebarCollapsed = true"
             class="hidden lg:inline-flex items-center text-[11px] px-1.5 py-0.5 rounded-md border border-[#dfe6e1] text-[#607268] hover:border-[#1f6f54] hover:text-[#1f6f54] cursor-pointer"
@@ -142,6 +206,57 @@ onMounted(loadList)
             ◀ 收起
           </button>
         </div>
+
+        <!-- 排序切换：按教材章节 vs 按 68 套真题考频排行 -->
+        <div class="grid grid-cols-2 gap-1 p-0.5 mb-2 rounded-xl bg-[#f4f7f5] border border-[#e6ece8] text-[11px]">
+          <button
+            @click="sortMode = 'chapter'"
+            class="py-1 rounded-lg font-semibold transition cursor-pointer"
+            :class="sortMode === 'chapter' ? 'bg-white text-[#1f6f54] shadow-xs' : 'text-[#607268] hover:text-[#17261f]'"
+          >
+            📖 按教材章
+          </button>
+          <button
+            @click="sortMode = 'freq'"
+            class="py-1 rounded-lg font-semibold transition cursor-pointer"
+            :class="sortMode === 'freq' ? 'bg-white text-rose-700 shadow-xs' : 'text-[#607268] hover:text-[#17261f]'"
+          >
+            🔥 按考频排行
+          </button>
+        </div>
+
+        <!-- 考频分层快捷筛选胶囊 -->
+        <div class="flex flex-wrap gap-1 mb-2 text-[10px]">
+          <button
+            @click="levelFilter = ''"
+            class="px-2 py-0.5 rounded-full border cursor-pointer transition"
+            :class="!levelFilter ? 'bg-[#1f6f54] text-white border-[#1f6f54] font-semibold' : 'bg-[#f9faf9] text-[#607268] border-[#dfe6e1] hover:border-[#1f6f54]'"
+          >
+            全 {{ list.length }}
+          </button>
+          <button
+            @click="levelFilter = levelFilter === '必考' ? '' : '必考'"
+            class="px-2 py-0.5 rounded-full border cursor-pointer transition"
+            :class="levelFilter === '必考' ? 'bg-rose-600 text-white border-rose-600 font-semibold' : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'"
+          >
+            🔥必考 {{ levelCounts['必考'] }}
+          </button>
+          <button
+            @click="levelFilter = levelFilter === '高频' ? '' : '高频'"
+            class="px-2 py-0.5 rounded-full border cursor-pointer transition"
+            :class="levelFilter === '高频' ? 'bg-amber-600 text-white border-amber-600 font-semibold' : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'"
+          >
+            ⭐高频 {{ levelCounts['高频'] }}
+          </button>
+          <button
+            @click="levelFilter = levelFilter === '中频' ? '' : '中频'"
+            class="px-2 py-0.5 rounded-full border cursor-pointer transition"
+            :class="levelFilter === '中频' ? 'bg-sky-600 text-white border-sky-600 font-semibold' : 'bg-sky-50 text-sky-700 border-sky-200 hover:bg-sky-100'"
+          >
+            中频 {{ levelCounts['中频'] }}
+          </button>
+        </div>
+
         <input
           v-model="filterText"
           placeholder="筛选考点编号或名称…"
@@ -149,27 +264,57 @@ onMounted(loadList)
         />
         <div class="overflow-y-auto space-y-3 pr-0.5 flex-1">
           <div v-for="[ch, items] in grouped" :key="ch">
-            <div class="text-[11px] font-bold text-[#607268] px-2 mb-1">{{ ch }}</div>
+            <div class="text-[11px] font-bold text-[#607268] px-1.5 mb-1">{{ ch }}</div>
             <button
               v-for="it in items"
               :key="it.kp"
               @click="loadDetail(it.kp)"
-              class="w-full text-left px-2.5 py-2 rounded-xl text-xs mb-1 flex items-center gap-1.5 transition cursor-pointer"
+              class="w-full text-left px-2.5 py-2 rounded-xl text-xs mb-1 transition cursor-pointer space-y-1"
               :class="it.kp === currentKp ? 'bg-[#1f6f54] text-white font-semibold' : 'hover:bg-[#e8f3ee]'"
             >
-              <span class="font-mono opacity-85 shrink-0">{{ it.kp }}</span>
-              <span class="truncate flex-1">{{ it.name }}</span>
-              <span v-if="it.locked" class="text-[11px] opacity-75 shrink-0" title="完整版解锁">🔒</span>
-              <span
-                v-else-if="it.mistake_pending > 0"
-                class="text-[10px] px-1.5 py-0.2 rounded font-bold shrink-0"
-                :class="it.kp === currentKp ? 'bg-red-400/35 text-white' : 'bg-red-50 text-red-600'"
-                :title="`本考点有 ${it.mistake_pending} 道未通关错题`"
-              >
-                {{ it.mistake_pending }}错
-              </span>
-              <span v-else-if="it.is_read" class="text-[11px]" :class="it.kp === currentKp ? 'text-emerald-200' : 'text-emerald-600'">✓</span>
+              <div class="flex items-center gap-1.5">
+                <span
+                  class="text-[10px] px-1.5 py-0.2 rounded-md border font-bold shrink-0 leading-4"
+                  :class="levelBadgeClass(it.level, it.kp === currentKp)"
+                >
+                  {{ levelBadgeText(it.level) }}
+                </span>
+                <span class="font-mono opacity-85 shrink-0">{{ it.kp }}</span>
+                <span class="truncate flex-1">{{ it.name }}</span>
+                <span v-if="it.locked" class="text-[11px] opacity-75 shrink-0" title="完整版解锁">🔒</span>
+                <span
+                  v-else-if="it.mistake_pending > 0"
+                  class="text-[10px] px-1.5 py-0.2 rounded font-bold shrink-0"
+                  :class="it.kp === currentKp ? 'bg-red-400/40 text-white' : 'bg-red-50 text-red-600'"
+                  :title="`本考点有 ${it.mistake_pending} 道未通关错题`"
+                >
+                  {{ it.mistake_pending }}错
+                </span>
+                <span v-else-if="it.is_read" class="text-[11px] shrink-0" :class="it.kp === currentKp ? 'text-emerald-200' : 'text-emerald-600'">✓</span>
+              </div>
+              <!-- 68 套真题覆盖率 + 迷你热度条 -->
+              <div class="flex items-center gap-2 pl-0.5">
+                <span
+                  class="text-[10px] font-normal shrink-0"
+                  :class="it.kp === currentKp ? 'text-white/80' : 'text-[#7a8a82]'"
+                >
+                  覆盖 {{ it.covers }}/68套 · {{ it.q_count }}题
+                </span>
+                <div
+                  class="flex-1 h-1.5 rounded-full overflow-hidden"
+                  :class="it.kp === currentKp ? 'bg-white/20' : 'bg-[#edf2ef]'"
+                >
+                  <div
+                    class="h-full rounded-full transition-all"
+                    :class="coverBarClass(it.level, it.kp === currentKp)"
+                    :style="{ width: coverPct(it.covers) + '%' }"
+                  ></div>
+                </div>
+              </div>
             </button>
+          </div>
+          <div v-if="!grouped.length" class="text-center text-xs text-[#7a8a82] py-6">
+            没有匹配的考点
           </div>
         </div>
       </div>
@@ -188,8 +333,14 @@ onMounted(loadList)
 
           <span class="font-mono text-xs px-2 py-0.5 rounded-md bg-[#e8f3ee] text-[#1f6f54] font-bold">{{ detail.kp }}</span>
           <h2 class="text-base md:text-lg font-bold">{{ detail.name }}</h2>
-          <span class="text-xs px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
-            {{ detail.level }} · 覆盖 {{ detail.covers }}/68 套
+          <span
+            class="inline-flex items-center gap-1.5 text-xs px-2.5 py-0.5 rounded-full border font-semibold"
+            :class="levelBadgeClass(detail.level, false)"
+            :title="`上海 68 套八上期末真题中，有 ${detail.covers} 套考查了本考点（出现 ${detail.q_count} 道真题）`"
+          >
+            <span>{{ levelBadgeText(detail.level) }}</span>
+            <span class="opacity-45">·</span>
+            <span>覆盖 {{ detail.covers }}/68 套（{{ coverPct(detail.covers) }}%）· {{ detail.q_count }} 道真题</span>
           </span>
 
           <div class="ml-auto flex flex-wrap items-center gap-2">

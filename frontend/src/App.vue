@@ -30,6 +30,19 @@ const updateInfo = ref(null)
 const updateBannerDismissed = ref(false)
 const licenseVersion = ref(0)
 const mistakesRef = ref(null)
+const navCollapsed = ref(false)
+try {
+  navCollapsed.value = localStorage.getItem('lb_nav_collapsed') === '1'
+} catch {}
+
+function toggleNavCollapsed() {
+  navCollapsed.value = !navCollapsed.value
+  try {
+    localStorage.setItem('lb_nav_collapsed', navCollapsed.value ? '1' : '0')
+  } catch {}
+  // 通知手绘真卷等需要测量宽度的组件重算箭头位置
+  setTimeout(() => window.dispatchEvent(new Event('resize')), 220)
+}
 
 const hasPendingUpdate = computed(() => {
   const u = updateInfo.value
@@ -169,11 +182,22 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="flex min-h-screen w-full bg-[#f4f6f4] text-[#17261f]">
-    <!-- 桌面端左侧主导航（吸顶满屏高度，底部操作区紧贴导航下方不再沉底留白） -->
-    <aside class="no-print w-60 shrink-0 border-r border-[#dfe6e1] bg-white hidden md:flex flex-col sticky top-0 h-screen overflow-y-auto">
-      <div class="px-4 py-4 border-b border-[#e6ece8] flex items-center gap-2.5 shrink-0">
-        <div class="w-9 h-9 rounded-xl bg-[#1f6f54] text-white flex items-center justify-center font-bold text-base shadow-sm font-serif shrink-0">L</div>
-        <div class="min-w-0 flex-1">
+    <!-- 桌面端左侧主导航（支持一键收起为 64px 精简图标栏，把最大宽度留给看题与真卷地图） -->
+    <aside
+      class="no-print shrink-0 border-r border-[#dfe6e1] bg-white hidden md:flex flex-col sticky top-0 h-screen overflow-y-auto transition-all duration-200"
+      :class="navCollapsed ? 'w-16' : 'w-60'"
+    >
+      <div
+        class="border-b border-[#e6ece8] flex items-center shrink-0"
+        :class="navCollapsed ? 'flex-col gap-2 py-3 px-2 justify-center' : 'px-3.5 py-4 gap-2.5'"
+      >
+        <div
+          @click="navCollapsed && toggleNavCollapsed()"
+          :title="navCollapsed ? '点击展开左侧导航栏' : ''"
+          class="w-9 h-9 rounded-xl bg-[#1f6f54] text-white flex items-center justify-center font-bold text-base shadow-sm font-serif shrink-0"
+          :class="navCollapsed ? 'cursor-pointer hover:opacity-90' : ''"
+        >L</div>
+        <div v-if="!navCollapsed" class="min-w-0 flex-1">
           <div class="flex items-center gap-1.5">
             <span class="font-bold text-sm tracking-wide">LearnBox</span>
             <button
@@ -188,68 +212,94 @@ onBeforeUnmount(() => {
           </div>
           <div class="text-[11px] text-[#607268] truncate">知识点 · 真题 · 错题闭环</div>
         </div>
+        <button
+          type="button"
+          @click="toggleNavCollapsed"
+          :title="navCollapsed ? '展开左侧主导航' : '收起左侧主导航，获得更宽看题视野'"
+          class="w-7 h-7 rounded-lg border border-[#dfe6e1] bg-[#f9faf9] hover:border-[#1f6f54] hover:text-[#1f6f54] text-[#607268] text-xs flex items-center justify-center cursor-pointer shrink-0 transition"
+        >
+          {{ navCollapsed ? '▶' : '◀' }}
+        </button>
       </div>
 
       <!-- 双孩档案切换器 -->
-      <div class="p-3 border-b border-[#e6ece8] shrink-0">
+      <div class="border-b border-[#e6ece8] shrink-0" :class="navCollapsed ? 'p-2' : 'p-3'">
         <button
           @click="toggleStudent"
-          class="w-full flex items-center gap-2.5 p-2 rounded-xl border border-[#dfe6e1] bg-[#f9faf9] hover:border-[#1f6f54] text-left transition cursor-pointer"
-          title="点击切换孩子档案（大宝八上 / 二宝三上）"
+          class="w-full flex items-center rounded-xl border border-[#dfe6e1] bg-[#f9faf9] hover:border-[#1f6f54] transition cursor-pointer"
+          :class="navCollapsed ? 'justify-center p-1.5' : 'gap-2.5 p-2 text-left'"
+          :title="`当前：${curStudent.name}·${curStudent.grade_term}（点击切换孩子档案）`"
         >
           <span class="w-8 h-8 rounded-full bg-[#e8f3ee] flex items-center justify-center text-base shrink-0">{{ curStudent.avatar }}</span>
-          <div class="min-w-0 flex-1">
-            <div class="text-xs font-bold truncate">{{ curStudent.name }} · {{ curStudent.grade_term }}</div>
-            <div class="text-[11px] text-[#607268] truncate">{{ curStudent.region }}{{ curStudent.textbook }}</div>
-          </div>
-          <span class="text-xs text-[#607268]">⇄</span>
+          <template v-if="!navCollapsed">
+            <div class="min-w-0 flex-1">
+              <div class="text-xs font-bold truncate">{{ curStudent.name }} · {{ curStudent.grade_term }}</div>
+              <div class="text-[11px] text-[#607268] truncate">{{ curStudent.region }}{{ curStudent.textbook }}</div>
+            </div>
+            <span class="text-xs text-[#607268]">⇄</span>
+          </template>
         </button>
       </div>
 
       <!-- 导航列表 -->
-      <nav class="p-2.5 space-y-1 shrink-0">
+      <nav class="space-y-1 shrink-0" :class="navCollapsed ? 'p-2' : 'p-2.5'">
         <button
           v-for="n in navItems"
           :key="n.id"
           @click="selectNav(n.id)"
-          class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs transition cursor-pointer"
-          :class="page === n.id ? 'bg-[#1f6f54] text-white font-semibold shadow-sm' : 'text-[#17261f] hover:bg-[#e8f3ee]'"
+          :title="navCollapsed ? `${n.name}${n.badge ? ' · ' + n.badge : ''}` : ''"
+          class="w-full flex items-center rounded-xl text-xs transition cursor-pointer relative"
+          :class="[
+            navCollapsed ? 'justify-center px-0 py-2.5' : 'gap-2.5 px-3 py-2.5',
+            page === n.id ? 'bg-[#1f6f54] text-white font-semibold shadow-sm' : 'text-[#17261f] hover:bg-[#e8f3ee]'
+          ]"
         >
-          <span class="text-sm">{{ n.ic }}</span>
-          <span class="flex-1 text-left">{{ n.name }}</span>
+          <span class="text-base leading-none">{{ n.ic }}</span>
+          <template v-if="!navCollapsed">
+            <span class="flex-1 text-left">{{ n.name }}</span>
+            <span
+              v-if="n.badge"
+              class="text-[10px] px-1.5 py-0.5 rounded-md"
+              :class="page === n.id ? 'bg-white/20 text-white' : 'bg-[#f4f6f4] text-[#607268]'"
+            >
+              {{ n.badge }}
+            </span>
+          </template>
           <span
-            v-if="n.badge"
-            class="text-[10px] px-1.5 py-0.5 rounded-md"
-            :class="page === n.id ? 'bg-white/20 text-white' : 'bg-[#f4f6f4] text-[#607268]'"
-          >
-            {{ n.badge }}
-          </span>
+            v-else-if="n.id === 'mistakes' && boot?.stats?.mistake_pending"
+            class="absolute top-1 right-1.5 w-2 h-2 rounded-full bg-red-500"
+          ></span>
         </button>
       </nav>
 
       <!-- 紧贴「家长与 API」下方的快捷操作与授权状态区 -->
-      <div class="px-3 pt-3 pb-4 border-t border-[#e6ece8] space-y-2 shrink-0">
+      <div class="border-t border-[#e6ece8] space-y-2 shrink-0" :class="navCollapsed ? 'px-2 pt-2.5 pb-3' : 'px-3 pt-3 pb-4'">
         <button
           @click="uploadOpen = true"
-          class="w-full py-2.5 px-3 rounded-xl bg-[#1f6f54] text-white text-xs font-semibold flex items-center justify-center gap-1.5 hover:opacity-95 shadow-sm cursor-pointer"
+          :title="navCollapsed ? '拍照 / 传卷录错题' : ''"
+          class="w-full rounded-xl bg-[#1f6f54] text-white text-xs font-semibold flex items-center justify-center hover:opacity-95 shadow-sm cursor-pointer"
+          :class="navCollapsed ? 'py-2.5 px-0' : 'py-2.5 px-3 gap-1.5'"
         >
-          <span>📷</span><span>拍照 / 传卷录错题</span>
+          <span>📷</span><span v-if="!navCollapsed">拍照 / 传卷录错题</span>
         </button>
         <button
           @click="licenseOpen = true"
-          :title="boot?.license?.activated ? `永久买断有效（支持连续 30 天纯离线，当前缓冲余 ${boot?.license?.offline_days_left} 天，联网自动免感续签）` : '输入激活码解锁完整版'"
-          class="w-full py-2 px-3 rounded-xl border text-[11px] font-semibold flex items-center justify-between gap-1.5 transition cursor-pointer"
-          :class="boot?.license?.activated ? 'bg-emerald-50/70 border-emerald-200 text-emerald-800 hover:bg-emerald-50' : 'bg-amber-50/80 border-amber-200 text-amber-900 hover:bg-amber-100/70'"
+          :title="boot?.license?.activated ? `完整版 · 永久有效（缓冲余 ${boot?.license?.offline_days_left} 天）` : '输入激活码解锁完整版'"
+          class="w-full rounded-xl border text-[11px] font-semibold flex items-center transition cursor-pointer"
+          :class="[
+            navCollapsed ? 'justify-center py-2 px-0' : 'justify-between gap-1.5 py-2 px-3',
+            boot?.license?.activated ? 'bg-emerald-50/70 border-emerald-200 text-emerald-800 hover:bg-emerald-50' : 'bg-amber-50/80 border-amber-200 text-amber-900 hover:bg-amber-100/70'
+          ]"
         >
           <span class="flex items-center gap-1.5 truncate">
             <span>{{ boot?.license?.activated ? '🛡' : '🔓' }}</span>
-            <span class="truncate">
+            <span v-if="!navCollapsed" class="truncate">
               {{ boot?.license?.activated ? '完整版 · 永久有效' : '免费体验版 · 去激活解锁' }}
             </span>
           </span>
-          <span class="shrink-0">→</span>
+          <span v-if="!navCollapsed" class="shrink-0">→</span>
         </button>
-        <div class="flex items-center justify-between px-1 pt-0.5 text-[11px] text-[#607268]">
+        <div v-if="!navCollapsed" class="flex items-center justify-between px-1 pt-0.5 text-[11px] text-[#607268]">
           <span class="flex items-center gap-1.5">
             <span class="w-2 h-2 rounded-full bg-emerald-500"></span>本地数据隔离
           </span>

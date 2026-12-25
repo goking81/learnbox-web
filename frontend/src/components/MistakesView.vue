@@ -19,6 +19,7 @@ const statusFilter = ref('')
 const kpFilter = ref(props.initialKp || '')
 const activeId = ref(props.initialMistakeId || '')
 const loading = ref(false)
+const listCollapsed = ref(false)
 
 function clearKpFilter() {
   kpFilter.value = ''
@@ -28,9 +29,14 @@ function clearKpFilter() {
 // 备选池按需懒加载状态
 const poolOpen = ref(false)
 const poolPage = ref(1)
+const poolPageSize = 6
 const poolTotal = ref(0)
 const poolItems = ref([])
 const poolLoading = ref(false)
+const poolSource = ref('auto') // 'auto' | 'raw' | 'clean'
+const poolRawAvailable = ref(false)
+const poolRawTotal = ref(0)
+const poolCleanTotal = ref(0)
 
 // A4 空白错题重做卷打印状态
 const printMode = ref(false)
@@ -185,6 +191,27 @@ const filtered = computed(() => {
   })
 })
 
+function parseQnoNum(qno) {
+  const s = String(qno || '').trim()
+  const m = s.match(/第\s*(\d+)/) || s.match(/(\d+)/)
+  const main = m ? parseInt(m[1], 10) : 9999
+  let sub = 0
+  if (m) {
+    const rest = s.slice((m.index || 0) + m[0].length)
+    const ms = rest.match(/[（(]\s*(\d+)\s*[）)]|第\s*(\d+)\s*小?问/)
+    if (ms) sub = parseInt(ms[1] || ms[2] || '0', 10)
+  }
+  return [main, sub, s]
+}
+
+function cmpMistakeByQno(a, b) {
+  const [ma, sa, ta] = parseQnoNum(a.qno)
+  const [mb, sb, tb] = parseQnoNum(b.qno)
+  if (ma !== mb) return ma - mb
+  if (sa !== sb) return sa - sb
+  return ta.localeCompare(tb, 'zh-CN')
+}
+
 const grouped = computed(() => {
   const byEx = new Map()
   const exMap = Object.fromEntries(exams.value.map((e) => [e.id, e]))
@@ -194,10 +221,22 @@ const grouped = computed(() => {
     }
     byEx.get(m.exam_id).items.push(m)
   }
+  for (const g of byEx.values()) {
+    g.items.sort(cmpMistakeByQno)
+  }
   return Array.from(byEx.values())
 })
 
-const current = computed(() => filtered.value.find((m) => m.id === activeId.value) || filtered.value[0] || null)
+const orderedFiltered = computed(() => grouped.value.flatMap((g) => g.items))
+const current = computed(() => orderedFiltered.value.find((m) => m.id === activeId.value) || orderedFiltered.value[0] || null)
+const currentIdx = computed(() => orderedFiltered.value.findIndex((m) => m.id === current.value?.id))
+
+function stepMistake(delta) {
+  const list = orderedFiltered.value
+  if (!list.length) return
+  const next = list[(currentIdx.value + delta + list.length) % list.length]
+  if (next) selectMistake(next.id)
+}
 
 async function load() {
   loading.value = true
@@ -220,6 +259,10 @@ function selectMistake(id) {
   poolOpen.value = false
   poolItems.value = []
   poolPage.value = 1
+  poolSource.value = 'auto'
+  poolRawAvailable.value = false
+  poolRawTotal.value = 0
+  poolCleanTotal.value = 0
 }
 
 async function markCheck(m, q, val) {
@@ -243,17 +286,21 @@ async function togglePool() {
   if (!current.value) return
   poolOpen.value = !poolOpen.value
   if (poolOpen.value && !poolItems.value.length) {
-    await loadPool(1)
+    await loadPool(1, 'auto')
   }
 }
 
-async function loadPool(p) {
+async function loadPool(p, src = poolSource.value) {
   if (!current.value) return
   poolLoading.value = true
   poolPage.value = p
   try {
-    const res = await api.getMistakePool(current.value.id, p)
-    poolTotal.value = res.total
+    const res = await api.getMistakePool(current.value.id, p, src)
+    poolSource.value = res.source || 'clean'
+    poolRawAvailable.value = !!res.raw_available
+    poolRawTotal.value = res.raw_total || 0
+    poolCleanTotal.value = res.clean_total || 0
+    poolTotal.value = res.total || 0
     poolItems.value = res.items || []
   } finally {
     poolLoading.value = false
@@ -493,9 +540,26 @@ defineExpose({ reload: load })
         </div>
       </div>
 
-      <div class="grid lg:grid-cols-[290px_1fr] gap-4 items-start">
-      <!-- 左侧按期分组目录 -->
-      <div class="bg-white border border-[#dfe6e1] rounded-2xl p-3 lg:sticky lg:top-4 max-h-[82vh] flex flex-col">
+      <div
+        class="grid gap-4 items-start"
+        :class="listCollapsed ? 'grid-cols-1' : 'lg:grid-cols-[290px_1fr]'"
+      >
+      <!-- 左侧按期分组目录（支持一键收起，给右侧看题腾出满屏空间） -->
+      <div
+        v-show="!listCollapsed"
+        class="bg-white border border-[#dfe6e1] rounded-2xl p-3 lg:sticky lg:top-4 max-h-[82vh] flex flex-col"
+      >
+        <div class="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-[#e6ece8]">
+          <span class="text-xs font-bold text-[#607268]">错题目录（{{ orderedFiltered.length }} 题）</span>
+          <button
+            type="button"
+            @click="listCollapsed = true"
+            class="hidden lg:inline-flex items-center text-[11px] px-2 py-0.5 rounded-md border border-[#dfe6e1] text-[#607268] hover:border-[#1f6f54] hover:text-[#1f6f54] cursor-pointer"
+            title="收起左侧错题目录，全宽专注看题"
+          >
+            ◀ 收起
+          </button>
+        </div>
         <div class="flex flex-wrap gap-1.5 pb-2.5 border-b border-[#e6ece8]">
           <button
             v-for="[val, lab] in [['','全部'], ['new','待检验'], ['doing','检验中'], ['pass','已通关'], ['teach','建议重讲']]"
@@ -538,6 +602,20 @@ defineExpose({ reload: load })
       <div v-if="current" class="bg-white border border-[#dfe6e1] rounded-2xl p-5 space-y-4 min-w-0">
         <!-- 卡片头 -->
         <div class="flex flex-wrap items-center gap-2 pb-3 border-b border-[#e6ece8]">
+          <template v-if="listCollapsed">
+            <button
+              type="button"
+              @click="listCollapsed = false"
+              class="text-xs px-2.5 py-1 rounded-lg border border-[#dfe6e1] bg-[#f9faf9] hover:border-[#1f6f54] hover:text-[#1f6f54] font-semibold cursor-pointer"
+            >
+              ▶ 展开目录（{{ orderedFiltered.length }}）
+            </button>
+            <div v-if="orderedFiltered.length > 1" class="inline-flex items-center rounded-lg border border-[#dfe6e1] bg-[#f9faf9] overflow-hidden text-xs">
+              <button type="button" @click="stepMistake(-1)" class="px-2 py-1 hover:bg-[#e8f3ee] cursor-pointer" title="上一题">‹</button>
+              <span class="px-2 py-1 text-[11px] text-[#607268] border-x border-[#e6ece8]">{{ currentIdx + 1 }}/{{ orderedFiltered.length }}</span>
+              <button type="button" @click="stepMistake(1)" class="px-2 py-1 hover:bg-[#e8f3ee] cursor-pointer" title="下一题">›</button>
+            </div>
+          </template>
           <span class="px-2 py-0.5 rounded-md bg-[#1f6f54] text-white font-mono text-xs font-bold">{{ current.id }}</span>
           <b class="text-base">{{ current.qno }}</b>
           <button
@@ -715,21 +793,57 @@ defineExpose({ reload: load })
             </div>
           </div>
 
-          <!-- 同考点 / 同章备选池（按需分页加载） -->
+          <!-- 同考点 / 同章备选池（按需分页加载：支持本机 1,325 道原卷真题 + 精编母题双轨） -->
           <div class="rounded-xl border border-[#dfe6e1] overflow-hidden">
             <button
               @click="togglePool"
-              class="w-full px-4 py-3 bg-[#f9faf9] hover:bg-[#e8f3ee] flex items-center justify-between text-xs font-semibold cursor-pointer transition"
+              class="w-full px-4 py-3 bg-[#f9faf9] hover:bg-[#e8f3ee] flex flex-wrap items-center justify-between gap-2 text-xs font-semibold cursor-pointer transition"
             >
-              <span>{{ poolOpen ? '▾' : '▸' }} 同考点 / 同章备选加练池 · 「{{ current.kp }} {{ current.kp_name }}」（按需加载）</span>
+              <span class="flex flex-wrap items-center gap-1.5">
+                <span>{{ poolOpen ? '▾' : '▸' }} 同考点备选加练池 · 「{{ current.kp }} {{ current.kp_name }}」</span>
+                <span
+                  v-if="current.raw_pool_count > 0"
+                  class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-semibold text-[11px]"
+                >
+                  含本机 {{ current.raw_pool_count }} 道历年原卷真题
+                </span>
+                <span
+                  v-if="current.pool_count > 0"
+                  class="px-2 py-0.5 rounded-full bg-[#e8f3ee] text-[#1f6f54] border border-[#cde3d8] font-semibold text-[11px]"
+                >
+                  + {{ current.pool_count }} 道精编母题
+                </span>
+              </span>
               <span class="text-[#1f6f54]">{{ poolOpen ? '收起' : '展开加练' }}</span>
             </button>
             <div v-if="poolOpen" class="p-4 space-y-3 border-t border-[#e6ece8]">
-              <div v-if="poolLoading" class="text-center text-xs text-[#607268] py-4">加载备选题中…</div>
+              <!-- 本机原卷 / 精编母题切换条（仅本机存在私人原卷库时出现） -->
+              <div v-if="poolRawAvailable" class="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-[#eef2ef]">
+                <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                  <button
+                    @click="loadPool(1, 'raw')"
+                    class="px-3 py-1.5 rounded-lg border font-semibold cursor-pointer transition"
+                    :class="poolSource === 'raw' ? 'bg-amber-600 text-white border-amber-600' : 'bg-white border-[#dfe6e1] text-[#55675e] hover:border-amber-400'"
+                  >
+                    🗂️ 本机历年原卷（{{ poolRawTotal }} 题 · 扫描原图）
+                  </button>
+                  <button
+                    @click="loadPool(1, 'clean')"
+                    class="px-3 py-1.5 rounded-lg border font-semibold cursor-pointer transition"
+                    :class="poolSource === 'clean' ? 'bg-[#1f6f54] text-white border-[#1f6f54]' : 'bg-white border-[#dfe6e1] text-[#55675e] hover:border-[#1f6f54]'"
+                  >
+                    ✨ 精编母题（{{ poolCleanTotal }} 题 · 五步剥洋葱）
+                  </button>
+                </div>
+                <span class="text-[11px] text-[#7a8a82]">已按错题题型优先排序 · 点图可放大</span>
+              </div>
+
+              <div v-if="poolLoading" class="text-center text-xs text-[#607268] py-4">加载备选题与切图中…</div>
               <div v-else-if="!poolItems.length" class="text-center text-xs text-[#607268] py-4">当前考点与本章全部例题均已列入上方同考法检验。</div>
               <div v-else class="space-y-3">
                 <div v-for="pq in poolItems" :key="pq.qid" class="p-3.5 rounded-xl border border-[#e6ece8] bg-[#f9faf9] space-y-2">
                   <div class="text-xs text-[#607268] flex flex-wrap items-center gap-1.5">
+                    <span v-if="pq.is_private_raw" class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 font-semibold">本机原卷</span>
                     <b class="text-blue-700">{{ pq.year }}</b>
                     <span class="px-1.5 py-0.5 rounded bg-white border border-[#dfe6e1] text-[#1f6f54] font-mono">{{ pq.kp }}</span>
                     <span>{{ pq.exam }} · {{ pq.section }}第{{ pq.num }}题</span>
@@ -741,10 +855,10 @@ defineExpose({ reload: load })
                     @jump-kp="(k) => emit('jump-kp', k)"
                   />
                 </div>
-                <div v-if="poolTotal > 8" class="flex items-center justify-center gap-3 text-xs pt-1">
-                  <button @click="loadPool(poolPage - 1)" :disabled="poolPage <= 1" class="px-3 py-1 rounded-lg border border-[#dfe6e1] disabled:opacity-40 cursor-pointer">上一页</button>
-                  <span>第 {{ poolPage }} / {{ Math.ceil(poolTotal / 8) }} 页</span>
-                  <button @click="loadPool(poolPage + 1)" :disabled="poolPage * 8 >= poolTotal" class="px-3 py-1 rounded-lg border border-[#dfe6e1] disabled:opacity-40 cursor-pointer">下一页</button>
+                <div v-if="poolTotal > poolPageSize" class="flex items-center justify-center gap-3 text-xs pt-1">
+                  <button @click="loadPool(poolPage - 1)" :disabled="poolPage <= 1" class="px-3 py-1 rounded-lg border border-[#dfe6e1] bg-white disabled:opacity-40 cursor-pointer">上一页</button>
+                  <span>第 <b>{{ poolPage }}</b> / {{ Math.ceil(poolTotal / poolPageSize) }} 页（共 {{ poolTotal }} 题）</span>
+                  <button @click="loadPool(poolPage + 1)" :disabled="poolPage * poolPageSize >= poolTotal" class="px-3 py-1 rounded-lg border border-[#dfe6e1] bg-white disabled:opacity-40 cursor-pointer">下一页</button>
                 </div>
               </div>
             </div>
