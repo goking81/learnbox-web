@@ -811,7 +811,10 @@ onBeforeUnmount(() => {
             <div class="xray-tape-r"></div>
             <div class="xray-staple" title="上海八上期末样卷装订"></div>
 
-            <div class="xray-paper-sheet">
+            <div
+              class="xray-paper-sheet"
+              :class="{ 'is-math-sheet': !isPhysics && !isChemistry && !isEnglish && !isChinese }"
+            >
               <img
                 ref="imgRef"
                 :src="curPageObj.img"
@@ -1270,7 +1273,7 @@ onBeforeUnmount(() => {
 .xray-paper-sheet {
   position: relative;
   z-index: 4;
-  background: #fdfcf7;
+  background: #fbfaf5;
   border: 1px solid #c9bfa9;
   transform: rotate(-0.28deg);
   box-shadow:
@@ -1278,12 +1281,20 @@ onBeforeUnmount(() => {
     0 22px 44px -14px rgba(45, 38, 26, 0.38);
   overflow: hidden;
 }
+.xray-paper-sheet.is-math-sheet {
+  /* 数学 PDF 样卷原图为纯白底，叠加柔和护眼微暖印刷纸色并正片叠底，去刺眼蓝光且保持黑字锐利 */
+  background: linear-gradient(180deg, #f8f6ee 0%, #f5f2e6 100%);
+}
 .xray-paper-sheet img {
   width: 100%;
   height: auto;
   display: block;
   user-select: none;
   filter: contrast(1.04) sepia(0.04);
+}
+.xray-paper-sheet.is-math-sheet img {
+  mix-blend-mode: multiply;
+  filter: contrast(1.03);
 }
 @media (max-width: 1024px) {
   .xray-paper-sheet {
