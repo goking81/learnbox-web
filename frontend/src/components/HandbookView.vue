@@ -4,10 +4,15 @@ import { api } from '../api'
 import { renderMathHtml } from '../utils/mathFmt'
 import QuestionOnionCard from './QuestionOnionCard.vue'
 import ExamQuestionPaper from './ExamQuestionPaper.vue'
+import PhysicsInteractiveLab from './PhysicsInteractiveLab.vue'
+import ChemistryInteractiveLab from './ChemistryInteractiveLab.vue'
+import EnglishInteractiveLab from './EnglishInteractiveLab.vue'
+import ChineseInteractiveLab from './ChineseInteractiveLab.vue'
 
 const props = defineProps({
   curriculumKey: String,
   studentId: Number,
+  subject: { type: String, default: '数学' },
   initialKp: String,
 })
 const emit = defineEmits(['zoom-img', 'go-practice-kp', 'jump-mistake', 'open-license', 'changed'])
@@ -25,13 +30,93 @@ const genBusy = ref(false)
 const sidebarCollapsed = ref(false)
 const viewMode = ref('all') // 'all' (精讲 + 宽屏演练) | 'practice' (专注刷本节例题)
 
+const isPhysics = computed(() => props.subject === '物理')
+const isChemistry = computed(() => props.subject === '化学')
+const isEnglish = computed(() => props.subject === '英语')
+const isChinese = computed(() => props.subject === '语文')
+const totalExamPapers = computed(() => (isChinese.value ? 11 : (isEnglish.value ? 20 : (isChemistry.value ? 15 : (isPhysics.value ? 30 : 68)))))
+
 const LEVEL_ORDER = ['必考', '高频', '中频', '基础']
-const LEVEL_GROUP_TITLES = {
-  必考: '🔥 必考核心（覆盖 ≥ 35/68 套）',
-  高频: '⭐ 高频常考（覆盖 21~34/68 套）',
-  中频: '📌 中频考点（覆盖 10~20/68 套）',
-  基础: '📘 基础低频（覆盖 ≤ 9/68 套）',
-}
+const LEVEL_GROUP_TITLES = computed(() => {
+  if (isChinese.value) {
+    return {
+      必考: '🔥 必考核心（11 套上海新卷覆盖 ≥ 9/11 套）',
+      高频: '⭐ 高频常考（11 套上海新卷覆盖 5~8/11 套）',
+      中频: '📌 中频考点（11 套上海新卷覆盖 3~4/11 套）',
+      基础: '📘 基础低频（11 套上海新卷覆盖 ≤ 2/11 套）',
+    }
+  }
+  if (isEnglish.value) {
+    return {
+      必考: '🔥 必考核心（20 套上海新卷覆盖 ≥ 16/20 套）',
+      高频: '⭐ 高频常考（20 套上海新卷覆盖 11~15/20 套）',
+      中频: '📌 中频考点（20 套上海新卷覆盖 6~10/20 套）',
+      基础: '📘 基础低频（20 套上海新卷覆盖 ≤ 5/20 套）',
+    }
+  }
+  if (isChemistry.value) {
+    return {
+      必考: '🔥 必考核心（15 套真题覆盖 ≥ 12/15 套）',
+      高频: '⭐ 高频常考（15 套真题覆盖 9~11/15 套）',
+      中频: '📌 中频考点（15 套真题覆盖 5~8/15 套）',
+      基础: '📘 基础低频（15 套真题覆盖 ≤ 4/15 套）',
+    }
+  }
+  if (isPhysics.value) {
+    return {
+      必考: '🔥 必考核心（新教改覆盖 ≥ 24/30 套）',
+      高频: '⭐ 高频常考（新教改覆盖 17~23/30 套）',
+      中频: '📌 中频考点（新教改覆盖 9~16/30 套）',
+      基础: '📘 基础低频（新教改覆盖 ≤ 8/30 套）',
+    }
+  }
+  return {
+    必考: '🔥 必考核心（覆盖 ≥ 35/68 套）',
+    高频: '⭐ 高频常考（覆盖 21~34/68 套）',
+    中频: '📌 中频考点（覆盖 10~20/68 套）',
+    基础: '📘 基础低频（覆盖 ≤ 9/68 套）',
+  }
+})
+
+const physicsDemoKey = computed(() => {
+  if (!isPhysics.value || !detail.value || detail.value.locked) return ''
+  try {
+    const meta = JSON.parse(detail.value.raw_fill || '{}')
+    return meta.demo || ''
+  } catch {
+    return ''
+  }
+})
+
+const chemDemoKey = computed(() => {
+  if (!isChemistry.value || !detail.value || detail.value.locked) return ''
+  try {
+    const meta = JSON.parse(detail.value.raw_fill || '{}')
+    return meta.demo || ''
+  } catch {
+    return ''
+  }
+})
+
+const engDemoKey = computed(() => {
+  if (!isEnglish.value || !detail.value || detail.value.locked) return ''
+  try {
+    const meta = JSON.parse(detail.value.raw_fill || '{}')
+    return meta.demo || ''
+  } catch {
+    return ''
+  }
+})
+
+const cnDemoKey = computed(() => {
+  if (!isChinese.value || !detail.value || detail.value.locked) return ''
+  try {
+    const meta = JSON.parse(detail.value.raw_fill || '{}')
+    return meta.demo || ''
+  } catch {
+    return ''
+  }
+})
 
 function levelBadgeText(lv) {
   if (lv === '必考') return '🔥必考'
@@ -61,7 +146,7 @@ function coverBarClass(lv, active = false) {
 }
 
 function coverPct(covers) {
-  return Math.min(100, Math.round(((Number(covers) || 0) / 68) * 100))
+  return Math.min(100, Math.round(((Number(covers) || 0) / totalExamPapers.value) * 100))
 }
 
 const levelCounts = computed(() => {
@@ -85,7 +170,7 @@ const grouped = computed(() => {
     const map = new Map()
     for (const lv of LEVEL_ORDER) {
       const bucket = sorted.filter((x) => x.level === lv)
-      if (bucket.length) map.set(LEVEL_GROUP_TITLES[lv] || lv, bucket)
+      if (bucket.length) map.set(LEVEL_GROUP_TITLES.value[lv] || lv, bucket)
     }
     return Array.from(map.entries())
   }
@@ -99,7 +184,7 @@ const grouped = computed(() => {
 })
 
 async function loadList() {
-  const res = await api.listKnowledge(props.curriculumKey, props.studentId)
+  const res = await api.listKnowledge(props.curriculumKey, props.studentId, props.subject)
   list.value = res.items || []
   if (!currentKp.value || !list.value.some((x) => x.kp === currentKp.value)) {
     const firstUnlocked = list.value.find((x) => !x.locked)
@@ -117,7 +202,7 @@ async function loadDetail(kp) {
   currentKp.value = kp
   genItem.value = null
   try {
-    detail.value = await api.getKnowledge(kp, props.curriculumKey, props.studentId)
+    detail.value = await api.getKnowledge(kp, props.curriculumKey, props.studentId, props.subject)
   } finally {
     loading.value = false
   }
@@ -162,8 +247,10 @@ async function markQuestion(q, val) {
   })
   q.my_result = next
   if (next === 'no') {
-    await api.addMistakeFromQuestion(props.studentId, q.qid)
-    addedToast.value = `已将「${q.section}第${q.num}题」加入错题本并自动匹配 3 道同考法题`
+    const res = await api.addMistakeFromQuestion(props.studentId, q.qid)
+    addedToast.value = res?.already_exists
+      ? `「${q.section}第${q.num}题」已在错题本中（已自动去重）`
+      : `已将「${q.section}第${q.num}题」加入错题本并自动匹配同考法题`
     setTimeout(() => (addedToast.value = ''), 3500)
     emit('changed')
   }
@@ -172,7 +259,7 @@ async function markQuestion(q, val) {
 watch(() => props.initialKp, (val) => {
   if (val && val !== currentKp.value) loadDetail(val)
 })
-watch(() => [props.curriculumKey, props.studentId], loadList)
+watch(() => [props.curriculumKey, props.studentId, props.subject], loadList)
 onMounted(loadList)
 </script>
 
@@ -183,7 +270,7 @@ onMounted(loadList)
     </div>
 
     <div v-if="!list.length && !loading" class="bg-white border border-[#dfe6e1] rounded-2xl p-10 text-center text-sm text-[#607268]">
-      当前学段（{{ curriculumKey }}）的知识点精讲尚未迁入，请切换至「八年级上」查看完整 {{ list.length || 35 }} 个新教材数学考点。
+      当前学段（{{ curriculumKey }}）的知识点精讲尚未迁入，请切换至「八年级上」查看完整新教材{{ subject }}考点。
     </div>
 
     <div
@@ -191,13 +278,13 @@ onMounted(loadList)
       class="grid gap-4 items-start"
       :class="sidebarCollapsed ? 'grid-cols-1' : 'lg:grid-cols-[276px_1fr]'"
     >
-      <!-- 左栏：本学期 35 考点目录树（支持「按教材章 / 按68套考频排行」切换 + 必考/高频直显 + 一键折叠） -->
+      <!-- 左栏：本学期考点目录树（支持「按教材章 / 按考频排行」切换 + 必考/高频直显 + 一键折叠） -->
       <div
         v-show="!sidebarCollapsed"
-        class="bg-white border border-[#dfe6e1] rounded-2xl p-3 lg:sticky lg:top-[72px] max-h-[calc(100vh-92px)] flex flex-col"
+        class="bg-white border border-[#dfe6e1] rounded-2xl p-3 lg:sticky lg:top-[72px] max-h-[calc(100vh-92px)] flex flex-col min-w-0 max-w-full"
       >
         <div class="flex items-center justify-between gap-1 px-1 pb-2">
-          <span class="text-xs font-bold text-[#17261f]">八上数学 · {{ list.length }} 考点</span>
+          <span class="text-xs font-bold text-[#17261f]">八上{{ subject }} · {{ list.length }} 考点</span>
           <button
             @click="sidebarCollapsed = true"
             class="hidden lg:inline-flex items-center text-[11px] px-1.5 py-0.5 rounded-md border border-[#dfe6e1] text-[#607268] hover:border-[#1f6f54] hover:text-[#1f6f54] cursor-pointer"
@@ -298,7 +385,7 @@ onMounted(loadList)
                   class="text-[10px] font-normal shrink-0"
                   :class="it.kp === currentKp ? 'text-white/80' : 'text-[#7a8a82]'"
                 >
-                  覆盖 {{ it.covers }}/68套 · {{ it.q_count }}题
+                  覆盖 {{ it.covers }}/{{ totalExamPapers }}套 · {{ it.q_count }}题
                 </span>
                 <div
                   class="flex-1 h-1.5 rounded-full overflow-hidden"
@@ -336,11 +423,11 @@ onMounted(loadList)
           <span
             class="inline-flex items-center gap-1.5 text-xs px-2.5 py-0.5 rounded-full border font-semibold"
             :class="levelBadgeClass(detail.level, false)"
-            :title="`上海 68 套八上期末真题中，有 ${detail.covers} 套考查了本考点（出现 ${detail.q_count} 道真题）`"
+            :title="`上海 ${totalExamPapers} 套八上期末真题中，有 ${detail.covers} 套考查了本考点（收录 ${detail.q_count} 道母题）`"
           >
             <span>{{ levelBadgeText(detail.level) }}</span>
             <span class="opacity-45">·</span>
-            <span>覆盖 {{ detail.covers }}/68 套（{{ coverPct(detail.covers) }}%）· {{ detail.q_count }} 道真题</span>
+            <span>覆盖 {{ detail.covers }}/{{ totalExamPapers }} 套（{{ coverPct(detail.covers) }}%）· {{ detail.q_count }} 道真题</span>
           </span>
 
           <div class="ml-auto flex flex-wrap items-center gap-2">
@@ -387,12 +474,18 @@ onMounted(loadList)
             <div class="text-sm math-rich" v-html="renderMathHtml(detail.one_liner)"></div>
           </div>
 
+          <!-- 物理/化学/英语/语文专属：原生可交互实验室 / 精听教练 / 读写工坊 -->
+          <PhysicsInteractiveLab v-if="physicsDemoKey" :demo-key="physicsDemoKey" />
+          <ChemistryInteractiveLab v-if="chemDemoKey" :demo-key="chemDemoKey" />
+          <EnglishInteractiveLab v-if="engDemoKey" :demo-key="engDemoKey" />
+          <ChineseInteractiveLab v-if="cnDemoKey" :demo-key="cnDemoKey" />
+
           <!-- 免费版未解锁优雅门控卡 -->
           <div v-if="detail.locked" class="p-6 rounded-2xl border border-amber-200 bg-amber-50/50 text-center space-y-3">
             <div class="text-3xl">🔒</div>
             <div class="text-base font-bold text-[#17261f]">「{{ detail.kp }} {{ detail.name }}」为完整版考点内容</div>
             <p class="text-xs text-[#607268] max-w-md mx-auto leading-relaxed">
-              免费体验版已完整开放 4 大高频必考考点（21.5 / 22.1 / 20.7 / 22.8）与 2 个互动压轴模型，让您亲手体验这套「拆解真题 → 定位断层 → 同类检验」闭环。激活完整版后即可离线解锁全部 {{ list.length || 35 }} 个新教材八上考点精讲与 16 个压轴模型。
+              免费体验版已完整开放 4 大高频必考考点（{{ isChinese ? '1.1 / 1.6 / 2.5 / 3.1' : (isEnglish ? '0.1 / 6.1 / 7.1 / 9.1' : (isChemistry ? '1.3 / 2.3 / 3.4 / 3.5' : (isPhysics ? '4.5 / 4.3 / 5.3 / 5.6' : '21.5 / 22.1 / 20.7 / 22.8'))) }}）与 2 个互动专项模型。激活完整版后即可离线解锁全部 {{ list.length || ((isChinese || isEnglish) ? 20 : (isChemistry ? 18 : (isPhysics ? 22 : 35))) }} 个新教材八上{{ subject }}考点精讲。
             </p>
             <div class="pt-1 flex flex-wrap justify-center gap-2">
               <button
@@ -406,35 +499,35 @@ onMounted(loadList)
 
           <template v-else>
             <div class="grid xl:grid-cols-2 gap-4 items-start">
-              <div v-if="detail.theory" class="p-4 rounded-xl border border-[#e6ece8] bg-[#f9faf9]">
+              <div v-if="detail.theory" class="p-4 rounded-xl border border-[#e6ece8] bg-[#f9faf9] min-w-0">
                 <div class="text-xs font-bold text-[#17261f] mb-1.5">📚 知识要点 · 定理 · 公式</div>
                 <div class="text-xs md:text-sm text-[#2c3c34] math-rich" v-html="renderMathHtml(detail.theory)"></div>
               </div>
 
-              <div v-if="detail.formulas" class="p-4 rounded-xl border border-blue-200 bg-blue-50/40">
+              <div v-if="detail.formulas" class="p-4 rounded-xl border border-blue-200 bg-blue-50/40 min-w-0">
                 <div class="text-xs font-bold text-blue-800 mb-1.5">⚡ 公式速记与典型变形</div>
                 <div class="text-xs md:text-sm text-[#1e293b] math-rich" v-html="renderMathHtml(detail.formulas)"></div>
               </div>
             </div>
 
             <div class="grid md:grid-cols-2 gap-4">
-              <div v-if="detail.pitfalls" class="p-3.5 rounded-xl border border-red-200 bg-red-50/40">
+              <div v-if="detail.pitfalls" class="p-3.5 rounded-xl border border-red-200 bg-red-50/40 min-w-0">
                 <div class="text-xs font-bold text-red-700 mb-1.5">⚠️ 高频易错坑</div>
                 <div class="text-xs md:text-sm text-[#2c3c34] math-rich" v-html="renderMathHtml(detail.pitfalls)"></div>
               </div>
-              <div v-if="detail.solve_order" class="p-3.5 rounded-xl border border-emerald-200 bg-emerald-50/40">
+              <div v-if="detail.solve_order" class="p-3.5 rounded-xl border border-emerald-200 bg-emerald-50/40 min-w-0">
                 <div class="text-xs font-bold text-emerald-800 mb-1.5">🧭 答题逻辑顺序</div>
                 <div class="text-xs md:text-sm text-[#2c3c34] math-rich" v-html="renderMathHtml(detail.solve_order)"></div>
               </div>
             </div>
 
             <div class="grid md:grid-cols-2 gap-4">
-              <div v-if="detail.ask_style" class="p-3.5 rounded-xl border border-purple-200 bg-purple-50/40">
+              <div v-if="detail.ask_style" class="p-3.5 rounded-xl border border-purple-200 bg-purple-50/40 min-w-0">
                 <div class="text-xs font-bold text-purple-800 mb-1.5">🎯 出题人怎么出 · 卷面常见问法</div>
                 <div class="text-xs md:text-sm text-[#2c3c34] math-rich" v-html="renderMathHtml(detail.ask_style)"></div>
               </div>
 
-              <div v-if="detail.mindset" class="p-3.5 rounded-xl border border-dashed border-amber-300 bg-amber-50/70">
+              <div v-if="detail.mindset" class="p-3.5 rounded-xl border border-dashed border-amber-300 bg-amber-50/70 min-w-0">
                 <div class="text-xs font-bold text-amber-800 mb-1.5">📌 破解思维与考场提醒</div>
                 <div class="text-xs md:text-sm text-amber-950 math-rich" v-html="renderMathHtml(detail.mindset)"></div>
               </div>
@@ -443,7 +536,7 @@ onMounted(loadList)
         </div>
 
         <!-- 模块二：宽屏对照上海历年真题题型演练（不再挤压在右侧窄条！） -->
-        <div class="bg-white border border-[#dfe6e1] rounded-2xl p-5 space-y-4">
+        <div class="bg-white border border-[#dfe6e1] rounded-2xl p-4 sm:p-5 space-y-4 min-w-0 max-w-full">
           <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#e6ece8]">
             <div>
               <div class="font-bold text-sm md:text-base">📝 对照上海历年真题题型演练</div>
@@ -475,12 +568,13 @@ onMounted(loadList)
             <div
               v-for="(q, idx) in detail.examples"
               :key="q.qid"
-              class="p-4 rounded-xl border border-[#e6ece8] bg-[#f9faf9] flex flex-col gap-3"
+              class="p-3.5 sm:p-4 rounded-xl border border-[#e6ece8] bg-[#f9faf9] flex flex-col gap-3 min-w-0 max-w-full"
+              :class="(q.rich?.mode === 'passage' || q.rich?.mode === 'cn_passage') && !q.q_images?.length ? 'xl:col-span-2' : ''"
             >
-              <div class="flex items-center gap-1.5 text-xs">
-                <span class="px-2 py-0.5 rounded bg-[#1f6f54] text-white font-bold">例 {{ idx + 1 }}</span>
-                <span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 font-semibold">{{ q.year }}</span>
-                <span class="text-[#607268] truncate flex-1" :title="q.exam">{{ q.exam }} · {{ q.section }}第{{ q.num }}题</span>
+              <div class="flex items-center gap-1.5 text-xs min-w-0">
+                <span class="px-2 py-0.5 rounded bg-[#1f6f54] text-white font-bold shrink-0">例 {{ idx + 1 }}</span>
+                <span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 font-semibold shrink-0">{{ q.year }}</span>
+                <span class="text-[#607268] truncate flex-1 min-w-0" :title="q.exam">{{ q.exam }} · {{ q.section }}第{{ q.num }}题</span>
               </div>
 
               <ExamQuestionPaper

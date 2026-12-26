@@ -6,7 +6,14 @@ from contextlib import contextmanager
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
-from config import DB_PATH, DEFAULT_FORBIDDEN_RULES
+from config import (
+    DB_PATH,
+    DEFAULT_CHEMISTRY_FORBIDDEN_RULES,
+    DEFAULT_CHINESE_FORBIDDEN_RULES,
+    DEFAULT_ENGLISH_FORBIDDEN_RULES,
+    DEFAULT_FORBIDDEN_RULES,
+    DEFAULT_PHYSICS_FORBIDDEN_RULES,
+)
 
 
 def now_iso() -> str:
@@ -228,6 +235,34 @@ def init_db():
         s_cols = {r["name"] for r in conn.execute("PRAGMA table_info(students)").fetchall()}
         if "exam_date" not in s_cols:
             conn.execute("ALTER TABLE students ADD COLUMN exam_date TEXT NOT NULL DEFAULT ''")
+        if "physics_forbidden_rules_json" not in s_cols:
+            conn.execute("ALTER TABLE students ADD COLUMN physics_forbidden_rules_json TEXT NOT NULL DEFAULT ''")
+            phy_json = json.dumps(DEFAULT_PHYSICS_FORBIDDEN_RULES, ensure_ascii=False)
+            conn.execute(
+                "UPDATE students SET physics_forbidden_rules_json=? WHERE physics_forbidden_rules_json=''",
+                (phy_json,),
+            )
+        if "chemistry_forbidden_rules_json" not in s_cols:
+            conn.execute("ALTER TABLE students ADD COLUMN chemistry_forbidden_rules_json TEXT NOT NULL DEFAULT ''")
+            chem_json = json.dumps(DEFAULT_CHEMISTRY_FORBIDDEN_RULES, ensure_ascii=False)
+            conn.execute(
+                "UPDATE students SET chemistry_forbidden_rules_json=? WHERE chemistry_forbidden_rules_json=''",
+                (chem_json,),
+            )
+        if "english_forbidden_rules_json" not in s_cols:
+            conn.execute("ALTER TABLE students ADD COLUMN english_forbidden_rules_json TEXT NOT NULL DEFAULT ''")
+            eng_json = json.dumps(DEFAULT_ENGLISH_FORBIDDEN_RULES, ensure_ascii=False)
+            conn.execute(
+                "UPDATE students SET english_forbidden_rules_json=? WHERE english_forbidden_rules_json=''",
+                (eng_json,),
+            )
+        if "chinese_forbidden_rules_json" not in s_cols:
+            conn.execute("ALTER TABLE students ADD COLUMN chinese_forbidden_rules_json TEXT NOT NULL DEFAULT ''")
+            cn_json = json.dumps(DEFAULT_CHINESE_FORBIDDEN_RULES, ensure_ascii=False)
+            conn.execute(
+                "UPDATE students SET chinese_forbidden_rules_json=? WHERE chinese_forbidden_rules_json=''",
+                (cn_json,),
+            )
         q_cols = {r["name"] for r in conn.execute("PRAGMA table_info(questions)").fetchall()}
         if "svg_code" not in q_cols:
             conn.execute("ALTER TABLE questions ADD COLUMN svg_code TEXT NOT NULL DEFAULT ''")
@@ -239,7 +274,7 @@ def init_db():
                 conn.execute(f"ALTER TABLE mistakes ADD COLUMN {col} TEXT NOT NULL DEFAULT ''")
         if "has_figure" not in m_cols:
             conn.execute("ALTER TABLE mistakes ADD COLUMN has_figure INTEGER NOT NULL DEFAULT 0")
-        # 初始化默认家庭与双孩档案（大宝八上 + 二宝三上）
+        # 初始化默认家庭与学生档案（专注八年级上 8A）
         fam = conn.execute("SELECT id FROM families LIMIT 1").fetchone()
         if not fam:
             cur = conn.execute(
@@ -248,21 +283,35 @@ def init_db():
             )
             fam_id = cur.lastrowid
             rules_json = json.dumps(DEFAULT_FORBIDDEN_RULES, ensure_ascii=False)
+            phy_json = json.dumps(DEFAULT_PHYSICS_FORBIDDEN_RULES, ensure_ascii=False)
+            chem_json = json.dumps(DEFAULT_CHEMISTRY_FORBIDDEN_RULES, ensure_ascii=False)
+            eng_json = json.dumps(DEFAULT_ENGLISH_FORBIDDEN_RULES, ensure_ascii=False)
+            cn_json = json.dumps(DEFAULT_CHINESE_FORBIDDEN_RULES, ensure_ascii=False)
             conn.execute(
                 """INSERT INTO students
-                (family_id, name, avatar, region, textbook, stage, grade_term, curriculum_key, forbidden_rules_json, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                (fam_id, "大宝", "👧", "上海", "沪教版", "初中", "八年级上", "sh-hujiao-8a", rules_json, now_iso()),
-            )
-            conn.execute(
-                """INSERT INTO students
-                (family_id, name, avatar, region, textbook, stage, grade_term, curriculum_key, forbidden_rules_json, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                (fam_id, "二宝", "🧒", "上海", "沪教版", "小学", "三年级上", "sh-hujiao-3a", "[]", now_iso()),
+                (family_id, name, avatar, region, textbook, stage, grade_term, curriculum_key,
+                 forbidden_rules_json, physics_forbidden_rules_json, chemistry_forbidden_rules_json, english_forbidden_rules_json, chinese_forbidden_rules_json, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (fam_id, "大宝", "👧", "上海", "沪教版", "初中", "八年级上", "sh-hujiao-8a",
+                 rules_json, phy_json, chem_json, eng_json, cn_json, now_iso()),
             )
             conn.execute(
                 """INSERT INTO ai_configs
                 (family_id, provider, base_url, api_key_enc, vision_model, text_model, guard_enabled, updated_at)
-                VALUES (?, 'openai_compat', '', '', '', '', 1, ?)""",
+                VALUES (?, 'official_promo', '', '', '', '', 1, ?)""",
                 (fam_id, now_iso()),
             )
+        else:
+            # 清理旧版预留的空「二宝 · 三年级上」占位档案（仅当其无错题与上传记录时安全移除）
+            placeholder_rows = conn.execute(
+                "SELECT id FROM students WHERE curriculum_key='sh-hujiao-3a'"
+            ).fetchall()
+            for pr in placeholder_rows:
+                pid = pr["id"]
+                has_m = conn.execute("SELECT 1 FROM mistakes WHERE student_id=? LIMIT 1", (pid,)).fetchone()
+                has_u = conn.execute("SELECT 1 FROM uploads WHERE student_id=? LIMIT 1", (pid,)).fetchone()
+                if not has_m and not has_u:
+                    conn.execute("DELETE FROM attempts WHERE student_id=?", (pid,))
+                    conn.execute("DELETE FROM daily_plans WHERE student_id=?", (pid,))
+                    conn.execute("DELETE FROM exams WHERE student_id=?", (pid,))
+                    conn.execute("DELETE FROM students WHERE id=?", (pid,))

@@ -13,6 +13,7 @@
 
 param(
     [switch]$SkipFrontend,
+    [switch]$SkipPacks,
     [switch]$SkipCheck,
     [string]$OutDistDir = ''
 )
@@ -48,9 +49,13 @@ if (-not $SkipFrontend) {
     Write-Host '已跳过前端编译（使用现有 frontend/dist）' -ForegroundColor Yellow
 }
 
-Write-Host '=== [2/5] 生成 20 题 SymPy 验算样板、混合加密资料包 & 应用图标 ===' -ForegroundColor Cyan
-& $VenvPy (Join-Path $Root 'backend\tools\generate_sample_20.py')
-& $VenvPy (Join-Path $Root 'backend\tools\build_clean_pack.py')
+Write-Host '=== [2/5] 校验五科混合加密资料包 & 应用图标 ===' -ForegroundColor Cyan
+if (-not $SkipPacks) {
+    & $VenvPy (Join-Path $Root 'backend\tools\generate_sample_20.py')
+    & $VenvPy (Join-Path $Root 'backend\tools\build_clean_pack.py')
+} else {
+    Write-Host '已跳过资料包重建（使用已验真的五科 packs/pack_sh_8a_*.db）' -ForegroundColor Yellow
+}
 & $VenvPy (Join-Path $Root 'desktop\make_icon.py')
 
 Write-Host '=== [3/5] PyInstaller 打包 Windows 原生桌面版 ===' -ForegroundColor Cyan
@@ -124,14 +129,32 @@ $OutPacks = Join-Path $OutFolder 'packs'
 $OutUser  = Join-Path $OutFolder 'user_data'
 New-Item -ItemType Directory -Force -Path $OutPacks, $OutUser | Out-Null
 
-Copy-Item -Force (Join-Path $Root 'packs\pack_sh_8a_math.db') (Join-Path $OutPacks 'pack_sh_8a_math.db')
+$PublicPacks = @(
+    'pack_sh_8a_math.db',
+    'pack_sh_8a_physics.db',
+    'pack_sh_8a_chemistry.db',
+    'pack_sh_8a_english.db',
+    'pack_sh_8a_chinese.db'
+)
+foreach ($pk in $PublicPacks) {
+    $srcPk = Join-Path $Root "packs\$pk"
+    if (-not (Test-Path $srcPk)) {
+        throw "缺少公发学科加密包：$srcPk"
+    }
+    Copy-Item -Force $srcPk (Join-Path $OutPacks $pk)
+}
+# 安全强校验：严禁任何私人原卷库进入公开打包目录
+$leakedPrivate = Get-ChildItem -Recurse -Path $OutFolder -Filter 'private_raw*' -ErrorAction SilentlyContinue
+if ($leakedPrivate) {
+    throw "安全门禁拦截：公开目录意外混入私人原卷文件：$($leakedPrivate.FullName -join ', ')"
+}
 if (Test-Path (Join-Path $Root 'packs\pack_manifest.json')) {
     Copy-Item -Force (Join-Path $Root 'packs\pack_manifest.json') (Join-Path $OutPacks 'pack_manifest.json')
 }
 
-$AppVer = 'v1.5.0'
+$AppVer = 'v1.6.0'
 $readme = @"
-LearnBox · 离线学习工作台（Windows 绿色便携版 $AppVer）
+LearnBox · 离线学习工作台（Windows 绿色便携版 $AppVer · 上海八上五科全覆盖）
 ============================================================
 
 一、如何启动（如遇蓝色提示框 2 步放行）
@@ -143,18 +166,23 @@ LearnBox · 离线学习工作台（Windows 绿色便携版 $AppVer）
 
 二、文件夹三层隔离与一键备份迁移（升级绝不丢错题）
 - _internal/   ：程序运行环境（支持软件内发现新版时原目录一键无损升级）
-- packs/       ：只读学科资料包（如 pack_sh_8a_math.db，支持一键热更新或离线导入）
-- user_data/   ：孩子的全部错题、照片、每日打卡、加密 API Key 与激活凭证
+- packs/       ：五科只读加密学科资料包（数/物/化/英/语，支持一键热更新或离线导入）
+- user_data/   ：孩子的五科全部错题、照片、每日打卡、加密 API Key 与激活凭证
                  ★ 在软件「家长与 API」页可随时「一键导出全部数据备份 (.zip)」，换电脑后一键导入无损恢复！
 
-三、核心高效复习闭环（v1.5.0 重大升级）
-1. 期末真卷手绘红绿热力图 + 68 套考频排行：打开「复习总览」第一眼即可摊开期末真卷，红圈直连孩子薄弱错题；「知识点精讲」支持一键切换「按教材章 / 按 68 套考频排行」，红标 🔥必考 12 个核心考点一眼抓大头。
-2. 138 道全重构五步剥洋葱母题 + 4 维精准同考法：35 个新八上考点全部 ≥ 3 道不同视角真题变式，高频考点达 5~6 种细分考法；错题自动精准匹配同题型同考法，0 跨考点凑数、0 雷同。
-3. 手机同 Wi-Fi 扫码拍卷 + 宽屏沉浸阅读：内测推广期内置官方免费识卷通道（未激活送 10 页、激活送 50 页），支持拖框重裁原卷、一键打印无红叉 A4 空白重做卷；全站侧栏与目录支持一键收起全宽看题。
+三、v1.6.0 核心重大升级（上海新教材八年级上 · 数/物/化/英/语五科全齐备）
+1. 八上五科一站全覆盖（115 考点 · 64 套互动专题工坊 · 484 道零超纲原创母题 · 21 页手绘期末 X 光地图）：
+   - 📐 数学（松柏墨绿）：35 考点 + 16 压轴模型（含可拖动动图）+ 138 母题 + 5 页手绘期末卷；
+   - ⚡ 物理（深海蓝）：22 考点 + 12 实验专项（平面镜/凸透镜/水透镜/s-t图原生 SVG 实验室）+ 90 母题 + 「密度」校本一键放行；
+   - 🧪 化学（酚酞梅紫）：18 考点 + 12 装置实验室（粗盐提纯/红磷测氧压强曲线/CO₂四花/万能瓶/供氧器）+ 88 母题 + 「专题4水」一键放行；
+   - 🔤 英语（牛津靛紫）：20 考点 + 左文右题双栏语篇台（语法雷达+证据句高亮）+ 纯离线英/美音精听教练 + 6 大作文模板 + 超前语法一键放行；
+   - 📖 语文（古籍暖赭）：20 考点 + 18 首古诗词默写诊所 + 双栏文言/现代文阅读台 + 100% 必考《红岩》图谱 + 600 字作文升格工坊 + 默认拦截旧教材《昆虫记》。
+2. 全局去重收口与手机端零溢出：五科切换统一收口至顶栏一体分段槽，总览首屏直出完整手绘真卷；手机端一步下拉切科且零横向溢出。
+3. 完整错题重做闭环：手机同 Wi-Fi 扫码拍五科试卷、自动防重复收录、自动匹配本学科同考法 3 题、一键打印无红叉 A4 空白重做卷与家长答案页。
 
 四、免费体验与永久买断激活
-- 免激活即可直接体验 4 大高频必考考点（21.5 / 22.1 / 20.7 / 22.8）+ 2 个互动压轴模型 + 3 次拍照录错题 + A4 空白重做卷打印。
-- 点击界面左下角「去激活解锁」，输入激活码或离线签名凭证（LBX1.…）即可解锁全册；按年级永久买断有效，支持连续 30 天纯离线使用（联网自动免感续签），1 码支持 2 台电脑。
+- 免激活即可直接体验五科各 4 大高频必考考点 + 各 2 个互动专题工坊 + 免费推广拍卷通道 + A4 空白重做卷打印。
+- 点击界面左下角「去激活解锁」，输入激活码或离线签名凭证（LBX1.…）即可一码解锁八上五科全册；按年级永久买断有效，支持连续 30 天纯离线使用（联网自动免感续签），1 码支持 2 台电脑。
 "@
 Set-Content -Path (Join-Path $OutFolder '使用说明.txt') -Value $readme -Encoding UTF8
 
@@ -170,7 +198,10 @@ $ZipMB = [math]::Round((Get-Item $ZipPath).Length / 1MB, 1)
 $ExeSha  = (Get-FileHash -Path $ExePath -Algorithm SHA256).Hash.ToLower()
 $ZipSha  = (Get-FileHash -Path $ZipPath -Algorithm SHA256).Hash.ToLower()
 $ZipSize = (Get-Item $ZipPath).Length
-$PackSha = (Get-FileHash -Path (Join-Path $OutPacks 'pack_sh_8a_math.db') -Algorithm SHA256).Hash.ToLower()
+$PackShaLines = ($PublicPacks | ForEach-Object {
+    $h = (Get-FileHash -Path (Join-Path $OutPacks $_) -Algorithm SHA256).Hash.ToLower()
+    "- 加密资料包 (packs/$_):`n  $h"
+}) -join "`n"
 
 # 将最终 ZIP 的 SHA-256 与体积以纯 UTF-8（无 BOM）回写到 manifest.json（供客户端自动升级强校验！）
 & $VenvPy -c "import json, sys; from pathlib import Path; sha, sz = sys.argv[1], int(sys.argv[2]); [ (p.write_text(json.dumps({**d, 'app': {**d['app'], 'sha256': sha, 'size_bytes': sz}}, ensure_ascii=False, indent=2), encoding='utf-8')) for p in [Path(x) for x in sys.argv[3:]] if p.exists() and (d := json.loads(p.read_text(encoding='utf-8'))) ]" $ZipSha $ZipSize (Join-Path $Root 'packs\pack_manifest.json') (Join-Path $Root 'site\public\manifest.json') (Join-Path $OutPacks 'pack_manifest.json')
@@ -179,15 +210,14 @@ $verifyTxt = @"
 LearnBox · 发版透明度与杀软白名单校验单（$AppVer）
 ============================================================
 构建时间：$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')
-架构说明：PyInstaller --onedir 绿色便携壳 + AES-256-GCM 混合防破解资料包（0 第三方扫描图）+ 全站印刷级根号/分式渲染
+架构说明：PyInstaller --onedir 绿色便携壳 + 五科 AES-256-GCM 混合防破解资料包（0 第三方扫描图）+ 全站印刷级公式与互动实验室
 
 【一、官网下载页可直接公示的 SHA-256 校验值】
 - 压缩包 ($AppName-$AppVer-win64.zip, $ZipMB MB):
   $ZipSha
 - 主程序 (LearnBox.exe):
   $ExeSha
-- 加密资料包 (packs/pack_sh_8a_math.db):
-  $PackSha
+$PackShaLines
 
 【二、零成本上线前杀软信任 3 步实操清单】
 1. VirusTotal 全球 70+ 杀软引擎查杀（上传 LearnBox.exe）：

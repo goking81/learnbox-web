@@ -346,9 +346,9 @@ onBeforeUnmount(() => {
   <div v-if="view === 'landing'" class="min-h-screen flex flex-col">
     <!-- 顶部公告条 -->
     <div class="bg-[#141f1a] text-white/90 text-[11px] sm:text-xs py-2 px-3 sm:px-4 text-center leading-relaxed">
-      <span>上海沪教版初中数学离线复习工作台 · </span>
-      <b class="text-emerald-300">八年级上已上线</b>
-      <span class="hidden sm:inline"> · 免注册直接在线体验核心模块，后续按年级陆续开放</span>
+      <span>上海新教材初中离线复习工作台 · </span>
+      <b class="text-emerald-300">八年级上五科（数 · 物 · 化 · 英 · 语）已全部就绪</b>
+      <span class="hidden sm:inline"> · 免注册直接在线体验核心闭环，桌面版一次买断全科可用</span>
       <a href="#pricing" class="ml-1.5 sm:ml-2 underline underline-offset-2 text-amber-300 hover:text-white font-semibold whitespace-nowrap">了解版本与内测 →</a>
     </div>
 
@@ -360,11 +360,11 @@ onBeforeUnmount(() => {
           <span class="font-bold text-sm tracking-tight text-[#141f1a] whitespace-nowrap">学径 <span class="font-normal text-[#5a6b62]">LearnBox</span></span>
         </a>
 
-        <nav class="hidden md:flex items-center gap-6 text-xs font-medium text-[#5a6b62]">
-          <a href="#play-mistake" class="text-[#1f6f54] font-bold hover:text-[#141f1a]">A4 空白重做卷</a>
-          <a href="#play-onion" class="text-[#a61c3c] font-bold hover:text-[#141f1a]">0 超纲五步剥洋葱</a>
-          <a href="#play-handbook" class="hover:text-[#141f1a]">35 考点精讲</a>
-          <a href="#play-drag" class="hover:text-[#141f1a]">几何动图彩蛋</a>
+        <nav class="hidden md:flex items-center gap-5 text-xs font-medium text-[#5a6b62]">
+          <a href="#five-subjects" class="text-[#1f6f54] font-bold hover:text-[#141f1a]">八上五科全览</a>
+          <a href="#play-mistake" class="hover:text-[#141f1a]">A4 空白重做卷</a>
+          <a href="#play-onion" class="text-[#a61c3c] font-bold hover:text-[#141f1a]">0 超纲剥洋葱</a>
+          <a href="#play-handbook" class="hover:text-[#141f1a]">考点精讲</a>
           <a href="#compare" class="hover:text-[#141f1a]">方案对比</a>
           <a href="#pricing" class="hover:text-[#141f1a]">体验与版本</a>
         </nav>
@@ -415,7 +415,7 @@ onBeforeUnmount(() => {
             </h1>
 
             <p class="text-sm md:text-[15px] text-[#5a6b62] leading-relaxed m-0 max-w-lg">
-              从 <b class="text-[#a61c3c] font-bold">68 套上海历年期末真题</b>提炼高频考点，像剥洋葱一样<b class="text-[#a61c3c] font-bold">定位解题断层</b>，再配<b class="text-[#a61c3c] font-bold">真题题型模拟</b>检验是否真正掌握，全程零超纲、一次买断，反复学习。
+              覆盖上海新教材<b class="text-[#1f6f54] font-bold">八上五科（数 · 物 · 化 · 英 · 语）</b>：从 <b class="text-[#a61c3c] font-bold">144 套上海历年期末真题</b>提炼 115 个高频考点与 64 个互动专题，像剥洋葱一样<b class="text-[#a61c3c] font-bold">定位解题断层</b>，配 A4 空白重做卷验真懂，全程零超纲、一次买断。
             </p>
 
             <div class="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3 pt-1">
@@ -447,7 +447,7 @@ onBeforeUnmount(() => {
                   <span class="w-2.5 h-2.5 rounded-full bg-[#e8c474] shrink-0"></span>
                   <span class="w-2.5 h-2.5 rounded-full bg-[#7ec495] shrink-0"></span>
                   <span class="ml-1.5 sm:ml-2 font-semibold text-[#141f1a] truncate">学径 LearnBox</span>
-                  <span class="hidden sm:inline text-[#7a8b82] truncate">· 上海沪教版 · 八年级上数学</span>
+                  <span class="hidden sm:inline text-[#7a8b82] truncate">· 上海八年级上 · 五科全覆盖（数/物/化/英/语）</span>
                 </div>
                 <button
                   @click="enterDemo('overview')"
@@ -536,25 +536,90 @@ onBeforeUnmount(() => {
         <!-- 4 张核心指标卡 -->
         <div class="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-3.5 text-left pt-1 sm:pt-2">
           <div class="bg-white/95 border border-[#e4e8e3] rounded-2xl p-3.5 sm:p-5 shadow-[0_6px_20px_-14px_rgba(20,31,26,0.12)]">
-            <div class="text-xl sm:text-2xl font-extrabold text-[#1f6f54]">35 个</div>
-            <div class="text-xs font-bold mt-1 text-[#141f1a]">新教材全册核心考点</div>
-            <div class="text-[11px] text-[#5a6b62] mt-0.5">19~22 章 8 块精讲 · 严贴课标</div>
+            <div class="text-xl sm:text-2xl font-extrabold text-[#1f6f54]">五科 · 115 考点</div>
+            <div class="text-xs font-bold mt-1 text-[#141f1a]">上海新教材八上全齐备</div>
+            <div class="text-[11px] text-[#5a6b62] mt-0.5">数/物/化/英/语独立护眼主题与护栏</div>
           </div>
           <div class="bg-white/95 border border-[#e4e8e3] rounded-2xl p-3.5 sm:p-5 shadow-[0_6px_20px_-14px_rgba(20,31,26,0.12)]">
-            <div class="text-xl sm:text-2xl font-extrabold text-[#141f1a]">16 模型</div>
-            <div class="text-xs font-bold mt-1 text-[#141f1a]">压轴可拖动动态图解</div>
-            <div class="text-[11px] text-[#5a6b62] mt-0.5">0 相似 / 0 坐标系 / 0 超纲</div>
+            <div class="text-xl sm:text-2xl font-extrabold text-[#141f1a]">64 互动工坊</div>
+            <div class="text-xs font-bold mt-1 text-[#141f1a]">动图 · 实验 · 精听 · 双栏阅读</div>
+            <div class="text-[11px] text-[#5a6b62] mt-0.5">484 道零超纲原创母题 + 21 页真卷地图</div>
           </div>
           <div class="bg-white/95 border border-[#e4e8e3] rounded-2xl p-3.5 sm:p-5 shadow-[0_6px_20px_-14px_rgba(20,31,26,0.12)]">
-            <div class="text-xl sm:text-2xl font-extrabold text-[#141f1a]">30 天</div>
-            <div class="text-xs font-bold mt-1 text-[#141f1a]">纯离线稳定使用</div>
-            <div class="text-[11px] text-[#5a6b62] mt-0.5">照片与错题只存自家电脑</div>
+            <div class="text-xl sm:text-2xl font-extrabold text-[#141f1a]">30 天离线</div>
+            <div class="text-xs font-bold mt-1 text-[#141f1a]">纯本地稳定运行零打扰</div>
+            <div class="text-[11px] text-[#5a6b62] mt-0.5">照片与错题只存自家电脑，一键备份</div>
           </div>
           <div class="bg-white/95 border border-[#e4e8e3] rounded-2xl p-3.5 sm:p-5 shadow-[0_6px_20px_-14px_rgba(20,31,26,0.12)]">
             <div class="text-xl sm:text-2xl font-extrabold text-[#1f6f54]">按年级买断</div>
-            <div class="text-xs font-bold mt-1 text-[#141f1a]">一次买断，反复学习</div>
-            <div class="text-[11px] text-[#5a6b62] mt-0.5">八上已上线，后续年级陆续开放</div>
+            <div class="text-xs font-bold mt-1 text-[#141f1a]">一次买断，五科全解锁</div>
+            <div class="text-[11px] text-[#5a6b62] mt-0.5">八上五科已就绪，后续年级陆续开放</div>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 01 五科全覆盖矩阵：数 / 物 / 化 / 英 / 语（桌面端一码全解锁） -->
+    <section id="five-subjects" class="max-w-6xl mx-auto px-4 md:px-6 pt-12 sm:pt-14 pb-4 space-y-5 w-full">
+      <div class="max-w-4xl space-y-2">
+        <div class="eyebrow text-xs sm:text-sm text-[#1f6f54]">Five Core Subjects · Tailored to Shanghai 8A New Textbooks.</div>
+        <h2 class="song-bold text-[24px] sm:text-3xl md:text-[36px] leading-[1.3] tracking-tight text-[#141f1a] m-0">
+          不止数学——上海八上<span class="text-[#a61c3c] mx-1">数 · 物 · 化 · 英 · 语</span>五科齐备，每科都有<span class="song-italic text-[#1f6f54] ml-1">专属破题利器</span>。
+        </h2>
+        <p class="text-sm text-[#5a6b62] leading-relaxed m-0">
+          拒绝把五门课塞进同一个呆板模板：五科各自配有独立护眼主题色、上海 2024–2025 新教材零超纲护栏、仿真手绘期末真卷 X 光地图与原生互动工坊。
+        </p>
+      </div>
+
+      <div class="grid sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+        <div class="bg-white border border-[#cde3d7] rounded-2xl p-4 space-y-2.5 flex flex-col">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold px-2.5 py-0.5 rounded-lg bg-[#e8f3ee] text-[#1f6f54]">📐 数学</span>
+            <span class="text-[11px] text-[#5a6b62]">35 考点 · 138 题</span>
+          </div>
+          <div class="text-sm font-bold text-[#141f1a]">沪教新教材 · 五步剥洋葱</div>
+          <p class="text-xs text-[#5a6b62] leading-relaxed m-0 flex-1">68 套真题考频分层、16 大压轴模型（含将军饮马/旋转翻折可拖动动图），严锁 0 相似 / 0 建系。</p>
+          <div class="text-[11px] font-semibold text-[#1f6f54] pt-1 border-t border-[#edf0ec]">5 页手绘期末 X 光真卷</div>
+        </div>
+
+        <div class="bg-white border border-[#bdd7ec] rounded-2xl p-4 space-y-2.5 flex flex-col">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold px-2.5 py-0.5 rounded-lg bg-[#edf5fc] text-[#1e5b88]">⚡ 物理</span>
+            <span class="text-[11px] text-[#5a6b62]">22 考点 · 90 题</span>
+          </div>
+          <div class="text-sm font-bold text-[#141f1a]">沪科五四新教材 · 互动实验室</div>
+          <p class="text-xs text-[#5a6b62] leading-relaxed m-0 flex-1">12 大实验与作图专项（凸透镜/水透镜/平面镜/s-t 图像可拖动仿真），概念题三步秒杀、实验题五步拆解。</p>
+          <div class="text-[11px] font-semibold text-[#1e5b88] pt-1 border-t border-[#edf0ec]">支持「密度」校本一键放行</div>
+        </div>
+
+        <div class="bg-white border border-[#e4bfd3] rounded-2xl p-4 space-y-2.5 flex flex-col">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold px-2.5 py-0.5 rounded-lg bg-[#faf0f5] text-[#883662]">🧪 化学</span>
+            <span class="text-[11px] text-[#5a6b62]">18 考点 · 88 题</span>
+          </div>
+          <div class="text-sm font-bold text-[#141f1a]">沪教专题 1–3 · 装置仿真台</div>
+          <p class="text-xs text-[#5a6b62] leading-relaxed m-0 flex-1">12 个原生可交互 SVG 化学实验（粗盐提纯、红磷测氧压强曲线、CO₂ 四花、万能瓶 6 玩法与便携供氧器）。</p>
+          <div class="text-[11px] font-semibold text-[#883662] pt-1 border-t border-[#edf0ec]">支持「专题 4 水」校本放行</div>
+        </div>
+
+        <div class="bg-white border border-[#cfc9e8] rounded-2xl p-4 space-y-2.5 flex flex-col">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold px-2.5 py-0.5 rounded-lg bg-[#f2f0fa] text-[#574b90]">🔤 英语</span>
+            <span class="text-[11px] text-[#5a6b62]">20 考点 · 84 题</span>
+          </div>
+          <div class="text-sm font-bold text-[#141f1a]">双栏语篇台 · 离线精听与写作</div>
+          <p class="text-xs text-[#5a6b62] leading-relaxed m-0 flex-1">适配新卷语篇化趋势：左文右题 + 语法雷达 + 证据句高亮，内置纯离线英/美音三档精听与 6 大作文金句模板。</p>
+          <div class="text-[11px] font-semibold text-[#574b90] pt-1 border-t border-[#edf0ec]">句型/情景/翻译薄弱项专攻</div>
+        </div>
+
+        <div class="bg-white border border-[#e4cdb7] rounded-2xl p-4 space-y-2.5 flex flex-col">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold px-2.5 py-0.5 rounded-lg bg-[#faf3ec] text-[#8b4c28]">📖 语文</span>
+            <span class="text-[11px] text-[#5a6b62]">20 考点 · 84 题</span>
+          </div>
+          <div class="text-sm font-bold text-[#141f1a]">统编五四新教材 · 双栏阅读与写作</div>
+          <p class="text-xs text-[#5a6b62] leading-relaxed m-0 flex-1">严锁 18 首必背古诗词默写、9 篇文言对比、100% 必考名著《红岩》、实词采分雷达与 600 字全命题作文升格台。</p>
+          <div class="text-[11px] font-semibold text-[#8b4c28] pt-1 border-t border-[#edf0ec]">默认拦截旧教材《昆虫记》</div>
         </div>
       </div>
     </section>
@@ -1119,21 +1184,21 @@ onBeforeUnmount(() => {
         <div class="bg-[#141f1a] text-white rounded-2xl sm:rounded-3xl p-5 sm:p-7 flex flex-col justify-between space-y-6 shadow-xl relative overflow-hidden">
           <div class="absolute top-4 right-4 sm:top-5 sm:right-5 text-[11px] px-2.5 py-1 rounded-full bg-amber-400 text-[#141f1a] font-bold">内测早鸟通道</div>
           <div class="space-y-4">
-            <div class="text-xs font-bold text-emerald-300 pr-24">上海沪教版初中数学 · 完整离线版</div>
+            <div class="text-xs font-bold text-emerald-300 pr-24">上海新教材八年级上 · 五科完整离线版</div>
             <div class="flex flex-wrap items-baseline gap-2.5">
               <span class="text-2xl sm:text-3xl font-extrabold">按年级买断</span>
-              <span class="text-xs text-white/75">无订阅续费 · 支持 7 天无理由退款</span>
+              <span class="text-xs text-white/75">五科全解锁 · 无订阅续费 · 支持 7 天无理由退款</span>
             </div>
             <ul class="space-y-2.5 text-xs md:text-sm text-white/90 list-none pl-0 m-0">
-              <li>✓ <b>解锁对应学期完整知识图谱</b>：35 个新教材考点 8 块精讲 + 16 大压轴模型（48 道全对板题型）</li>
-              <li>✓ <b>完整错题重做闭环</b>：考前 30 天每日 20 分钟任务清单 + 无限次 A4 空白重做卷打印 + 家长周报复盘长图</li>
-              <li>✓ <b>开箱省心免折腾</b>：一次买断绝无包月扣费，无须繁琐参数配置，普通家长也能上手即用</li>
+              <li>✓ <b>解锁八上五科完整图谱</b>：数/物/化/英/语共 115 个新教材考点 + 64 大互动专题与作文工坊 + 484 道零超纲原创母题</li>
+              <li>✓ <b>21 页仿真手绘期末 X 光地图</b>：五科全卷固定题位拆解，传卷后自动点亮红圈薄弱点与绿钩通关热力</li>
+              <li>✓ <b>完整错题重做闭环</b>：每日 20 分钟补漏清单 + 无限次 A4 空白重做卷打印 + 推广期免配置拍卷通道 + 家长周报复盘长图</li>
               <li>✓ 1 枚激活码绑 2 台电脑（同 Wi-Fi 手机/iPad 免费连），数据全存本地并支持一键导出备份换机</li>
             </ul>
             <div class="p-3 rounded-2xl bg-white/8 border border-white/15 text-[11px] text-white/80 space-y-1">
               <div class="font-semibold text-emerald-300">安心保障与年级开放规划：</div>
               <div>🛡 先免费体验 · 正式版 7 天无理由退款 · 作者一对一售后</div>
-              <div>✅ 八年级上（已就绪） · 🔜 八年级下（开发中） · 🗓 六/七/九年级（后续陆续上线）</div>
+              <div>✅ 八年级上五科（已齐备） · 🔜 八年级下（开发中） · 🗓 六/七/九年级（后续陆续上线）</div>
             </div>
           </div>
           <button @click="openWaitlistModal()" class="w-full py-3 rounded-2xl bg-[#27936e] hover:bg-[#1f7c5c] text-white text-sm font-bold transition cursor-pointer">
@@ -1229,7 +1294,7 @@ onBeforeUnmount(() => {
         <div class="mt-auto p-3.5 border-t border-[#edf0ec] space-y-2 hidden md:block">
           <div class="p-3 rounded-2xl bg-[#eef6f2] border border-[#cde6da] text-[11px] text-[#141f1a] space-y-1.5">
             <div class="font-bold text-[#1f6f54]">体验完觉得顺手？</div>
-            <div class="text-[#3a4a42] leading-relaxed">桌面版离线解锁全册 35 个新教材考点、16 个压轴模型与手机扫码拍卷。</div>
+            <div class="text-[#3a4a42] leading-relaxed">桌面版离线解锁上海八上五科（数/物/化/英/语）共 115 个新教材考点、64 套互动专题与手机扫码拍卷。</div>
             <button @click="exitDemo('pricing')" class="w-full py-2 rounded-xl bg-[#1f6f54] hover:bg-[#175741] text-white font-bold text-xs mt-1 cursor-pointer">了解桌面完整版 →</button>
           </div>
           <button @click="exitDemo()" class="w-full text-center text-xs text-[#5a6b62] hover:text-[#141f1a] py-1 cursor-pointer">← 返回产品介绍页</button>
@@ -1675,7 +1740,7 @@ onBeforeUnmount(() => {
           <div class="p-3.5 rounded-2xl bg-[#eef6f2] text-[#141f1a] space-y-1.5">
             <div class="font-bold text-[#1f6f54]">如何获取电脑版（2 步搞定）：</div>
             <div>1. 点下方按钮复制官网网址 <code class="px-1.5 py-0.5 rounded bg-white text-[#1f6f54] font-mono">k12.learnbox.cc</code>，发到电脑微信（如「文件传输助手」）。</div>
-            <div>2. 回到 <b>Windows 10/11 电脑</b>打开该网址，即可一键下载约 28.9 MB 绿色便携版，解压双击即用。</div>
+            <div>2. 回到 <b>Windows 10/11 电脑</b>打开该网址，即可一键下载约 36.6 MB 绿色便携版（含八上五科资料包），解压双击即用。</div>
           </div>
           <div class="grid grid-cols-1 gap-2.5 pt-1">
             <button
@@ -1727,8 +1792,9 @@ onBeforeUnmount(() => {
 
         <!-- Windows 电脑端正常下载 + SmartScreen 蓝框放行红圈指引图 -->
         <template v-else>
-          <div class="p-3.5 rounded-2xl bg-[#eef6f2] text-[#1f6f54] font-semibold">
-            Windows 10/11 64 位绿色便携版（约 28.9 MB · 解压即双击 LearnBox.exe，免安装免配环境）
+          <div class="p-3.5 rounded-2xl bg-[#eef6f2] text-[#1f6f54] font-semibold space-y-1">
+            <div>Windows 10/11 64 位绿色便携版（解压双击 LearnBox.exe，免安装免配环境）</div>
+            <div class="text-[11px] font-normal text-[#2b4d3f]">免费版即开放五科各 4 大必考考点与 A4 空白重做卷打印；激活完整版一码解锁上海八上五科（数/物/化/英/语）共 115 考点与 64 套互动工坊。</div>
           </div>
           <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950 space-y-2.5">
             <div>
@@ -1784,7 +1850,7 @@ onBeforeUnmount(() => {
             <div class="space-y-1.5">
               <label class="flex items-start gap-2 p-2.5 rounded-xl border cursor-pointer transition" :class="buyIntent === 'beta_8a' ? 'border-[#1f6f54] bg-[#eef6f2]' : 'border-[#dce2dd] bg-[#fafaf7]'">
                 <input type="radio" v-model="buyIntent" value="beta_8a" @change="selectBuyIntent('beta_8a')" class="mt-0.5 accent-[#1f6f54]" />
-                <span><b class="text-[#141f1a]">申请「上海八上」首批内测激活码</b>：解锁全册 35 考点与 16 大压轴模型，Windows 电脑立即可用</span>
+                <span><b class="text-[#141f1a]">申请「上海八上五科」首批内测激活码</b>：解锁数/物/化/英/语共 115 考点与 64 套互动专题，Windows 电脑立即可用</span>
               </label>
               <label class="flex items-start gap-2 p-2.5 rounded-xl border cursor-pointer transition" :class="buyIntent === 'other_grade' ? 'border-[#1f6f54] bg-[#eef6f2]' : 'border-[#dce2dd] bg-[#fafaf7]'">
                 <input type="radio" v-model="buyIntent" value="other_grade" @change="selectBuyIntent('other_grade')" class="mt-0.5 accent-[#1f6f54]" />

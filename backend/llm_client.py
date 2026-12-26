@@ -240,33 +240,99 @@ def _build_exam_prompt(
     kp_catalog: List[Dict[str, str]],
     forbidden_rules: List[str],
     grade_label: str,
+    subject: str = "数学",
 ) -> str:
     kp_lines = "\n".join(f"- {k['kp']} {k['name']}" for k in kp_catalog[:45])
     ban_str = "、".join(forbidden_rules) if forbidden_rules else "无"
-    return f"""你是经验丰富的{grade_label}教研老师。请仔细查看这张学生试卷/练习照片，找出所有做错或空着的题目（注意红笔打叉、圈改、订正痕迹或空白未写题）。
-
-【严格约束】
-1. 解法与步骤必须严格限定在{grade_label}已学范围内，严禁使用以下超纲工具：{ban_str}。
-2. 考点 kp 必须尽量从下方考点列表中选择精确编号：
-{kp_lines}
-3. **精准读尺定位 box_100 = [x1, y1, x2, y2]**（极重要！）：
-   - 图片四周已画好 0~100 标尺刻度（左右红色为 Y 刻度 0~100，上下蓝色为 X 刻度 0~100，图内每 10 格有极淡辅助线）。
-   - 请直接对照四周刻度读出每道错题的左上角 (x1, y1) 与右下角 (x2, y2) 四个 0~100 整数。
-   - **必须从本题“印刷题号（如 15. / 19.）顶端的上方留白”框到“本题对应几何图及手写区底端”**！
-   - **严禁只框红叉或手写过程而漏掉上方印刷题干，也绝不要把下面下一题的题号和题干框进来，更不要框到页底空白处！**
-   - 若同一道解答大题含 (1)(2) 小问且共用同一大题干与配图，请合并成一道错题（或在每小问的 box_100 里框住完整大题干与配图）。
-4. **纯净印刷题干 stem_txt（必填！）与 has_figure**：
-   - stem_txt 必须完整抄录本题的**印刷题干原文**（去掉学生手写答案、草稿和红笔批改，以便生成零红叉 A4 空白重做卷；有图题保留“如图…”即可）。
-   - has_figure：若本题包含必须看图才能做题的几何图形/示意图填 true；纯计算、方程、填空文字题填 false。
-5. 数学公式请使用简洁无反斜杠写法（前端会自动渲染成印刷级竖分式与完整顶线根号）：分数写 (分子)/(分母) 或 1/2，根号写 √(表达式) 或 √27、3√3，幂次写 x² 或 10^8，乘除用 ×、÷，不等号用 ≤、≥、≠、±。请勿在 JSON 中使用裸反斜杠 \\。
-6. 文字务必精炼：每题 wrong_txt / why_txt / fix_txt 各用 1~2 句说透，steps 控制在 3~5 步以内，避免冗长。
-7. 若某题批改痕迹模糊不确定是否做错，confidence 填 0.6~0.78。
-
-请直接输出一个严格合法的 JSON 对象（不要输出多余解释或长篇草稿），格式如下：
-{{
-  "exam_title": "从卷头识别出的试卷名，认不出则填 数学练习",
-  "items": [
-    {{
+    is_phy = subject == "物理"
+    is_chem = subject == "化学"
+    is_eng = subject == "英语"
+    is_cn = subject == "语文"
+    default_title = "物理练习" if is_phy else ("化学练习" if is_chem else ("英语练习" if is_eng else ("语文练习" if is_cn else "数学练习")))
+    if is_phy:
+        fig_desc = "光路图/透镜图/受力示意图/实验装置图/刻度尺或天平读数图/s-t 图像"
+        fmt_rule = "5. 物理公式与单位请写规范且简洁无反斜杠：速度写 v = s / t、1 m/s = 3.6 km/h，重力写 G = mg，单位清晰带空格（如 9.8 N/kg、3×10^8 m/s、26.6 g、4.66 cm）。请勿在 JSON 中使用裸反斜杠 \\。"
+        sample_item = """    {{
+      "qno": "第 12 题（实验探究）",
+      "kp": "4.5",
+      "stem_txt": "某小组探究凸透镜成像规律，已知凸透镜焦距 f = 10 cm，将蜡烛放在 25 cm 刻度处、凸透镜固定在 50 cm 刻度处，光屏上成倒立、______的实像。",
+      "has_figure": true,
+      "kaofa": "凸透镜光具座刻度换算物距与成像规律判断",
+      "kaofa_kw": ["凸透镜", "物距", "实像"],
+      "student_ans": "放大",
+      "correct_ans": "缩小",
+      "wrong_txt": "把刻度值直接当成物距或记混 u>2f 成像性质",
+      "why_txt": "未先算 u = 50 − 25 = 25 cm > 2f=20 cm，应成倒立缩小实像",
+      "fix_txt": "（1）先算 |透镜刻度−蜡烛刻度| 得物距 u；（2）对照 2f 判定大小",
+      "steps": ["第1步：计算物距 u = 50 cm − 25 cm = 25 cm", "第2步：因 f = 10 cm，2f = 20 cm，满足 u > 2f", "第3步：由凸透镜成像规律得倒立、缩小的实像"],
+      "teach": true,
+      "confidence": 0.92,
+      "box_100": [4, 22, 96, 38]
+    }}"""
+    elif is_chem:
+        fig_desc = "化学实验装置图/气体发生与收集装置图/多功能瓶图/压强传感器曲线图/量筒或过滤蒸发示意图"
+        fmt_rule = "5. 化学式与反应表达请使用规范且无反斜杠写法：化学式下标用 Unicode 下标（如 O₂、CO₂、H₂O₂、MnO₂、CaCO₃、Fe₃O₄、P₂O₅、KClO₃），文字表达式用 —点燃→、—MnO₂→、—加热→ 表示反应条件；严禁超纲要求配平计算或质量守恒推导，请勿在 JSON 中使用裸反斜杠 \\。"
+        sample_item = """    {{
+      "qno": "二（3）题（实验探究）",
+      "kp": "3.2",
+      "stem_txt": "用红磷燃烧测定空气中氧气体积分数，冷却后打开止水夹，发现进入集气瓶的水明显小于原空气体积的 1/5，可能的原因是______（写一条即可）。",
+      "has_figure": true,
+      "kaofa": "红磷测定空气中氧气含量的系统误差分析（结果偏小）",
+      "kaofa_kw": ["红磷", "氧气含量", "偏小", "气密性"],
+      "student_ans": "止水夹未夹紧",
+      "correct_ans": "红磷量不足（或装置漏气 / 未冷却至室温就打开止水夹）",
+      "wrong_txt": "把导致结果偏大的原因（止水夹未夹紧）当成了偏小的原因",
+      "why_txt": "止水夹未夹紧会导致瓶内气体受热逸出，冷却后倒吸水量偏多（> 1/5）",
+      "fix_txt": "（1）记住偏小看“氧气没耗完/漏进空气/温度未降”；（2）偏大看“气体提前跑出去了”",
+      "steps": ["第1步：明确题干问的是进入水量 < 1/5（结果偏小）", "第2步：说明瓶内气压降幅不够大：红磷不足、漏气或未冷却至室温", "第3步：排除止水夹未夹紧（那是气体逸出导致结果偏大）"],
+      "teach": true,
+      "confidence": 0.92,
+      "box_100": [4, 22, 96, 38]
+    }}"""
+    elif is_eng:
+        fig_desc = "阅读短文配图/海报表格/信息匹配卡片/情景对话图"
+        fmt_rule = "5. 英文拼写与标点请保持原卷准确无粘词，挖空用 ______ 表示；若是语篇题请在 stem_txt 保留该空所在完整上下句，若是句型转换/翻译请保留括号要求词，请勿在 JSON 中使用裸反斜杠 \\。"
+        sample_item = """    {{
+      "qno": "第 36 题（句型转换）",
+      "kp": "7.1",
+      "stem_txt": "Tom goes to the science club every Friday afternoon. (改为否定句)\\nTom ______ ______ to the science club every Friday afternoon.",
+      "has_figure": false,
+      "kaofa": "一般现在时第三人称单数改否定句（助动词 doesn't + 动词原形）",
+      "kaofa_kw": ["句型转换", "否定句", "三单", "doesn't"],
+      "student_ans": "doesn't goes",
+      "correct_ans": "doesn't go",
+      "wrong_txt": "加了助动词 doesn't 后忘记把 goes 还原为动词原形 go",
+      "why_txt": "does/doesn't 已经承担了第三人称单数变化，后面的实义动词必须恢复原形",
+      "fix_txt": "（1）先查主语三单和时态选 doesn't；（2）默念口诀：does 照妖镜一出现，动词尾巴 -s/-es 立刻现原形",
+      "steps": ["第1步：判断主语 Tom 为第三人称单数，谓语 goes 为一般现在时实义动词", "第2步：改否定句在动词前加助动词 doesn't", "第3步：将 goes 还原为原形 go，得 doesn't go"],
+      "teach": true,
+      "confidence": 0.94,
+      "box_100": [4, 22, 96, 34]
+    }}"""
+    elif is_cn:
+        fig_desc = "古诗文原文块/现代文阅读选段/非连续性文本图表/名著插图/宣传海报"
+        fmt_rule = "5. 语文古诗文默写错别字必须精准标出（如“燕脂”非“胭脂”、“销”非“消”）；现代文主观题 steps 必须按上海阅卷采分点分点拆解（手法+文本内容+人物情感/主旨），严禁超纲套用八下/九年级篇目或高中术语，请勿在 JSON 中使用裸反斜杠 \\。"
+        sample_item = """    {{
+      "qno": "第 3 题（古诗文默写）",
+      "kp": "1.1",
+      "stem_txt": "默写：角声满天秋色里，________________。（李贺《雁门太守行》）",
+      "has_figure": false,
+      "kaofa": "八上必背古诗词默写与高频易错字（燕脂）",
+      "kaofa_kw": ["默写", "雁门太守行", "燕脂", "易错字"],
+      "student_ans": "塞上胭脂凝夜紫",
+      "correct_ans": "塞上燕脂凝夜紫",
+      "wrong_txt": "把通假写法“燕脂”误写成现代常用词“胭脂”",
+      "why_txt": "李贺原诗与上海统编八上教材均作“燕脂”（无月字旁），按上海阅卷错一字该空不得分",
+      "fix_txt": "（1）记住边塞战地用“燕脂”；（2）联记同诗“提携玉龙为君死”防错字",
+      "steps": ["第1步：定位李贺《雁门太守行》颔联下句", "第2步：核对易错字“燕脂”（非胭脂）、“凝”（两点水）", "第3步：通读确认字形完全无误：塞上燕脂凝夜紫"],
+      "teach": true,
+      "confidence": 0.95,
+      "box_100": [4, 18, 96, 28]
+    }}"""
+    else:
+        fig_desc = "几何图形/示意图"
+        fmt_rule = "5. 数学公式请使用简洁无反斜杠写法（前端会自动渲染成印刷级竖分式与完整顶线根号）：分数写 (分子)/(分母) 或 1/2，根号写 √(表达式) 或 √27、3√3，幂次写 x² 或 10^8，乘除用 ×、÷，不等号用 ≤、≥、≠、±。请勿在 JSON 中使用裸反斜杠 \\。"
+        sample_item = """    {{
       "qno": "第 15 题（填空）",
       "kp": "21.6",
       "stem_txt": "已知实数 m、n 分别满足 m² - 3m - 2 = 0，n² - 3n - 2 = 0，且 m ≠ n，则 1/m + 1/n = ______。",
@@ -282,7 +348,31 @@ def _build_exam_prompt(
       "teach": true,
       "confidence": 0.92,
       "box_100": [4, 22, 96, 36]
-    }}
+    }}"""
+    return f"""你是经验丰富的{grade_label}教研老师。请仔细查看这张学生试卷/练习照片，找出所有做错或空着的题目（注意红笔打叉、圈改、订正痕迹或空白未写题）。
+
+【严格约束】
+1. 解法与步骤必须严格限定在{grade_label}已学范围内，严禁使用以下超纲工具：{ban_str}。
+2. 考点 kp 必须尽量从下方考点列表中选择精确编号：
+{kp_lines}
+3. **精准读尺定位 box_100 = [x1, y1, x2, y2]**（极重要！）：
+   - 图片四周已画好 0~100 标尺刻度（左右红色为 Y 刻度 0~100，上下蓝色为 X 刻度 0~100，图内每 10 格有极淡辅助线）。
+   - 请直接对照四周刻度读出每道错题的左上角 (x1, y1) 与右下角 (x2, y2) 四个 0~100 整数。
+   - **必须从本题“印刷题号（如 15. / 19.）顶端的上方留白”框到“本题对应配图及手写区底端”**！
+   - **严禁只框红叉或手写过程而漏掉上方印刷题干，也绝不要把下面下一题的题号和题干框进来，更不要框到页底空白处！**
+   - 若同一道大题含 (1)(2) 小问且共用同一大题干与配图，请合并成一道错题（或在每小问的 box_100 里框住完整大题干与配图）。
+4. **纯净印刷题干 stem_txt（必填！）与 has_figure**：
+   - stem_txt 必须完整抄录本题的**印刷题干原文**（去掉学生手写答案、草稿和红笔批改，以便生成零红叉 A4 空白重做卷；有图题保留“如图…”即可）。
+   - has_figure：若本题包含必须看图才能做题的{fig_desc}填 true；纯文字概念/计算题填 false。
+{fmt_rule}
+6. 文字务必精炼：每题 wrong_txt / why_txt / fix_txt 各用 1~2 句说透，steps 控制在 3~5 步以内，避免冗长。
+7. 若某题批改痕迹模糊不确定是否做错，confidence 填 0.6~0.78。
+
+请直接输出一个严格合法的 JSON 对象（不要输出多余解释或长篇草稿），格式如下：
+{{
+  "exam_title": "从卷头识别出的试卷名，认不出则填 {default_title}",
+  "items": [
+{sample_item}
   ]
 }}"""
 
@@ -367,6 +457,7 @@ async def analyze_exam_image_via_promo(
     kp_catalog: List[Dict[str, str]],
     forbidden_rules: List[str],
     grade_label: str = "上海沪教版八年级上数学",
+    subject: str = "数学",
 ) -> Dict[str, Any]:
     """通过 auth.learnbox.cc 官方推广免配置网关代调视觉模型（零本地密钥、云端严格控额、失败不扣次）。"""
     base = (server_url or "").strip().rstrip("/")
@@ -375,7 +466,7 @@ async def analyze_exam_image_via_promo(
 
     img_bytes = make_ruler_annotated_jpeg(image_path, max_side=1500)
     b64 = base64.b64encode(img_bytes).decode("ascii")
-    prompt = _build_exam_prompt(kp_catalog, forbidden_rules, grade_label)
+    prompt = _build_exam_prompt(kp_catalog, forbidden_rules, grade_label, subject=subject)
 
     payload = {
         "device_id": device_id,
@@ -422,7 +513,7 @@ async def analyze_exam_image_via_promo(
 
     parsed, was_partial = _extract_json(candidate_text)
     if isinstance(parsed, list):
-        parsed = {"exam_title": "数学练习", "items": parsed}
+        parsed = {"exam_title": f"{subject}练习", "items": parsed}
     if not isinstance(parsed, dict) or not isinstance(parsed.get("items"), list):
         raise ValueError("官方体验模型未返回合法的错题列表，请重试。")
 
@@ -440,6 +531,7 @@ async def analyze_exam_image(
     kp_catalog: List[Dict[str, str]],
     forbidden_rules: List[str],
     grade_label: str = "上海沪教版八年级上数学",
+    subject: str = "数学",
 ) -> Dict[str, Any]:
     """调用客户自备视觉模型识别试卷照片中的错题，返回结构化 JSON。"""
     url = _normalize_base_url(base_url)
@@ -449,7 +541,7 @@ async def analyze_exam_image(
     # 发送给视觉模型的是带 0~100 四周红蓝标尺与轻淡辅助网格的内存临时副本（磁盘原图完全不动）
     img_bytes = make_ruler_annotated_jpeg(image_path)
     b64 = base64.b64encode(img_bytes).decode("ascii")
-    prompt = _build_exam_prompt(kp_catalog, forbidden_rules, grade_label)
+    prompt = _build_exam_prompt(kp_catalog, forbidden_rules, grade_label, subject=subject)
 
     base_payload: Dict[str, Any] = {
         "model": vision_model.strip(),
@@ -512,7 +604,7 @@ async def analyze_exam_image(
                 continue
             parsed, was_partial = _extract_json(candidate_text)
             if isinstance(parsed, list):
-                parsed = {"exam_title": "数学练习", "items": parsed}
+                parsed = {"exam_title": f"{subject}练习", "items": parsed}
             if isinstance(parsed, dict) and isinstance(parsed.get("items"), list):
                 break
             last_err = ValueError("模型未返回包含 items 列表的结构化结果，请重试。")

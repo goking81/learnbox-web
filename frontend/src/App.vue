@@ -14,6 +14,11 @@ import WeeklyReportModal from './components/WeeklyReportModal.vue'
 
 const boot = ref(null)
 const studentId = ref(null)
+const subject = ref('数学')
+try {
+  const savedSub = localStorage.getItem('lb_subject')
+  if (savedSub === '物理' || savedSub === '数学' || savedSub === '化学' || savedSub === '英语' || savedSub === '语文') subject.value = savedSub
+} catch {}
 const page = ref('overview')
 const targetKp = ref('')
 const targetMistakeKp = ref('')
@@ -54,24 +59,52 @@ const curStudent = computed(() => boot.value?.current_student || { id: 1, name: 
 
 const navItems = computed(() => {
   const s = boot.value?.stats || {}
+  const isPhy = subject.value === '物理'
+  const isChem = subject.value === '化学'
+  const isEng = subject.value === '英语'
+  const isCn = subject.value === '语文'
+  const modIc = isCn ? '📜' : (isEng ? '✍️' : (isChem ? '🧪' : (isPhy ? '🔬' : '📐')))
+  const modName = isCn ? '专题与写作' : (isEng ? '专项与作文' : (isChem ? '实验与装置' : (isPhy ? '实验与压轴' : '压轴模型图解')))
+  const modUnit = (isCn || isEng) ? '工坊' : ((isPhy || isChem) ? '专项' : '模型')
   return [
     { id: 'overview', ic: '🧭', name: '复习总览', badge: '' },
     { id: 'handbook', ic: '📖', name: '知识点精讲', badge: s.kp_total ? `${s.kp_total}考点` : '' },
-    { id: 'models',   ic: '📐', name: '压轴模型图解', badge: s.model_total ? `${s.model_total}模型` : '' },
+    { id: 'models',   ic: modIc, name: modName, badge: s.model_total ? `${s.model_total}${modUnit}` : '' },
     { id: 'practice', ic: '📝', name: '历年真题库', badge: s.question_total ? `${s.question_total}题` : '' },
     { id: 'mistakes', ic: '🎯', name: '错题攻克', badge: s.mistake_pending ? `${s.mistake_pending}待通` : '' },
     { id: 'settings', ic: '⚙', name: '家长与 API', badge: boot.value?.ai_status?.configured ? '已配' : '待配' },
   ]
 })
 
-async function loadBoot(sid = studentId.value) {
-  const res = await api.bootstrap(sid)
+const SUBJECT_ORDER = ['数学', '物理', '化学', '英语', '语文']
+function nextSubjectInCycle() {
+  const idx = SUBJECT_ORDER.indexOf(subject.value)
+  return SUBJECT_ORDER[(idx + 1) % SUBJECT_ORDER.length]
+}
+
+async function loadBoot(sid = studentId.value, sub = subject.value) {
+  const res = await api.bootstrap(sid, sub)
   boot.value = res
   studentId.value = res.current_student.id
 }
 
+async function switchSubject(nextSub) {
+  if (!SUBJECT_ORDER.includes(nextSub)) return
+  if (subject.value === nextSub) return
+  subject.value = nextSub
+  try {
+    localStorage.setItem('lb_subject', nextSub)
+  } catch {}
+  targetKp.value = ''
+  targetMistakeKp.value = ''
+  targetMistakeId.value = ''
+  practiceKp.value = ''
+  practiceQuery.value = ''
+  await loadBoot(studentId.value, nextSub)
+}
+
 function toggleStudent() {
-  if (!boot.value?.students?.length) return
+  if ((boot.value?.students?.length || 0) <= 1) return
   const list = boot.value.students
   const idx = list.findIndex((s) => s.id === studentId.value)
   const next = list[(idx + 1) % list.length]
@@ -166,7 +199,12 @@ onMounted(async () => {
   window.addEventListener('keydown', onGlobalKeydown)
   const sp = new URLSearchParams(window.location.search)
   const qStu = parseInt(sp.get('student') || '', 10)
-  await loadBoot(Number.isFinite(qStu) ? qStu : null)
+  const qSub = sp.get('subject')
+  if (qSub === '物理' || qSub === '数学' || qSub === '化学' || qSub === '英语' || qSub === '语文') {
+    subject.value = qSub
+    try { localStorage.setItem('lb_subject', qSub) } catch {}
+  }
+  await loadBoot(Number.isFinite(qStu) ? qStu : null, subject.value)
   if (sp.get('snap') === '1') {
     page.value = 'mistakes'
     uploadOpen.value = true
@@ -181,7 +219,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="flex min-h-screen w-full bg-[#f4f6f4] text-[#17261f]">
+  <div
+    :data-subject="subject === '语文' ? 'chinese' : (subject === '英语' ? 'english' : (subject === '化学' ? 'chemistry' : (subject === '物理' ? 'physics' : 'math')))"
+    class="flex min-h-screen w-full transition-colors duration-200 text-[#17261f]"
+    :class="subject === '语文' ? 'bg-[#f9f5ef]' : (subject === '英语' ? 'bg-[#f6f5fa]' : (subject === '化学' ? 'bg-[#faf6f8]' : (subject === '物理' ? 'bg-[#f3f6f9]' : 'bg-[#f4f6f4]')))"
+  >
     <!-- 桌面端左侧主导航（支持一键收起为 64px 精简图标栏，把最大宽度留给看题与真卷地图） -->
     <aside
       class="no-print shrink-0 border-r border-[#dfe6e1] bg-white hidden md:flex flex-col sticky top-0 h-screen overflow-y-auto transition-all duration-200"
@@ -210,7 +252,9 @@ onBeforeUnmount(() => {
               v{{ boot.license.app_version }}<span v-if="hasPendingUpdate" class="ml-0.5 text-amber-600">•</span>
             </button>
           </div>
-          <div class="text-[11px] text-[#607268] truncate">知识点 · 真题 · 错题闭环</div>
+          <div class="text-[11px] text-[#607268] truncate">
+            {{ subject === '语文' ? '八上语文 · 统编新教材' : (subject === '英语' ? '八上英语 · 沪教新教材' : (subject === '化学' ? '八上化学 · 沪教新教材' : (subject === '物理' ? '八上物理 · 沪科新教材' : '知识点 · 真题 · 错题闭环'))) }}
+          </div>
         </div>
         <button
           type="button"
@@ -222,23 +266,28 @@ onBeforeUnmount(() => {
         </button>
       </div>
 
-      <!-- 双孩档案切换器 -->
+      <!-- 学生档案卡（五科切换已统一收口到顶栏一体分段槽，侧栏不再重复） -->
       <div class="border-b border-[#e6ece8] shrink-0" :class="navCollapsed ? 'p-2' : 'p-3'">
-        <button
-          @click="toggleStudent"
-          class="w-full flex items-center rounded-xl border border-[#dfe6e1] bg-[#f9faf9] hover:border-[#1f6f54] transition cursor-pointer"
-          :class="navCollapsed ? 'justify-center p-1.5' : 'gap-2.5 p-2 text-left'"
-          :title="`当前：${curStudent.name}·${curStudent.grade_term}（点击切换孩子档案）`"
+        <div
+          @click="(boot?.students?.length || 0) > 1 && toggleStudent()"
+          class="w-full flex items-center rounded-xl border border-[#dfe6e1] bg-[#f9faf9] transition"
+          :class="[
+            navCollapsed ? 'justify-center p-1.5' : 'gap-2.5 p-2 text-left',
+            (boot?.students?.length || 0) > 1 ? 'hover:border-[#1f6f54] cursor-pointer' : ''
+          ]"
+          :title="`当前：${curStudent.name}·${curStudent.grade_term}`"
         >
           <span class="w-8 h-8 rounded-full bg-[#e8f3ee] flex items-center justify-center text-base shrink-0">{{ curStudent.avatar }}</span>
           <template v-if="!navCollapsed">
             <div class="min-w-0 flex-1">
               <div class="text-xs font-bold truncate">{{ curStudent.name }} · {{ curStudent.grade_term }}</div>
-              <div class="text-[11px] text-[#607268] truncate">{{ curStudent.region }}{{ curStudent.textbook }}</div>
+              <div class="text-[11px] text-[#607268] truncate">
+                {{ curStudent.region }}{{ subject === '语文' ? '统编五四新教材' : (subject === '物理' ? '沪科版新教材' : ((subject === '化学' || subject === '英语') ? '沪教新教材' : curStudent.textbook)) }}
+              </div>
             </div>
-            <span class="text-xs text-[#607268]">⇄</span>
+            <span v-if="(boot?.students?.length || 0) > 1" class="text-xs text-[#607268]">⇄</span>
           </template>
-        </button>
+        </div>
       </div>
 
       <!-- 导航列表 -->
@@ -272,16 +321,8 @@ onBeforeUnmount(() => {
         </button>
       </nav>
 
-      <!-- 紧贴「家长与 API」下方的快捷操作与授权状态区 -->
-      <div class="border-t border-[#e6ece8] space-y-2 shrink-0" :class="navCollapsed ? 'px-2 pt-2.5 pb-3' : 'px-3 pt-3 pb-4'">
-        <button
-          @click="uploadOpen = true"
-          :title="navCollapsed ? '拍照 / 传卷录错题' : ''"
-          class="w-full rounded-xl bg-[#1f6f54] text-white text-xs font-semibold flex items-center justify-center hover:opacity-95 shadow-sm cursor-pointer"
-          :class="navCollapsed ? 'py-2.5 px-0' : 'py-2.5 px-3 gap-1.5'"
-        >
-          <span>📷</span><span v-if="!navCollapsed">拍照 / 传卷录错题</span>
-        </button>
+      <!-- 紧贴「家长与 API」下方的授权与离线状态区（拍卷主按钮已统一收口到顶栏右侧） -->
+      <div class="mt-auto border-t border-[#e6ece8] space-y-2 shrink-0" :class="navCollapsed ? 'px-2 pt-2.5 pb-3' : 'px-3 pt-3 pb-4'">
         <button
           @click="licenseOpen = true"
           :title="boot?.license?.activated ? `完整版 · 永久有效（缓冲余 ${boot?.license?.offline_days_left} 天）` : '输入激活码解锁完整版'"
@@ -325,17 +366,55 @@ onBeforeUnmount(() => {
           </span>
         </div>
 
-        <div class="hidden sm:flex items-center gap-2 text-xs">
-          <span class="px-2.5 py-1 rounded-lg bg-[#e8f3ee] text-[#1f6f54] font-semibold">
-            {{ curStudent.region }} · {{ curStudent.textbook }} · {{ curStudent.grade_term }}
+        <div class="hidden sm:flex items-center gap-2.5 text-xs">
+          <div
+            v-if="curStudent.curriculum_key === 'sh-hujiao-8a'"
+            class="inline-flex items-center p-1 rounded-xl border border-[#dfe6e1] bg-[#f4f7f6] gap-0.5"
+          >
+            <button
+              type="button"
+              @click="switchSubject('数学')"
+              class="px-3 py-1 rounded-lg font-bold transition cursor-pointer flex items-center gap-1.5"
+              :class="subject === '数学' ? 'bg-white text-[#1f6f54] shadow-xs ring-1 ring-[#1f6f54]/20' : 'text-[#55675e] hover:text-[#17261f]'"
+            >
+              <span class="w-1.5 h-1.5 rounded-full bg-[#1f6f54]"></span><span>数学</span>
+            </button>
+            <button
+              type="button"
+              @click="switchSubject('物理')"
+              class="px-3 py-1 rounded-lg font-bold transition cursor-pointer flex items-center gap-1.5"
+              :class="subject === '物理' ? 'bg-white text-[#1e5b88] shadow-xs ring-1 ring-[#1e5b88]/20' : 'text-[#55675e] hover:text-[#17261f]'"
+            >
+              <span class="w-1.5 h-1.5 rounded-full bg-[#1e5b88]"></span><span>物理</span>
+            </button>
+            <button
+              type="button"
+              @click="switchSubject('化学')"
+              class="px-3 py-1 rounded-lg font-bold transition cursor-pointer flex items-center gap-1.5"
+              :class="subject === '化学' ? 'bg-white text-[#883662] shadow-xs ring-1 ring-[#883662]/20' : 'text-[#55675e] hover:text-[#17261f]'"
+            >
+              <span class="w-1.5 h-1.5 rounded-full bg-[#883662]"></span><span>化学</span>
+            </button>
+            <button
+              type="button"
+              @click="switchSubject('英语')"
+              class="px-3 py-1 rounded-lg font-bold transition cursor-pointer flex items-center gap-1.5"
+              :class="subject === '英语' ? 'bg-white text-[#574b90] shadow-xs ring-1 ring-[#574b90]/20' : 'text-[#55675e] hover:text-[#17261f]'"
+            >
+              <span class="w-1.5 h-1.5 rounded-full bg-[#574b90]"></span><span>英语</span>
+            </button>
+            <button
+              type="button"
+              @click="switchSubject('语文')"
+              class="px-3 py-1 rounded-lg font-bold transition cursor-pointer flex items-center gap-1.5"
+              :class="subject === '语文' ? 'bg-white text-[#8b4c28] shadow-xs ring-1 ring-[#8b4c28]/20' : 'text-[#55675e] hover:text-[#17261f]'"
+            >
+              <span class="w-1.5 h-1.5 rounded-full bg-[#8b4c28]"></span><span>语文</span>
+            </button>
+          </div>
+          <span class="hidden xl:inline text-[11px] text-[#607268]">
+            {{ curStudent.region }} · {{ subject === '语文' ? '统编五四新教材' : (subject === '物理' ? '沪科新教材' : ((subject === '化学' || subject === '英语') ? '沪教新教材' : curStudent.textbook)) }}
           </span>
-          <span class="text-[#9aa8a0]">/</span>
-          <select class="px-2 py-1 rounded-lg border border-[#dfe6e1] bg-white font-medium text-xs">
-            <option>数学（MVP 已上线）</option>
-            <option disabled>物理（下一阶段接入）</option>
-            <option disabled>英语（下一阶段接入）</option>
-            <option disabled>语文 / 化学（规划中）</option>
-          </select>
         </div>
 
         <div class="flex-1 max-w-md ml-auto">
@@ -352,22 +431,9 @@ onBeforeUnmount(() => {
 
         <button
           @click="uploadOpen = true"
-          class="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-xl bg-[#1f6f54] text-white font-semibold hover:opacity-95 cursor-pointer shrink-0"
+          class="inline-flex items-center gap-1.5 text-xs px-3.5 py-2 rounded-xl bg-[#1f6f54] text-white font-semibold hover:opacity-95 shadow-xs cursor-pointer shrink-0"
         >
-          <span>📷</span><span class="hidden sm:inline">拍试卷</span>
-        </button>
-        <button
-          @click="licenseOpen = true"
-          class="hidden sm:inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-xl border font-semibold cursor-pointer shrink-0 transition"
-          :class="boot?.license?.activated ? 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100/70' : 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'"
-        >
-          <span>{{ boot?.license?.activated ? '🛡 完整版' : '🔓 激活解锁' }}</span>
-        </button>
-        <button
-          @click="page = 'settings'"
-          class="hidden sm:inline-flex text-xs px-2.5 py-1.5 rounded-xl border border-[#dfe6e1] hover:bg-[#e8f3ee] cursor-pointer shrink-0"
-        >
-          ⚙ API 设置
+          <span>📷</span><span class="hidden sm:inline">{{ subject === '语文' ? '拍语文卷录错题' : (subject === '英语' ? '拍英语卷录错题' : (subject === '化学' ? '拍化学卷录错题' : (subject === '物理' ? '拍物理卷录错题' : '拍数学卷录错题'))) }}</span>
         </button>
       </header>
 
@@ -401,9 +467,26 @@ onBeforeUnmount(() => {
 
       <!-- 手机端横向导航条 -->
       <div class="no-print md:hidden flex overflow-x-auto whitespace-nowrap gap-1.5 px-3 py-2 border-b border-[#dfe6e1] bg-white text-xs">
-        <button @click="toggleStudent" class="px-2.5 py-1.5 rounded-lg border border-[#dfe6e1] bg-[#f9faf9]">
+        <button v-if="(boot?.students?.length || 0) > 1" @click="toggleStudent" class="px-2.5 py-1.5 rounded-lg border border-[#dfe6e1] bg-[#f9faf9]">
           {{ curStudent.avatar }} {{ curStudent.name }} ⇄
         </button>
+        <span v-else class="px-2.5 py-1.5 rounded-lg border border-[#dfe6e1] bg-[#f9faf9]">
+          {{ curStudent.avatar }} {{ curStudent.name }}
+        </span>
+        <select
+          v-if="curStudent.curriculum_key === 'sh-hujiao-8a'"
+          :value="subject"
+          @change="switchSubject($event.target.value)"
+          aria-label="切换学科"
+          class="px-2 py-1.5 rounded-lg border font-bold cursor-pointer shrink-0"
+          :class="subject === '语文' ? 'border-[#8b4c28] bg-[#faf3ec] text-[#8b4c28]' : (subject === '英语' ? 'border-[#574b90] bg-[#f2f0fa] text-[#574b90]' : (subject === '化学' ? 'border-[#883662] bg-[#faf0f5] text-[#883662]' : (subject === '物理' ? 'border-[#1e5b88] bg-[#edf5fc] text-[#1e5b88]' : 'border-[#1f6f54] bg-[#eef6f2] text-[#1f6f54]')))"
+        >
+          <option value="数学">📐 数学</option>
+          <option value="物理">⚡ 物理</option>
+          <option value="化学">🧪 化学</option>
+          <option value="英语">🔤 英语</option>
+          <option value="语文">📖 语文</option>
+        </select>
         <button
           v-for="n in navItems"
           :key="n.id"
@@ -420,6 +503,7 @@ onBeforeUnmount(() => {
         <OverviewView
           v-if="page === 'overview'"
           :data="boot"
+          :subject="subject"
           @navigate="selectNav"
           @jump-kp="jumpKp"
           @jump-mistake="jumpMistake"
@@ -432,9 +516,10 @@ onBeforeUnmount(() => {
         />
         <HandbookView
           v-else-if="page === 'handbook'"
-          :key="'hb-' + licenseVersion"
+          :key="'hb-' + subject + '-' + licenseVersion"
           :curriculum-key="curStudent.curriculum_key"
           :student-id="curStudent.id"
+          :subject="subject"
           :initial-kp="targetKp"
           @zoom-img="(u) => (zoomUrl = u)"
           @go-practice-kp="goPracticeKp"
@@ -444,16 +529,18 @@ onBeforeUnmount(() => {
         />
         <ModelsView
           v-else-if="page === 'models'"
-          :key="'md-' + licenseVersion"
+          :key="'md-' + subject + '-' + licenseVersion"
           :curriculum-key="curStudent.curriculum_key"
+          :subject="subject"
           @zoom-img="(u) => (zoomUrl = u)"
           @open-license="licenseOpen = true"
         />
         <PracticeView
           v-else-if="page === 'practice'"
-          :key="'pr-' + licenseVersion"
+          :key="'pr-' + subject + '-' + licenseVersion"
           :curriculum-key="curStudent.curriculum_key"
           :student-id="curStudent.id"
+          :subject="subject"
           :initial-kp="practiceKp"
           :initial-query="practiceQuery"
           @zoom-img="(u) => (zoomUrl = u)"
@@ -464,7 +551,9 @@ onBeforeUnmount(() => {
         <MistakesView
           v-else-if="page === 'mistakes'"
           ref="mistakesRef"
+          :key="'ms-' + subject"
           :student-id="curStudent.id"
+          :subject="subject"
           :initial-kp="targetMistakeKp"
           :initial-mistake-id="targetMistakeId"
           @zoom-img="(u) => (zoomUrl = u)"
@@ -476,6 +565,7 @@ onBeforeUnmount(() => {
         <SettingsView
           v-else-if="page === 'settings'"
           :students="boot?.students || []"
+          :subject="subject"
           @changed="loadBoot()"
         />
       </main>
@@ -506,6 +596,7 @@ onBeforeUnmount(() => {
     <UploadModal
       :open="uploadOpen"
       :student-id="curStudent.id"
+      :subject="subject"
       :ai-configured="!!boot?.ai_status?.configured"
       :ai-mode="boot?.ai_status?.mode || 'official_promo'"
       @close="uploadOpen = false"
@@ -537,6 +628,7 @@ onBeforeUnmount(() => {
     <WeeklyReportModal
       v-if="reportOpen"
       :student-id="curStudent.id"
+      :subject="subject"
       @close="reportOpen = false"
     />
   </div>

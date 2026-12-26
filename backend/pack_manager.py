@@ -72,11 +72,16 @@ def read_pack_meta(pack_db_path: Path) -> Dict[str, Any]:
         kp_cnt = conn.execute("SELECT COUNT(*) FROM knowledge_points").fetchone()[0]
         m_cnt = conn.execute("SELECT COUNT(*) FROM yazhou_models").fetchone()[0]
         q_cnt = conn.execute("SELECT COUNT(*) FROM questions").fetchone()[0]
+        sub = meta.get("subject", "")
+        if not sub:
+            row_sub = conn.execute("SELECT DISTINCT subject FROM knowledge_points LIMIT 1").fetchone()
+            sub = row_sub[0] if row_sub else "数学"
         return {
             "pack_id": meta.get("pack_id", pack_db_path.stem),
             "version": meta.get("version", "1.0.0"),
             "curriculum_key": meta.get("curriculum_key", "sh-hujiao-8a"),
-            "title": meta.get("title", "上海沪教版八年级上数学资料包"),
+            "subject": sub,
+            "title": meta.get("title", f"上海新教材八年级上{sub}资料包"),
             "built_at": meta.get("built_at", ""),
             "kp_count": kp_cnt,
             "model_count": m_cnt,
@@ -110,28 +115,29 @@ def apply_pack_file(pack_db_path: Path, expected_sha256: str = "") -> Dict[str, 
         src.close()
 
     with db_session() as conn:
-        # 清理当前学段中已从新版资料包淘汰的旧考点/旧模型/旧题（绝不动用户错题 mistakes/attempts/students！）
+        # 清理当前学段+当前学科中已从新版资料包淘汰的旧考点/旧模型/旧题（绝不动其他学科，也绝不动用户错题/打卡/档案！）
         cur_ck = meta.get("curriculum_key", "sh-hujiao-8a")
+        cur_sub = meta.get("subject") or (kps[0]["subject"] if kps else "数学")
         valid_kps = [k["kp"] for k in kps]
         valid_models = [m["code"] for m in models]
         valid_qids = [q["qid"] for q in questions]
         if valid_kps:
             ph = ",".join("?" for _ in valid_kps)
             conn.execute(
-                f"DELETE FROM knowledge_points WHERE curriculum_key=? AND subject='数学' AND kp NOT IN ({ph})",
-                [cur_ck, *valid_kps],
+                f"DELETE FROM knowledge_points WHERE curriculum_key=? AND subject=? AND kp NOT IN ({ph})",
+                [cur_ck, cur_sub, *valid_kps],
             )
         if valid_models:
             ph = ",".join("?" for _ in valid_models)
             conn.execute(
-                f"DELETE FROM yazhou_models WHERE curriculum_key=? AND subject='数学' AND code NOT IN ({ph})",
-                [cur_ck, *valid_models],
+                f"DELETE FROM yazhou_models WHERE curriculum_key=? AND subject=? AND code NOT IN ({ph})",
+                [cur_ck, cur_sub, *valid_models],
             )
         if valid_qids:
             ph = ",".join("?" for _ in valid_qids)
             conn.execute(
-                f"DELETE FROM questions WHERE curriculum_key=? AND subject='数学' AND qid NOT IN ({ph})",
-                [cur_ck, *valid_qids],
+                f"DELETE FROM questions WHERE curriculum_key=? AND subject=? AND qid NOT IN ({ph})",
+                [cur_ck, cur_sub, *valid_qids],
             )
 
         for k in kps:
@@ -198,6 +204,7 @@ def apply_pack_file(pack_db_path: Path, expected_sha256: str = "") -> Dict[str, 
     state["packs"][meta["pack_id"]] = {
         "version": meta["version"],
         "sha256": actual_sha,
+        "subject": meta.get("subject", "数学"),
         "title": meta["title"],
         "applied_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "kp_count": len(kps),
@@ -213,19 +220,23 @@ def apply_pack_file(pack_db_path: Path, expected_sha256: str = "") -> Dict[str, 
 
 
 def sync_local_packs_on_startup() -> List[Dict[str, Any]]:
-    """启动时自动扫描 packs/*.db：首次启动或发现新版 SHA-256 时自动热合并（不覆写用户数据）。"""
+    """启动时自动扫描 packs/*.db：首次启动或发现新版 SHA-256 时自动热合并（多学科隔离，不覆写用户数据）。"""
     if not PACKS_DIR.exists():
         return []
     state = _load_pack_state()
     applied = []
     for p in sorted(PACKS_DIR.glob("*.db")):
         try:
-            sha = file_sha256(p)
-            pid = p.stem
+            meta = read_pack_meta(p)
+            sha = meta["sha256"]
+            pid = meta["pack_id"]
+            sub = meta.get("subject", "数学")
             prev = state.get("packs", {}).get(pid)
-            # 若数据库尚未导入任何考点，或资料包哈希已更新，则执行安全合并
+            # 若本学科尚未导入任何考点，或资料包哈希已更新，则执行安全合并
             with db_session() as conn:
-                kp_cnt = conn.execute("SELECT COUNT(*) FROM knowledge_points").fetchone()[0]
+                kp_cnt = conn.execute(
+                    "SELECT COUNT(*) FROM knowledge_points WHERE subject=?", (sub,)
+                ).fetchone()[0]
             if kp_cnt == 0 or (prev is None) or (prev.get("sha256") != sha):
                 res = apply_pack_file(p)
                 applied.append(res["meta"])

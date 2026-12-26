@@ -9,6 +9,7 @@ import CropBoxEditor from './CropBoxEditor.vue'
 const props = defineProps({
   open: Boolean,
   studentId: Number,
+  subject: { type: String, default: '数学' },
   aiConfigured: Boolean,
   aiMode: { type: String, default: 'official_promo' },
 })
@@ -89,10 +90,11 @@ const isMobileAccess = computed(() => {
 const qrUrl = computed(() => {
   const port = (typeof window !== 'undefined' && window.location.port) ? window.location.port : '8000'
   const host = selectedIp.value || '127.0.0.1'
+  const subQ = `&subject=${encodeURIComponent(props.subject || '数学')}`
   if (qrMode.value === 'snap') {
-    return `http://${host}:${port}/?snap=1&student=${props.studentId}`
+    return `http://${host}:${port}/?snap=1&student=${props.studentId}${subQ}`
   }
-  return `http://${host}:${port}/?student=${props.studentId}`
+  return `http://${host}:${port}/?student=${props.studentId}${subQ}`
 })
 
 async function renderQr() {
@@ -132,7 +134,7 @@ async function initLanAndPoll() {
     pollTimer = setInterval(async () => {
       if (!props.open || step.value !== 1) return
       try {
-        const res = await api.getLatestUpload(props.studentId, pollSince.value)
+        const res = await api.getLatestUpload(props.studentId, pollSince.value, props.subject)
         if (res.found) {
           stopPoll()
           uploadData.value = res
@@ -200,6 +202,7 @@ async function onFileChange(e) {
     const fd = new FormData()
     files.forEach((f) => fd.append('files', f))
     fd.append('student_id', String(props.studentId))
+    fd.append('subject', props.subject || '数学')
     fd.append('exam_title', examTitle.value)
     fd.append('exam_date', examDate.value)
     uploadData.value = await api.uploadPhotos(fd)
@@ -268,7 +271,7 @@ function addManualItem() {
     page_path: f?.path || '',
     page_url: f?.url || '',
     qno: `第 ${items.value.length + 1} 题`,
-    kp: '21.6',
+    kp: props.subject === '语文' ? '1.1' : (props.subject === '英语' ? '7.1' : (props.subject === '化学' ? '3.5' : (props.subject === '物理' ? '4.5' : '21.6'))),
     stem_txt: '',
     has_figure: false,
     crop_warning: '',
@@ -298,13 +301,13 @@ async function confirmAll() {
   errMsg.value = ''
   try {
     const res = await api.confirmUpload(uploadData.value.upload_id, {
-      exam_title: examTitle.value || '数学练习',
+      exam_title: examTitle.value || `${props.subject || '数学'}练习`,
       exam_date: examDate.value,
       items: chosen.map((it) => ({
         page: it.page || 1,
         page_path: it.page_path,
         qno: it.qno,
-        kp: it.kp || '19.1',
+        kp: it.kp || (props.subject === '语文' ? '1.1' : (props.subject === '英语' ? '0.1' : (props.subject === '化学' ? '1.1' : (props.subject === '物理' ? '1.1' : '19.1')))),
         stem_txt: it.stem_txt || '',
         has_figure: !!it.has_figure,
         kaofa: it.kaofa || '',
@@ -448,7 +451,7 @@ onUnmounted(stopPoll)
           <div class="grid sm:grid-cols-2 gap-3 text-xs">
             <label class="block">
               <span class="font-semibold">试卷名称（可留空，AI 自动读卷头）</span>
-              <input v-model="examTitle" placeholder="如：八上数学小练习（13）" class="w-full mt-1 px-3 py-2 rounded-xl border border-[#dfe6e1] bg-[#f9faf9]" />
+              <input v-model="examTitle" :placeholder="subject === '语文' ? '如：八上语文期末练习（1）' : (subject === '英语' ? '如：八上英语期末练习（1）' : (subject === '化学' ? '如：八上化学小练习（1）' : (subject === '物理' ? '如：八上物理小练习（1）' : '如：八上数学小练习（13）')))" class="w-full mt-1 px-3 py-2 rounded-xl border border-[#dfe6e1] bg-[#f9faf9]" />
             </label>
             <label class="block">
               <span class="font-semibold">考试日期</span>

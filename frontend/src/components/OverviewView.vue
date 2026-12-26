@@ -5,6 +5,7 @@ import ExamXrayMap from './ExamXrayMap.vue'
 
 const props = defineProps({
   data: Object,
+  subject: { type: String, default: '数学' },
 })
 const emit = defineEmits([
   'navigate',
@@ -45,7 +46,7 @@ async function loadDailyPlan(refresh = false) {
   }
   loadingPlan.value = true
   try {
-    const res = await api.getDailyPlan(sid, refresh)
+    const res = await api.getDailyPlan(sid, refresh, props.subject)
     dailyPlan.value = res
     examDateInput.value = res.exam_date || ''
   } catch {
@@ -59,7 +60,7 @@ async function toggleTask(item) {
   const sid = props.data?.current_student?.id
   if (!sid) return
   try {
-    const res = await api.toggleDailyPlan(sid, item.id, !item.done)
+    const res = await api.toggleDailyPlan(sid, item.id, !item.done, props.subject)
     dailyPlan.value = res
   } catch {}
 }
@@ -82,7 +83,7 @@ function goTask(item) {
 }
 
 watch(
-  () => [props.data?.current_student?.id, props.data?.license?.activated, props.data?.stats?.mistake_pending],
+  () => [props.data?.current_student?.id, props.subject, props.data?.license?.activated, props.data?.stats?.mistake_pending],
   () => loadDailyPlan(false),
 )
 onMounted(() => loadDailyPlan(false))
@@ -100,14 +101,14 @@ onMounted(() => loadDailyPlan(false))
           </div>
           <h1 class="text-xl font-bold">{{ data.current_student.name }} · 学习空间已就绪</h1>
           <p class="text-xs text-white/90 mt-1.5 leading-relaxed">
-            当前 MVP 题库与知识点精讲先上线「八年级上数学」。{{ data.current_student.grade_term }}已预留独立档案，拍照录错题现在就可以用；原有三年级语数英手册会在下一阶段平滑迁入。
+            当前已上线「八年级上数学 + 物理 + 化学 + 英语 + 语文」五科完整工作台。{{ data.current_student.grade_term }}已预留独立档案，拍照录错题现在就可以用。
           </p>
         </div>
         <button
           @click="emit('switch-student', data.students[0].id)"
           class="px-4 py-2.5 rounded-xl bg-white text-[#17261f] text-xs font-bold shadow hover:opacity-95 cursor-pointer"
         >
-          切回八上数学 MVP →
+          切回八上五科工作台 →
         </button>
       </div>
       <div class="grid sm:grid-cols-3 gap-4">
@@ -132,69 +133,54 @@ onMounted(() => loadDailyPlan(false))
       </div>
     </div>
 
-    <!-- 八上数学 MVP 主总览：首屏第一眼直出放大版「期末真卷手绘地图」，顶部仅保留 1 行紧凑控制条 -->
+    <!-- 八上五科主总览：顶部单行轻量控制条（去掉冗余数字胶囊），让手绘真卷首屏更靠上更沉浸 -->
     <template v-else>
-      <div class="bg-white border border-[#dfe6e1] rounded-2xl px-3.5 py-2.5 shadow-xs space-y-3">
+      <div class="space-y-2.5">
         <div class="flex flex-wrap items-center gap-2">
+          <!-- 视图切换：真卷地图 ⇄ 章节目录 -->
+          <div class="inline-flex rounded-xl border border-[#dfe6e1] bg-white p-0.5 text-xs shadow-2xs">
+            <button
+              type="button"
+              @click="setMapView('xray')"
+              class="px-3 py-1 rounded-lg transition cursor-pointer flex items-center gap-1"
+              :class="mapView === 'xray' ? 'bg-[#1f6f54] text-white font-semibold shadow-xs' : 'text-[#607268] hover:text-[#17261f]'"
+            >
+              <span>🗺️</span><span>期末真卷地图</span>
+            </button>
+            <button
+              type="button"
+              @click="setMapView('chapters')"
+              class="px-3 py-1 rounded-lg transition cursor-pointer flex items-center gap-1"
+              :class="mapView === 'chapters' ? 'bg-[#1f6f54] text-white font-semibold shadow-xs' : 'text-[#607268] hover:text-[#17261f]'"
+            >
+              <span>📋</span><span>按章节目录看</span>
+            </button>
+          </div>
+
           <!-- 考前今日 20 分钟清单（默认收起不占首屏，点一下原地展开打卡） -->
           <button
             v-if="dailyPlan"
             type="button"
             @click="dailyExpanded = !dailyExpanded"
             class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer"
-            :class="dailyExpanded ? 'bg-[#1f6f54] text-white' : 'bg-[#eef6f2] text-[#14533c] border border-[#bfe0d0] hover:bg-[#dceee6]'"
+            :class="dailyExpanded ? 'bg-[#1f6f54] text-white' : 'bg-white text-[#14533c] border border-[#bfe0d0] hover:bg-[#eef6f2]'"
           >
             <span>🔥 考前 {{ dailyPlan.days_left }} 天 · 今日任务 {{ dailyPlan.done_count }}/{{ dailyPlan.total_count }}</span>
             <span class="text-[10px] opacity-85">{{ dailyExpanded ? '收起 ▴' : '展开 ▾' }}</span>
           </button>
 
-          <!-- 4 个核心数字轻入口（紧凑一行，不占半屏空间） -->
-          <div class="hidden xl:flex items-center gap-1.5 text-[11px] pl-1">
-            <button @click="emit('navigate', 'handbook')" class="px-2 py-1 rounded-lg bg-[#f9faf9] border border-[#e6ece8] hover:border-[#1f6f54] text-[#17261f] cursor-pointer">
-              考点 <b class="text-[#1f6f54]">{{ data.stats.kp_total }}</b>
-            </button>
-            <button @click="emit('navigate', 'models')" class="px-2 py-1 rounded-lg bg-[#f9faf9] border border-[#e6ece8] hover:border-[#2563eb] text-[#17261f] cursor-pointer">
-              模型 <b class="text-[#2563eb]">{{ data.stats.model_total }}</b>
-            </button>
-            <button @click="emit('navigate', 'practice')" class="px-2 py-1 rounded-lg bg-[#f9faf9] border border-[#e6ece8] hover:border-[#d97706] text-[#17261f] cursor-pointer">
-              真题 <b class="text-[#d97706]">{{ data.stats.question_total }}</b>
-            </button>
-            <button @click="emit('navigate', 'mistakes')" class="px-2 py-1 rounded-lg bg-red-50/70 border border-red-200 hover:border-red-400 text-[#991b1b] cursor-pointer">
-              待通关错题 <b>{{ data.stats.mistake_pending }}</b>
-            </button>
-          </div>
-
-          <div class="ml-auto flex flex-wrap items-center gap-2">
+          <div class="ml-auto flex items-center gap-2">
             <button
               @click="emit('open-report')"
               class="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200/80 border border-amber-300 text-[#451a03] text-xs font-bold cursor-pointer transition"
             >
               📊 本周复盘长图
             </button>
-
-            <div class="inline-flex rounded-xl border border-[#dfe6e1] bg-[#f9faf9] p-0.5 text-xs">
-              <button
-                type="button"
-                @click="setMapView('xray')"
-                class="px-3 py-1 rounded-lg transition cursor-pointer flex items-center gap-1"
-                :class="mapView === 'xray' ? 'bg-[#1f6f54] text-white font-semibold shadow-xs' : 'text-[#607268] hover:text-[#17261f]'"
-              >
-                <span>🗺️</span><span>期末真卷地图</span>
-              </button>
-              <button
-                type="button"
-                @click="setMapView('chapters')"
-                class="px-3 py-1 rounded-lg transition cursor-pointer flex items-center gap-1"
-                :class="mapView === 'chapters' ? 'bg-[#1f6f54] text-white font-semibold shadow-xs' : 'text-[#607268] hover:text-[#17261f]'"
-              >
-                <span>📋</span><span>按章节目录看</span>
-              </button>
-            </div>
           </div>
         </div>
 
         <!-- 折叠态的「考前今日 20 分钟复习清单」，点上方胶囊即原地展开 -->
-        <div v-if="dailyPlan && dailyExpanded" class="pt-3 border-t border-[#e6ece8] space-y-3">
+        <div v-if="dailyPlan && dailyExpanded" class="bg-white border border-[#dfe6e1] rounded-2xl p-3.5 shadow-xs space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
             <div class="flex flex-wrap items-center gap-2">
               <span class="font-bold text-[#17261f]">今日 {{ dailyPlan.total_minutes }} 分钟精准补漏清单</span>
@@ -277,6 +263,7 @@ onMounted(() => loadDailyPlan(false))
       <ExamXrayMap
         v-if="mapView === 'xray'"
         :student-id="data.current_student.id"
+        :subject="subject"
         @open-upload="emit('open-upload')"
         @jump-kp="(kp) => emit('jump-kp', kp)"
         @jump-mistake="(kp, mid) => emit('jump-mistake', kp, mid)"
@@ -339,16 +326,37 @@ onMounted(() => loadDailyPlan(false))
             <h2 class="text-base font-bold">推荐复习闭环</h2>
             <div class="p-3 rounded-xl bg-[#f9faf9] border border-[#e6ece8]">
               <div class="text-xs font-bold text-[#1f6f54]">1. 看精讲 + 做对照真题</div>
-              <div class="text-xs text-[#607268] mt-1">优先从必考高频考点入手，读透 8 块精讲结构并用同类真题演练检验。</div>
-              <button @click="emit('jump-kp', data.license?.activated ? '21.6' : '21.5')" class="mt-2 text-xs font-semibold text-[#1f6f54] hover:underline cursor-pointer">
-                {{ data.license?.activated ? '去复习 21.6 韦达定理 →' : '立即体验 21.5 根的判别式 →' }}
+              <div class="text-xs text-[#607268] mt-1">优先从必考高频考点入手，读透结构化精讲并用同类真题演练检验。</div>
+              <button
+                @click="emit('jump-kp', subject === '语文' ? '1.1' : (subject === '英语' ? '0.1' : (subject === '化学' ? '3.4' : (subject === '物理' ? '4.5' : (data.license?.activated ? '21.6' : '21.5')))))"
+                class="mt-2 text-xs font-semibold text-[#1f6f54] hover:underline cursor-pointer"
+              >
+                {{ subject === '语文'
+                  ? '去复习 1.1 18首必背古诗词默写 →'
+                  : (subject === '英语'
+                    ? '去复习 0.1 三单与五大时态 →'
+                    : (subject === '化学'
+                      ? '去复习 3.4 二氧化碳与四花实验 →'
+                      : (subject === '物理'
+                        ? '去复习 4.5 凸透镜成像规律 →'
+                        : (data.license?.activated ? '去复习 21.6 韦达定理 →' : '立即体验 21.5 根的判别式 →')))) }}
               </button>
             </div>
             <div class="p-3 rounded-xl bg-[#f9faf9] border border-[#e6ece8]">
-              <div class="text-xs font-bold text-[#2563eb]">2. 攻克压轴模型</div>
-              <div class="text-xs text-[#607268] mt-1">{{ data.stats.model_total }} 个上海新教材八上高频压轴模型，题干内嵌可拖动交互图解，攻克填空与解答压轴题。</div>
+              <div class="text-xs font-bold text-[#2563eb]">
+                {{ subject === '语文' ? '2. 专题与写作工坊' : (subject === '英语' ? '2. 专项工坊与作文模板' : ((subject === '物理' || subject === '化学') ? '2. 实验与装置专项突破' : '2. 攻克压轴模型')) }}
+              </div>
+              <div class="text-xs text-[#607268] mt-1">
+                {{ subject === '语文'
+                  ? `${data.stats.model_total} 个上海统编新教材八上语文专题与写作工坊，含 18 首诗默写闯关、《红岩》人物图谱与 600 字一类卷升格台。`
+                  : (subject === '英语'
+                    ? `${data.stats.model_total} 个上海八上高频专项与期末作文工坊，含离线精听教练与 6 大主题高分模板。`
+                    : ((subject === '物理' || subject === '化学')
+                      ? `${data.stats.model_total} 个上海新教材八上高频实验专项，内嵌可拖动交互实验室，彻底吃透压轴实验题。`
+                      : `${data.stats.model_total} 个上海新教材八上高频压轴模型，题干内嵌可拖动交互图解，攻克填空与解答压轴题。`)) }}
+              </div>
               <button @click="emit('navigate', 'models')" class="mt-2 text-xs font-semibold text-[#2563eb] hover:underline cursor-pointer">
-                打开压轴模型图解 →
+                {{ subject === '语文' ? '打开专题与写作工坊 →' : (subject === '英语' ? '打开专项与作文工坊 →' : ((subject === '物理' || subject === '化学') ? '打开实验专项突破 →' : '打开压轴模型图解 →')) }}
               </button>
             </div>
             <div class="p-3 rounded-xl bg-[#f9faf9] border border-[#e6ece8]">

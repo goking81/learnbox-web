@@ -4,6 +4,7 @@ import { api } from '../api'
 
 const props = defineProps({
   studentId: { type: Number, required: true },
+  subject: { type: String, default: '数学' },
 })
 const emit = defineEmits(['close'])
 
@@ -18,7 +19,7 @@ async function loadReport() {
   loading.value = true
   error.value = ''
   try {
-    const res = await api.getWeeklyReport(props.studentId)
+    const res = await api.getWeeklyReport(props.studentId, props.subject)
     report.value = res
     displayName.value = res.student_name || '小同学'
   } catch (err) {

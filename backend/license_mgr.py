@@ -33,10 +33,21 @@ from config import (
 # Ed25519 公钥（Base64 Raw 32 bytes；安全公开，仅用于离线验签，私钥严格留在 secrets/ 与 Worker Secret）
 DEFAULT_PUBLIC_KEY_B64 = "qTb8o6wIzzAowV51U+XkJO0WNFifXT5oXU/yxSl03GU="
 
-# 免费体验版开放额度（与线上官网体验一致，未激活时优雅门控；配合官方推广 10 页免配置体验）
-FREE_KPS = {"21.5", "22.1", "20.7", "22.8"}
+# 免费体验版开放额度（按学科隔离；配合官方推广 10 页免配置体验）
+FREE_KPS_BY_SUBJECT = {
+    "数学": {"21.5", "22.1", "20.7", "22.8"},
+    "物理": {"4.5", "4.3", "5.3", "5.6"},
+    "化学": {"1.3", "2.3", "3.4", "3.5"},
+    "英语": {"0.1", "6.1", "7.1", "9.1"},
+    "语文": {"1.1", "1.6", "2.5", "3.1"},
+}
+FREE_KPS = FREE_KPS_BY_SUBJECT["数学"]
 FREE_MODEL_LIMIT = 2
 FREE_MISTAKE_LIMIT = 10
+
+
+def get_free_kps(subject: str = "数学") -> set:
+    return FREE_KPS_BY_SUBJECT.get(subject, FREE_KPS)
 
 
 def _b64u_decode(s: str) -> bytes:
@@ -167,6 +178,7 @@ def get_license_status() -> Dict[str, Any]:
         "offline_days_left": 0,
         "message": "当前为免费体验版（开放 4 大核心必考考点 + 2 个压轴动图 + 3 次拍照体验）。",
         "free_kps": sorted(FREE_KPS),
+        "free_kps_by_subject": {k: sorted(v) for k, v in FREE_KPS_BY_SUBJECT.items()},
         "free_model_limit": FREE_MODEL_LIMIT,
         "free_mistake_limit": FREE_MISTAKE_LIMIT,
         "server_url": LICENSE_SERVER_URL,
@@ -346,11 +358,11 @@ def deactivate_license() -> Dict[str, Any]:
 
 
 # ---------------- 反向试用门控辅助函数 ----------------
-def is_kp_unlocked(kp: str, status: Optional[Dict[str, Any]] = None) -> bool:
+def is_kp_unlocked(kp: str, status: Optional[Dict[str, Any]] = None, subject: str = "数学") -> bool:
     st = status or get_license_status()
     if st["activated"]:
         return True
-    return kp in FREE_KPS
+    return kp in get_free_kps(subject)
 
 
 def is_model_unlocked(sort_index: int, status: Optional[Dict[str, Any]] = None) -> bool:

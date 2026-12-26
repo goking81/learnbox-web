@@ -75,6 +75,26 @@ MATH_CSS = """
   line-height: 0;
   margin-left: 0.5px;
 }
+.chem-arrow {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  vertical-align: middle;
+  margin: 0 6px;
+  line-height: 1;
+}
+.chem-cond {
+  font-size: 0.72em;
+  font-weight: 700;
+  color: #883662;
+  margin-bottom: -1px;
+  white-space: nowrap;
+}
+.chem-shaft {
+  font-size: 0.95em;
+  letter-spacing: -1px;
+  white-space: nowrap;
+}
 .cond-tag {
   display: inline-block;
   vertical-align: middle;
@@ -322,7 +342,13 @@ def normalize_math_syntax(text: str) -> str:
         num, den = m.group(1), m.group(2)
         end_pos = m.end()
         start_pos = m.start()
-        if (num.lower(), den.lower()) in {("m", "s"), ("km", "h"), ("km", "s"), ("cm", "s"), ("m", "min")}:
+        if (num.lower(), den.lower()) in {
+            ("m", "s"), ("km", "h"), ("km", "s"), ("cm", "s"), ("m", "min"),
+            ("g", "ml"), ("g", "cm"), ("mg", "l"), ("ml", "min"), ("ml", "s"), ("g", "l"),
+        }:
+            return m.group(0)
+        chem_re = r"^(?:[A-Z][A-Za-z₀₁₂₃₄₅₆₇₈₉]*[₀₁₂₃₄₅₆₇₈₉][A-Za-z₀₁₂₃₄₅₆₇₈₉]*|CO|CuO|MgO|CaO|HCl|NaCl|PM|Ca|Cl|Cu|Fe|Mg|Na|Zn|Al|Si|Mn|Ag|Ba|Hg|He)$"
+        if re.match(chem_re, num) or re.match(chem_re, den):
             return m.group(0)
         after = s[end_pos : end_pos + 4].lstrip()
         before = s[max(0, start_pos - 4) : start_pos]
@@ -348,14 +374,25 @@ def _read_braced(s: str, start: int) -> Tuple[str, int]:
     return _read_delimited(s, start, "{", "}")
 
 
+_UNI_SUB_MAP = str.maketrans("", "")
+
+
 def _render_plain_segment(seg: str) -> str:
     esc = html.escape(seg)
+    # 化学反应条件箭头：—点燃→、—MnO₂→、—加热→、—MnO₂/加热→、—通电→、—高温→
+    esc = re.sub(
+        r"—([^—→\n]{1,14})→",
+        r'<span class="chem-arrow"><span class="chem-cond">\1</span><span class="chem-shaft">───→</span></span>',
+        esc,
+    )
     esc = esc.replace("²", '<sup class="m-sup">2</sup>').replace("³", '<sup class="m-sup">3</sup>')
     esc = re.sub(r"\^\{([^}]+)\}", r'<sup class="m-sup">\1</sup>', esc)
     esc = re.sub(r"\^(-?[0-9]+|[a-zA-Z])", r'<sup class="m-sup">\1</sup>', esc)
     esc = re.sub(r"_\{([^}]+)\}", r'<sub class="m-sub">\1</sub>', esc)
     esc = re.sub(r"([A-Za-z])_([0-9])", r'\1<sub class="m-sub">\2</sub>', esc)
-    esc = esc.replace("₁", '<sub class="m-sub">1</sub>').replace("₂", '<sub class="m-sub">2</sub>')
+    for uch, dch in zip("₀₁₂₃₄₅₆₇₈₉", "0123456789"):
+        if uch in esc:
+            esc = esc.replace(uch, f'<sub class="m-sub">{dch}</sub>')
     return esc
 
 

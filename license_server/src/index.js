@@ -14,7 +14,7 @@ const ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'
 const GITHUB_OWNER = 'goking81'
 const GITHUB_REPO = 'learnbox-web'
 const MANIFEST_URL = 'https://k12.learnbox.cc/manifest.json'
-const FALLBACK_VERSION = '1.5.0'
+const FALLBACK_VERSION = '1.6.0'
 const DEFAULT_PUBLIC_KEY_B64 = 'qTb8o6wIzzAowV51U+XkJO0WNFifXT5oXU/yxSl03GU='
 
 function jsonResp(data, status = 200) {

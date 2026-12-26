@@ -14,22 +14,26 @@ async function req(url, opts = {}) {
 }
 
 export const api = {
-  bootstrap: (studentId) =>
-    req(`/api/bootstrap${studentId ? `?student_id=${studentId}` : ''}`),
-  listKnowledge: (ck, studentId) =>
-    req(`/api/knowledge?curriculum_key=${encodeURIComponent(ck)}&student_id=${studentId}`),
-  getKnowledge: (kp, ck, studentId) =>
-    req(`/api/knowledge/${encodeURIComponent(kp)}?curriculum_key=${encodeURIComponent(ck)}&student_id=${studentId}`),
-  listModels: (ck) =>
-    req(`/api/models?curriculum_key=${encodeURIComponent(ck)}`),
+  bootstrap: (studentId, subject = '数学') => {
+    const qs = new URLSearchParams()
+    if (studentId) qs.set('student_id', String(studentId))
+    qs.set('subject', subject)
+    return req(`/api/bootstrap?${qs.toString()}`)
+  },
+  listKnowledge: (ck, studentId, subject = '数学') =>
+    req(`/api/knowledge?curriculum_key=${encodeURIComponent(ck)}&student_id=${studentId}&subject=${encodeURIComponent(subject)}`),
+  getKnowledge: (kp, ck, studentId, subject = '数学') =>
+    req(`/api/knowledge/${encodeURIComponent(kp)}?curriculum_key=${encodeURIComponent(ck)}&student_id=${studentId}&subject=${encodeURIComponent(subject)}`),
+  listModels: (ck, subject = '数学') =>
+    req(`/api/models?curriculum_key=${encodeURIComponent(ck)}&subject=${encodeURIComponent(subject)}`),
   searchQuestions: (params) => {
     const qs = new URLSearchParams(params).toString()
     return req(`/api/questions?${qs}`)
   },
-  listMistakes: (studentId) =>
-    req(`/api/mistakes?student_id=${studentId}`),
-  getExamMap: (studentId) =>
-    req(`/api/exam-map?student_id=${studentId}`),
+  listMistakes: (studentId, subject = '数学') =>
+    req(`/api/mistakes?student_id=${studentId}&subject=${encodeURIComponent(subject)}`),
+  getExamMap: (studentId, subject = '数学') =>
+    req(`/api/exam-map?student_id=${studentId}&subject=${encodeURIComponent(subject)}`),
   getMistakePool: (mid, page = 1, source = 'auto') =>
     req(`/api/mistakes/${encodeURIComponent(mid)}/pool?page=${page}&page_size=6&source=${encodeURIComponent(source)}`),
   saveAttempt: (payload) =>
@@ -88,8 +92,8 @@ export const api = {
     req('/api/uploads', { method: 'POST', body: formData }),
   getLanInfo: (studentId, port = 8000) =>
     req(`/api/network/lan?student_id=${studentId}&port=${port}`),
-  getLatestUpload: (studentId, after = '') =>
-    req(`/api/uploads/latest?student_id=${studentId}&after=${encodeURIComponent(after)}`),
+  getLatestUpload: (studentId, after = '', subject = '数学') =>
+    req(`/api/uploads/latest?student_id=${studentId}&after=${encodeURIComponent(after)}&subject=${encodeURIComponent(subject)}`),
   analyzeUpload: (uploadId, page = null) =>
     req(
       `/api/uploads/${encodeURIComponent(uploadId)}/analyze${page != null ? `?page=${encodeURIComponent(page)}` : ''}`,
@@ -123,13 +127,13 @@ export const api = {
     req('/api/packs/import', { method: 'POST', body: formData }),
   generatePractice: (kp) =>
     req(`/api/practice/generate?kp=${encodeURIComponent(kp)}`),
-  getDailyPlan: (studentId, refresh = false) =>
-    req(`/api/daily-plan?student_id=${studentId}${refresh ? '&refresh=1' : ''}`),
-  toggleDailyPlan: (studentId, itemId, done = null) =>
+  getDailyPlan: (studentId, refresh = false, subject = '数学') =>
+    req(`/api/daily-plan?student_id=${studentId}&subject=${encodeURIComponent(subject)}${refresh ? '&refresh=1' : ''}`),
+  toggleDailyPlan: (studentId, itemId, done = null, subject = '数学') =>
     req('/api/daily-plan/toggle', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ student_id: studentId, item_id: itemId, done }),
+      body: JSON.stringify({ student_id: studentId, item_id: itemId, done, subject }),
     }),
   updateExamDate: (studentId, examDate) =>
     req(`/api/students/${studentId}/exam-date`, {
@@ -137,8 +141,8 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ exam_date: examDate }),
     }),
-  getWeeklyReport: (studentId) =>
-    req(`/api/weekly-report?student_id=${studentId}`),
+  getWeeklyReport: (studentId, subject = '数学') =>
+    req(`/api/weekly-report?student_id=${studentId}&subject=${encodeURIComponent(subject)}`),
   exportBackupUrl: (includeKey = true) =>
     `/api/backup/export?include_key=${includeKey ? 1 : 0}`,
   importBackup: (formData) =>

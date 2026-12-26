@@ -1,9 +1,10 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, watch, onMounted } from 'vue'
 import { api } from '../api'
 
 const props = defineProps({
   students: Array,
+  subject: { type: String, default: '数学' },
 })
 const emit = defineEmits(['changed'])
 
@@ -33,8 +34,12 @@ const availableModels = ref([])
 const testResult = ref(null)
 const saveMsg = ref('')
 
-// 当前编辑的孩子护栏规则
+// 当前编辑的孩子护栏规则（按学科独立切换：数学 / 物理 / 化学 / 英语 / 语文）
 const newRule = ref('')
+const guardTab = ref(props.subject === '语文' ? '语文' : (props.subject === '英语' ? '英语' : (props.subject === '化学' ? '化学' : (props.subject === '物理' ? '物理' : '数学'))))
+watch(() => props.subject, (s) => {
+  if (['数学', '物理', '化学', '英语', '语文'].includes(s)) guardTab.value = s
+})
 
 // 保姆级配 API 图文指引折叠态
 const showGuide = ref(false)
@@ -202,19 +207,130 @@ function applyPreset(p) {
   }
 }
 
+function activeRules(stu) {
+  if (guardTab.value === '语文') return stu.chinese_forbidden_rules || []
+  if (guardTab.value === '英语') return stu.english_forbidden_rules || []
+  if (guardTab.value === '化学') return stu.chemistry_forbidden_rules || []
+  if (guardTab.value === '物理') return stu.physics_forbidden_rules || []
+  return stu.forbidden_rules || []
+}
+
+function isDensityAllowed(stu) {
+  const rules = stu.physics_forbidden_rules || []
+  return !rules.includes('密度') && !rules.includes('ρ=m/V')
+}
+
+async function toggleDensityAllow(stu) {
+  const rules = [...(stu.physics_forbidden_rules || [])]
+  let next
+  if (isDensityAllowed(stu)) {
+    next = ['密度', 'ρ=m/V', ...rules.filter((x) => x !== '密度' && x !== 'ρ=m/V')]
+  } else {
+    next = rules.filter((x) => x !== '密度' && x !== 'ρ=m/V')
+  }
+  await api.updateStudent(stu.id, { ...stu, physics_forbidden_rules: next })
+  emit('changed')
+}
+
+const WATER_TOPIC4_RULES = ['电解水', '硬水和软水', '自来水厂净水', '明矾净水']
+function isWaterTopic4Allowed(stu) {
+  const rules = stu.chemistry_forbidden_rules || []
+  return WATER_TOPIC4_RULES.every((w) => !rules.includes(w))
+}
+
+async function toggleWaterTopic4Allow(stu) {
+  const rules = [...(stu.chemistry_forbidden_rules || [])]
+  let next
+  if (isWaterTopic4Allowed(stu)) {
+    next = [...WATER_TOPIC4_RULES, ...rules.filter((x) => !WATER_TOPIC4_RULES.includes(x))]
+  } else {
+    next = rules.filter((x) => !WATER_TOPIC4_RULES.includes(x))
+  }
+  await api.updateStudent(stu.id, { ...stu, chemistry_forbidden_rules: next })
+  emit('changed')
+}
+
+const ENG_ADV_RULES = ['现在完成时', '宾语从句', '被动语态']
+function isEngAdvAllowed(stu) {
+  const rules = stu.english_forbidden_rules || []
+  return ENG_ADV_RULES.every((w) => !rules.includes(w))
+}
+
+async function toggleEngAdvAllow(stu) {
+  const rules = [...(stu.english_forbidden_rules || [])]
+  let next
+  if (isEngAdvAllowed(stu)) {
+    next = [...ENG_ADV_RULES, ...rules.filter((x) => !ENG_ADV_RULES.includes(x))]
+  } else {
+    next = rules.filter((x) => !ENG_ADV_RULES.includes(x))
+  }
+  await api.updateStudent(stu.id, { ...stu, english_forbidden_rules: next })
+  emit('changed')
+}
+
+const CN_ADV_RULES = ['昆虫记', '桃花源记', '小石潭记']
+function isCnAdvAllowed(stu) {
+  const rules = stu.chinese_forbidden_rules || []
+  return CN_ADV_RULES.every((w) => !rules.includes(w))
+}
+
+async function toggleCnAdvAllow(stu) {
+  const rules = [...(stu.chinese_forbidden_rules || [])]
+  let next
+  if (isCnAdvAllowed(stu)) {
+    next = [...CN_ADV_RULES, ...rules.filter((x) => !CN_ADV_RULES.includes(x))]
+  } else {
+    next = rules.filter((x) => !CN_ADV_RULES.includes(x))
+  }
+  await api.updateStudent(stu.id, { ...stu, chinese_forbidden_rules: next })
+  emit('changed')
+}
+
 async function addRule(stu) {
   const r = newRule.value.trim()
   if (!r) return
-  const rules = [...(stu.forbidden_rules || [])]
-  if (!rules.includes(r)) rules.push(r)
-  await api.updateStudent(stu.id, { ...stu, forbidden_rules: rules })
+  if (guardTab.value === '语文') {
+    const rules = [...(stu.chinese_forbidden_rules || [])]
+    if (!rules.includes(r)) rules.push(r)
+    await api.updateStudent(stu.id, { ...stu, chinese_forbidden_rules: rules })
+  } else if (guardTab.value === '英语') {
+    const rules = [...(stu.english_forbidden_rules || [])]
+    if (!rules.includes(r)) rules.push(r)
+    await api.updateStudent(stu.id, { ...stu, english_forbidden_rules: rules })
+  } else if (guardTab.value === '化学') {
+    const rules = [...(stu.chemistry_forbidden_rules || [])]
+    if (!rules.includes(r)) rules.push(r)
+    await api.updateStudent(stu.id, { ...stu, chemistry_forbidden_rules: rules })
+  } else if (guardTab.value === '物理') {
+    const rules = [...(stu.physics_forbidden_rules || [])]
+    if (!rules.includes(r)) rules.push(r)
+    await api.updateStudent(stu.id, { ...stu, physics_forbidden_rules: rules })
+  } else {
+    const rules = [...(stu.forbidden_rules || [])]
+    if (!rules.includes(r)) rules.push(r)
+    await api.updateStudent(stu.id, { ...stu, forbidden_rules: rules })
+  }
   newRule.value = ''
   emit('changed')
 }
 
 async function removeRule(stu, rule) {
-  const rules = (stu.forbidden_rules || []).filter((x) => x !== rule)
-  await api.updateStudent(stu.id, { ...stu, forbidden_rules: rules })
+  if (guardTab.value === '语文') {
+    const rules = (stu.chinese_forbidden_rules || []).filter((x) => x !== rule)
+    await api.updateStudent(stu.id, { ...stu, chinese_forbidden_rules: rules })
+  } else if (guardTab.value === '英语') {
+    const rules = (stu.english_forbidden_rules || []).filter((x) => x !== rule)
+    await api.updateStudent(stu.id, { ...stu, english_forbidden_rules: rules })
+  } else if (guardTab.value === '化学') {
+    const rules = (stu.chemistry_forbidden_rules || []).filter((x) => x !== rule)
+    await api.updateStudent(stu.id, { ...stu, chemistry_forbidden_rules: rules })
+  } else if (guardTab.value === '物理') {
+    const rules = (stu.physics_forbidden_rules || []).filter((x) => x !== rule)
+    await api.updateStudent(stu.id, { ...stu, physics_forbidden_rules: rules })
+  } else {
+    const rules = (stu.forbidden_rules || []).filter((x) => x !== rule)
+    await api.updateStudent(stu.id, { ...stu, forbidden_rules: rules })
+  }
   emit('changed')
 }
 
@@ -495,7 +611,7 @@ onMounted(() => {
       <!-- 右侧：孩子档案 + 超纲护栏 + 域名部署信息 -->
       <div class="space-y-4">
         <div class="bg-white border border-[#dfe6e1] rounded-2xl p-5 space-y-3">
-          <b class="text-sm">👨‍👧‍👦 家庭孩子档案（已支持双孩与全学段扩展）</b>
+          <b class="text-sm">👧 学生档案与教材超纲护栏</b>
           <div v-for="stu in students" :key="stu.id" class="p-3.5 rounded-xl border border-[#e6ece8] bg-[#f9faf9] space-y-2.5">
             <div class="flex items-center gap-2.5">
               <span class="text-2xl">{{ stu.avatar }}</span>
@@ -507,15 +623,130 @@ onMounted(() => {
                 class="text-xs px-2 py-0.5 rounded-full"
                 :class="stu.curriculum_key === 'sh-hujiao-8a' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'"
               >
-                {{ stu.curriculum_key === 'sh-hujiao-8a' ? '八上数学已开通' : '预留档案' }}
+                {{ stu.curriculum_key === 'sh-hujiao-8a' ? '八上五科（数/物/化/英/语）已开通' : '预留档案' }}
               </span>
             </div>
 
-            <div v-if="stu.curriculum_key === 'sh-hujiao-8a'" class="pt-2 border-t border-[#e6ece8] space-y-2">
-              <div class="text-xs font-semibold text-[#607268]">🛡 本学期超纲禁用规则（点击 × 可删）</div>
+            <div v-if="stu.curriculum_key === 'sh-hujiao-8a'" class="pt-2 border-t border-[#e6ece8] space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="text-xs font-semibold text-[#607268]">🛡 本学期超纲禁用规则（点击 × 可删）</div>
+                <div class="inline-flex flex-wrap p-0.5 rounded-lg border border-[#dfe6e1] bg-white text-[11px]">
+                  <button
+                    type="button"
+                    @click="guardTab = '数学'"
+                    class="px-2 py-0.5 rounded-md font-semibold cursor-pointer"
+                    :class="guardTab === '数学' ? 'bg-[#1f6f54] text-white' : 'text-[#607268]'"
+                  >📐 八上数学</button>
+                  <button
+                    type="button"
+                    @click="guardTab = '物理'"
+                    class="px-2 py-0.5 rounded-md font-semibold cursor-pointer"
+                    :class="guardTab === '物理' ? 'bg-[#1e5b88] text-white' : 'text-[#607268]'"
+                  >⚡ 八上物理</button>
+                  <button
+                    type="button"
+                    @click="guardTab = '化学'"
+                    class="px-2 py-0.5 rounded-md font-semibold cursor-pointer"
+                    :class="guardTab === '化学' ? 'bg-[#883662] text-white' : 'text-[#607268]'"
+                  >🧪 八上化学</button>
+                  <button
+                    type="button"
+                    @click="guardTab = '英语'"
+                    class="px-2 py-0.5 rounded-md font-semibold cursor-pointer"
+                    :class="guardTab === '英语' ? 'bg-[#574b90] text-white' : 'text-[#607268]'"
+                  >🔤 八上英语</button>
+                  <button
+                    type="button"
+                    @click="guardTab = '语文'"
+                    class="px-2 py-0.5 rounded-md font-semibold cursor-pointer"
+                    :class="guardTab === '语文' ? 'bg-[#8b4c28] text-white' : 'text-[#607268]'"
+                  >📖 八上语文</button>
+                </div>
+              </div>
+
+              <!-- 物理专属：允许八上校本超前考「密度」一键勾选放行开关 -->
+              <label
+                v-if="guardTab === '物理'"
+                class="flex items-start gap-2 p-2.5 rounded-xl border cursor-pointer text-[11.5px] transition"
+                :class="isDensityAllowed(stu) ? 'bg-blue-50/70 border-blue-200 text-[#123859]' : 'bg-amber-50/60 border-amber-200 text-amber-950'"
+              >
+                <input
+                  type="checkbox"
+                  :checked="isDensityAllowed(stu)"
+                  @change="toggleDensityAllow(stu)"
+                  class="accent-[#1e5b88] w-4 h-4 mt-0.5 shrink-0"
+                />
+                <span>
+                  <b>允许八上校本超前考「密度（ρ=m/V）」</b>
+                  <span class="block text-[10.5px] opacity-80 mt-0.5">
+                    2024 沪科版新教材八上官方不含密度（仅少数学校超前考）；默认拦截预警，若孩子学校提前教了密度，勾选此项即可一键放行。
+                  </span>
+                </span>
+              </label>
+
+              <!-- 化学专属：允许八上进度超前区考「专题 4 · 水（水的净化/电解水）」一键勾选放行开关 -->
+              <label
+                v-if="guardTab === '化学'"
+                class="flex items-start gap-2 p-2.5 rounded-xl border cursor-pointer text-[11.5px] transition"
+                :class="isWaterTopic4Allowed(stu) ? 'bg-[#faf0f5] border-[#e4bfd3] text-[#632245]' : 'bg-amber-50/60 border-amber-200 text-amber-950'"
+              >
+                <input
+                  type="checkbox"
+                  :checked="isWaterTopic4Allowed(stu)"
+                  @change="toggleWaterTopic4Allow(stu)"
+                  class="accent-[#883662] w-4 h-4 mt-0.5 shrink-0"
+                />
+                <span>
+                  <b>允许八上进度超前区考「专题 4 · 水（水的净化/明矾/硬水软水/电解水）」</b>
+                  <span class="block text-[10.5px] opacity-80 mt-0.5">
+                    上海官方 8A 教参、一课一练、新思路均锁定专题 1~3；松江/崇明/虹口等少数区八上期末会提前考专题 4，默认拦截预警，若孩子学校已教到专题 4，勾选此项即可一键放行。
+                  </span>
+                </span>
+              </label>
+
+              <!-- 英语专属：允许学校超前涉及「现在完成时 / 宾语从句 / 被动语态」一键勾选放行开关 -->
+              <label
+                v-if="guardTab === '英语'"
+                class="flex items-start gap-2 p-2.5 rounded-xl border cursor-pointer text-[11.5px] transition"
+                :class="isEngAdvAllowed(stu) ? 'bg-[#f2f0fa] border-[#cfc9e8] text-[#3e346b]' : 'bg-amber-50/60 border-amber-200 text-amber-950'"
+              >
+                <input
+                  type="checkbox"
+                  :checked="isEngAdvAllowed(stu)"
+                  @change="toggleEngAdvAllow(stu)"
+                  class="accent-[#574b90] w-4 h-4 mt-0.5 shrink-0"
+                />
+                <span>
+                  <b>允许校本超前涉及「现在完成时 / 宾语从句 / 被动语态」</b>
+                  <span class="block text-[10.5px] opacity-80 mt-0.5">
+                    2024 沪教新教材八上官方仅考五大基础时态与 U1–U6 状语从句/不定式/不定代词；默认严格拦截上述 3 项超前语法及全部九年级语法（过去完成时/虚拟语气/定语从句/倒装句），若孩子学校提前讲了，勾选即可一键放行。
+                  </span>
+                </span>
+              </label>
+
+              <!-- 语文专属：允许校本拓展「《昆虫记》 / 桃花源记 / 小石潭记」一键勾选放行开关 -->
+              <label
+                v-if="guardTab === '语文'"
+                class="flex items-start gap-2 p-2.5 rounded-xl border cursor-pointer text-[11.5px] transition"
+                :class="isCnAdvAllowed(stu) ? 'bg-[#faf3ec] border-[#e4ccb4] text-[#5c2f16]' : 'bg-amber-50/60 border-amber-200 text-amber-950'"
+              >
+                <input
+                  type="checkbox"
+                  :checked="isCnAdvAllowed(stu)"
+                  @change="toggleCnAdvAllow(stu)"
+                  class="accent-[#8b4c28] w-4 h-4 mt-0.5 shrink-0"
+                />
+                <span>
+                  <b>允许校本拓展「《昆虫记》 / 《桃花源记》 / 《小石潭记》」</b>
+                  <span class="block text-[10.5px] opacity-80 mt-0.5">
+                    2025 统编五四新教材八上名著锁定《红岩》与《红星照耀中国》，古诗文锁定 18 首诗 + 9 篇文言；默认拦截旧教材《昆虫记》及八下/九年级超纲篇目，若孩子学校拓展了上述 3 篇，勾选即可一键放行。
+                  </span>
+                </span>
+              </label>
+
               <div class="flex flex-wrap gap-1.5">
                 <span
-                  v-for="r in stu.forbidden_rules"
+                  v-for="r in activeRules(stu)"
                   :key="r"
                   class="text-[11px] px-2 py-0.5 rounded-md bg-red-50 text-red-700 border border-red-200 inline-flex items-center gap-1"
                 >
@@ -527,7 +758,7 @@ onMounted(() => {
                 <input
                   v-model="newRule"
                   @keyup.enter="addRule(stu)"
-                  placeholder="新增禁用超纲词，回车添加…"
+                  :placeholder="`新增${guardTab}禁用超纲词，回车添加…`"
                   class="flex-1 text-xs px-2.5 py-1.5 rounded-lg border border-[#dfe6e1] bg-white"
                 />
                 <button @click="addRule(stu)" class="px-3 py-1.5 rounded-lg border border-[#dfe6e1] bg-white hover:border-[#1f6f54] text-xs cursor-pointer">

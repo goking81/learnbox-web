@@ -2,6 +2,8 @@
 import { ref, computed } from 'vue'
 import { renderMathHtml } from '../utils/mathFmt'
 import QuestionOnionCard from './QuestionOnionCard.vue'
+import EnglishPassagePaper from './EnglishPassagePaper.vue'
+import ChineseReadingPaper from './ChineseReadingPaper.vue'
 
 const props = defineProps({
   q: { type: Object, required: true },
@@ -14,6 +16,12 @@ const hlOn = ref(false)
 
 const stemRaw = computed(() => props.q?.rich?.stem_tagged || props.q?.stem_txt || '')
 const hasConditions = computed(() => /\[c[1-4]:/.test(stemRaw.value))
+const isPhyQ = computed(() => String(props.q?.qid || '').includes('_PHY_') || String(props.q?.exam || '').includes('物理'))
+const isChemQ = computed(() => String(props.q?.qid || '').includes('_CHEM_') || /^C\d{2}_Q/.test(String(props.q?.qid || '')) || String(props.q?.exam || '').includes('化学'))
+const isEngQ = computed(() => String(props.q?.qid || '').includes('_ENG_') || /^E\d{2}_Q/.test(String(props.q?.qid || '')) || String(props.q?.exam || '').includes('英语') || String(props.q?.subject || '') === '英语')
+const isCnQ = computed(() => String(props.q?.qid || '').includes('_CN_') || /^L\d{2}_Q/.test(String(props.q?.qid || '')) || String(props.q?.exam || '').includes('语文') || String(props.q?.subject || '') === '语文')
+const isPassageMode = computed(() => props.q?.rich?.mode === 'passage' && !props.q?.q_images?.length)
+const isCnPassageMode = computed(() => props.q?.rich?.mode === 'cn_passage' && !props.q?.q_images?.length)
 const showLeadingNum = computed(() => {
   const num = props.q?.num
   if (!num) return false
@@ -28,7 +36,20 @@ function onOnionToggle(isOpen) {
 </script>
 
 <template>
-  <div class="space-y-2.5">
+  <!-- 英语新卷型语篇题：沉浸双栏语篇台；语文文言对比/现代文阅读题：古籍宣纸双栏阅读台 -->
+  <EnglishPassagePaper
+    v-if="isPassageMode"
+    :q="q"
+    :compact="compact"
+    @jump-kp="(k) => emit('jump-kp', k)"
+  />
+  <ChineseReadingPaper
+    v-else-if="isCnPassageMode"
+    :q="q"
+    :compact="compact"
+    @jump-kp="(k) => emit('jump-kp', k)"
+  />
+  <div v-else class="space-y-2.5 min-w-0 max-w-full">
     <!-- 若自带真实扫描原图则直接展示原图 -->
     <div v-if="q.q_images?.length" class="space-y-1.5">
       <img
@@ -49,7 +70,7 @@ function onOnionToggle(isOpen) {
       :class="{ 'hl-on': hlOn, 'is-compact': compact }"
     >
       <div class="exam-paper-micro">
-        <span>八年级第一学期期末数学 · 同源考法真题</span>
+        <span>{{ isCnQ ? '八年级第一学期期末语文 · 统编五四新教材同源真题' : (isEngQ ? '八年级第一学期期末英语 · 沪教新教材同源真题' : (isChemQ ? '八年级第一学期期末化学 · 沪教新教材同源真题' : (isPhyQ ? '八年级第一学期期末物理 · 沪科新教材同源真题' : '八年级第一学期期末数学 · 同源考法真题'))) }}</span>
         <div class="flex items-center gap-2">
           <span v-if="q.section || q.num" class="hidden sm:inline">
             {{ q.num ? `题位 #${q.num}` : '' }}{{ q.num && q.section ? ' · ' : '' }}{{ q.section || '' }}

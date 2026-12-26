@@ -213,10 +213,15 @@ export function normalizeMathSyntax(text) {
   // 带空格的根式除法：\sqrt{a} / \sqrt{b}
   s = s.replace(/([0-9]*\\sqrt\{[^{}]+\})\s+\/\s+([0-9]*\\sqrt\{[^{}]+\})/g, (_, a, b) => `\\frac{${a}}{${b}}`)
 
-  // 常规 token/token（支持 24\sqrt{13}/13、3\sqrt{2}/2、2BM/\sqrt{3}、3PB²/4、b/2a 等，跳过单位与计数比例）
-  const unitSet = new Set(['m/s', 'km/h', 'km/s', 'cm/s', 'm/min'])
+  // 常规 token/token（支持 24\sqrt{13}/13、3\sqrt{2}/2、2BM/\sqrt{3}、3PB²/4、b/2a 等，跳过物理化学单位、化学式并列、常见英文双字母词与计数比例）
+  const unitSet = new Set(['m/s', 'km/h', 'km/s', 'cm/s', 'm/min', 'g/ml', 'g/cm', 'mg/l', 'ml/min', 'ml/s', 'g/l'])
+  const enTwoLetter = new Set(['am', 'an', 'as', 'at', 'be', 'by', 'do', 'go', 'he', 'if', 'in', 'is', 'it', 'me', 'my', 'no', 'of', 'ok', 'on', 'or', 'so', 'to', 'up', 'us', 'we'])
+  const chemTokenRe = /^(?:[A-Z][A-Za-z₀₁₂₃₄₅₆₇₈₉]*[₀₁₂₃₄₅₆₇₈₉][A-Za-z₀₁₂₃₄₅₆₇₈₉]*|CO|CuO|MgO|CaO|HCl|NaCl|PM|Ca|Cl|Cu|Fe|Mg|Na|Zn|Al|Si|Mn|Ag|Ba|Hg|He)$/
   s = s.replace(SIMPLE_FRAC_RE, (full, lead, num, den, offset, src) => {
     if (unitSet.has(`${num.toLowerCase()}/${den.toLowerCase()}`)) return full
+    if (enTwoLetter.has(num.toLowerCase()) || enTwoLetter.has(den.toLowerCase())) return full
+    if (/^[A-F]$/.test(num) && /^[A-F]$/.test(den) && den.charCodeAt(0) === num.charCodeAt(0) + 1) return full
+    if (chemTokenRe.test(num) || chemTokenRe.test(den)) return full
     if (/^\d+$/.test(num) && /^\d+$/.test(den)) {
       const after = src.slice(offset + full.length, offset + full.length + 4).trimStart()
       const before = src.slice(Math.max(0, offset - 4), offset + lead.length)
@@ -232,14 +237,30 @@ export function normalizeMathSyntax(text) {
   return s
 }
 
+const UNI_SUB_PAIRS = [
+  ['₀', '0'], ['₁', '1'], ['₂', '2'], ['₃', '3'], ['₄', '4'],
+  ['₅', '5'], ['₆', '6'], ['₇', '7'], ['₈', '8'], ['₉', '9'],
+]
+
 function renderPlain(seg) {
   let esc = escHtml(seg)
+  // 化学反应条件箭头：—点燃→、—MnO₂→、—加热→、—MnO₂/加热→、—通电→、—高温→
+  esc = esc.replace(
+    /—([^—→\n]{1,14})→/g,
+    '<span class="chem-arrow"><span class="chem-cond">$1</span><span class="chem-shaft">───→</span></span>',
+  )
   esc = esc.replace(/²/g, '<sup class="m-sup">2</sup>').replace(/³/g, '<sup class="m-sup">3</sup>')
   esc = esc.replace(/\^\{([^}]+)\}/g, '<sup class="m-sup">$1</sup>')
   esc = esc.replace(/\^(-?[0-9]+|[a-zA-Z])/g, '<sup class="m-sup">$1</sup>')
   esc = esc.replace(/_\{([^}]+)\}/g, '<sub class="m-sub">$1</sub>')
   esc = esc.replace(/([A-Za-z])_([0-9])/g, '$1<sub class="m-sub">$2</sub>')
-  esc = esc.replace(/₁/g, '<sub class="m-sub">1</sub>').replace(/₂/g, '<sub class="m-sub">2</sub>')
+  // 常见 ASCII 化学式下标自动美化（兼容 AI 拍卷 OCR 输出的 H2O2/CO2/CaCO3/MnO2 等）
+  esc = esc.replace(/\b(H2O2|H2O|H2CO3|CO2|SO2|NO2|MnO2|KClO3|KMnO4|K2MnO4|CaCO3|Fe3O4|P2O5|Al2O3|Fe2O3|O2|O3|N2|H2|Cl2|CH4|NH3)\b/g, (m) =>
+    m.replace(/(\d+)/g, '<sub class="m-sub">$1</sub>'),
+  )
+  for (const [uch, dch] of UNI_SUB_PAIRS) {
+    if (esc.includes(uch)) esc = esc.split(uch).join(`<sub class="m-sub">${dch}</sub>`)
+  }
   return esc
 }
 

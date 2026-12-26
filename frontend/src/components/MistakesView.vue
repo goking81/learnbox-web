@@ -8,6 +8,7 @@ import CropBoxEditor from './CropBoxEditor.vue'
 
 const props = defineProps({
   studentId: Number,
+  subject: { type: String, default: '数学' },
   initialKp: { type: String, default: '' },
   initialMistakeId: { type: String, default: '' },
 })
@@ -241,7 +242,7 @@ function stepMistake(delta) {
 async function load() {
   loading.value = true
   try {
-    const res = await api.listMistakes(props.studentId)
+    const res = await api.listMistakes(props.studentId, props.subject)
     exams.value = res.exams || []
     mistakes.value = res.mistakes || []
     if (props.initialMistakeId && mistakes.value.some((m) => m.id === props.initialMistakeId)) {
@@ -335,7 +336,7 @@ watch(() => [props.initialKp, props.initialMistakeId], ([kp, mid]) => {
     activeId.value = filtered.value[0].id
   }
 })
-watch(() => props.studentId, load)
+watch(() => [props.studentId, props.subject], load)
 onMounted(load)
 defineExpose({ reload: load })
 </script>
@@ -344,8 +345,8 @@ defineExpose({ reload: load })
   <div class="max-w-[1400px] mx-auto space-y-4">
     <div class="no-print flex flex-wrap items-center justify-between gap-2">
       <div>
-        <h2 class="text-lg font-bold">错题攻克 · 错因诊断 + 同考法检验通关</h2>
-        <p class="text-xs text-[#607268] mt-0.5">做题记录直存本地数据库不丢失；每道错题配完整题干/原图、解答过程与同考法检验；支持 A4 护眼打印</p>
+        <h2 class="text-lg font-bold">{{ subject }}错题攻克 · 错因诊断 + 同考法检验通关</h2>
+        <p class="text-xs text-[#607268] mt-0.5">做题记录按学科隔离直存本地不丢失；每道错题配完整题干/原图、解答过程与同考法检验；支持 A4 护眼打印</p>
       </div>
       <div class="flex flex-wrap gap-2">
         <button
@@ -412,7 +413,7 @@ defineExpose({ reload: load })
       <div class="print-only-sheet max-w-[210mm] mx-auto bg-white border border-[#dfe6e1] rounded-2xl p-8 shadow-sm space-y-6">
         <div class="border-b-2 border-[#141f1a] pb-3 flex items-end justify-between">
           <div>
-            <h1 class="text-xl font-extrabold tracking-tight">八年级上数学 · 错题重做与同考法巩固卷（A4 空白版）</h1>
+            <h1 class="text-xl font-extrabold tracking-tight">八年级上{{ subject }} · 错题重做与同考法巩固卷（A4 空白版）</h1>
             <div class="text-xs text-[#555] mt-1">
               姓名：____________　　日期：{{ todayStr }}　　得分 / 通关：______ / {{ printMistakes.length }}
             </div>

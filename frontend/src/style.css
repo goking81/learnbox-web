@@ -6,6 +6,166 @@
   --brand-soft: #e8f3ee;
 }
 
+/* 方案 A：物理学科专属「深海科研蓝」护眼主题微调（一眼区分数学/物理，绝不混错题本） */
+[data-subject="physics"] {
+  --brand: #1e5b88;
+  --brand-dark: #134063;
+  --brand-soft: #e8f2fa;
+}
+[data-subject="physics"] .hero-grad {
+  background: linear-gradient(128deg, #123859 0%, #1e5b88 55%, #0f766e 100%);
+}
+[data-subject="physics"] .bg-\[\#1f6f54\] {
+  background-color: #1e5b88 !important;
+}
+[data-subject="physics"] .text-\[\#1f6f54\] {
+  color: #1e5b88 !important;
+}
+[data-subject="physics"] .border-\[\#1f6f54\] {
+  border-color: #1e5b88 !important;
+}
+[data-subject="physics"] .bg-\[\#e8f3ee\],
+[data-subject="physics"] .bg-\[\#eef6f2\],
+[data-subject="physics"] .bg-\[\#f4faf7\] {
+  background-color: #edf5fc !important;
+}
+[data-subject="physics"] .border-\[\#bfe0d0\],
+[data-subject="physics"] .border-\[\#cde3d7\] {
+  border-color: #bdd7ec !important;
+}
+[data-subject="physics"] .text-\[\#14533c\] {
+  color: #134063 !important;
+}
+[data-subject="physics"] .hover\:bg-\[\#e8f3ee\]:hover {
+  background-color: #e6f1fa !important;
+}
+[data-subject="physics"] .hover\:border-\[\#1f6f54\]:hover {
+  border-color: #1e5b88 !important;
+}
+[data-subject="physics"] .hover\:text-\[\#1f6f54\]:hover {
+  color: #1e5b88 !important;
+}
+
+/* 方案 A：化学学科专属「酚酞梅紫 #883662」护眼主题（一眼区分数学/物理/化学，绝不混错题本） */
+[data-subject="chemistry"] {
+  --brand: #883662;
+  --brand-dark: #632245;
+  --brand-soft: #faf0f5;
+}
+[data-subject="chemistry"] .hero-grad {
+  background: linear-gradient(128deg, #5e2242 0%, #883662 55%, #a14c78 100%);
+}
+[data-subject="chemistry"] .bg-\[\#1f6f54\] {
+  background-color: #883662 !important;
+}
+[data-subject="chemistry"] .text-\[\#1f6f54\] {
+  color: #883662 !important;
+}
+[data-subject="chemistry"] .border-\[\#1f6f54\] {
+  border-color: #883662 !important;
+}
+[data-subject="chemistry"] .bg-\[\#e8f3ee\],
+[data-subject="chemistry"] .bg-\[\#eef6f2\],
+[data-subject="chemistry"] .bg-\[\#f4faf7\] {
+  background-color: #faf0f5 !important;
+}
+[data-subject="chemistry"] .border-\[\#bfe0d0\],
+[data-subject="chemistry"] .border-\[\#cde3d7\] {
+  border-color: #e4bfd3 !important;
+}
+[data-subject="chemistry"] .text-\[\#14533c\] {
+  color: #632245 !important;
+}
+[data-subject="chemistry"] .hover\:bg-\[\#e8f3ee\]:hover {
+  background-color: #f6e7ef !important;
+}
+[data-subject="chemistry"] .hover\:border-\[\#1f6f54\]:hover {
+  border-color: #883662 !important;
+}
+[data-subject="chemistry"] .hover\:text-\[\#1f6f54\]:hover {
+  color: #883662 !important;
+}
+
+/* 方案 A：英语学科专属「牛津靛紫 #574b90」护眼主题（一眼区分数学/物理/化学/英语，绝不混错题本） */
+[data-subject="english"] {
+  --brand: #574b90;
+  --brand-dark: #3e346b;
+  --brand-soft: #f2f0fa;
+}
+[data-subject="english"] .hero-grad {
+  background: linear-gradient(128deg, #352c60 0%, #574b90 55%, #6f61b0 100%);
+}
+[data-subject="english"] .bg-\[\#1f6f54\] {
+  background-color: #574b90 !important;
+}
+[data-subject="english"] .text-\[\#1f6f54\] {
+  color: #574b90 !important;
+}
+[data-subject="english"] .border-\[\#1f6f54\] {
+  border-color: #574b90 !important;
+}
+[data-subject="english"] .bg-\[\#e8f3ee\],
+[data-subject="english"] .bg-\[\#eef6f2\],
+[data-subject="english"] .bg-\[\#f4faf7\] {
+  background-color: #f2f0fa !important;
+}
+[data-subject="english"] .border-\[\#bfe0d0\],
+[data-subject="english"] .border-\[\#cde3d7\] {
+  border-color: #cfc9e8 !important;
+}
+[data-subject="english"] .text-\[\#14533c\] {
+  color: #3e346b !important;
+}
+[data-subject="english"] .hover\:bg-\[\#e8f3ee\]:hover {
+  background-color: #ebe8f7 !important;
+}
+[data-subject="english"] .hover\:border-\[\#1f6f54\]:hover {
+  border-color: #574b90 !important;
+}
+[data-subject="english"] .hover\:text-\[\#1f6f54\]:hover {
+  color: #574b90 !important;
+}
+
+/* 方案 A：语文学科专属「古籍暖赭 #8b4c28」护眼宣纸主题（五科视觉隔离，绝不混错题本） */
+[data-subject="chinese"] {
+  --brand: #8b4c28;
+  --brand-dark: #5c2f16;
+  --brand-soft: #faf3ec;
+}
+[data-subject="chinese"] .hero-grad {
+  background: linear-gradient(128deg, #5c2f16 0%, #8b4c28 55%, #a8643c 100%);
+}
+[data-subject="chinese"] .bg-\[\#1f6f54\] {
+  background-color: #8b4c28 !important;
+}
+[data-subject="chinese"] .text-\[\#1f6f54\] {
+  color: #8b4c28 !important;
+}
+[data-subject="chinese"] .border-\[\#1f6f54\] {
+  border-color: #8b4c28 !important;
+}
+[data-subject="chinese"] .bg-\[\#e8f3ee\],
+[data-subject="chinese"] .bg-\[\#eef6f2\],
+[data-subject="chinese"] .bg-\[\#f4faf7\] {
+  background-color: #faf3ec !important;
+}
+[data-subject="chinese"] .border-\[\#bfe0d0\],
+[data-subject="chinese"] .border-\[\#cde3d7\] {
+  border-color: #e4cdb7 !important;
+}
+[data-subject="chinese"] .text-\[\#14533c\] {
+  color: #5c2f16 !important;
+}
+[data-subject="chinese"] .hover\:bg-\[\#e8f3ee\]:hover {
+  background-color: #f5eadf !important;
+}
+[data-subject="chinese"] .hover\:border-\[\#1f6f54\]:hover {
+  border-color: #8b4c28 !important;
+}
+[data-subject="chinese"] .hover\:text-\[\#1f6f54\]:hover {
+  color: #8b4c28 !important;
+}
+
 body {
   font-family: -apple-system, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
 }
@@ -29,7 +189,9 @@ body {
 }
 .math-rich {
   line-height: 2.15;
-  overflow: visible;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  max-width: 100%;
 }
 .m-frac {
   display: inline-flex;
@@ -89,6 +251,26 @@ body {
   line-height: 0;
   margin-left: 0.5px;
 }
+.chem-arrow {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  vertical-align: middle;
+  margin: 0 6px;
+  line-height: 1;
+}
+.chem-cond {
+  font-size: 0.72em;
+  font-weight: 700;
+  color: #883662;
+  margin-bottom: -1px;
+  white-space: nowrap;
+}
+.chem-shaft {
+  font-size: 0.95em;
+  letter-spacing: -1px;
+  white-space: nowrap;
+}
 .cond-tag {
   display: inline-block;
   vertical-align: middle;
@@ -133,7 +315,9 @@ body {
     0 1px 2px rgba(30, 24, 16, 0.07),
     0 7px 16px -10px rgba(30, 24, 16, 0.28);
   color: #181715;
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
+  max-width: 100%;
 }
 .exam-paper-clip.is-compact {
   padding: 10px 13px 12px 15px;

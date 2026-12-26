@@ -15,6 +15,7 @@ import { renderMathHtml } from '../utils/mathFmt'
 
 const props = defineProps({
   studentId: { type: Number, required: true },
+  subject: { type: String, default: '数学' },
 })
 
 const emit = defineEmits([
@@ -116,6 +117,240 @@ const ALL_26_SLOTS = [
   { n: 26, pIdx: 4, kps: ['22.3', '22.8'], name: '刘徽割补证勾股' },
 ]
 
+const PHYSICS_PAGE_LIST = [
+  {
+    page: 1,
+    short: '第 1 / 4 页 · 一、学科基础（情境串题 #1–#4）',
+    img: '/exam-xray/sh8a_phy_p1.jpg',
+    items: [
+      { num: 1, pts: 10, side: 'left', top: 15.6, h: 15.2, kps: ['4.4', '4.1', '3.2', '3.3'], name: '古诗词与音乐会声光情境', tip: '水浅=折射、倒影=反射、光斑=小孔实像；辨乐器看音色、吸音板在传播途中降噪', bpNote: '新教改第1大题标配情境' },
+      { num: 2, pts: 12, side: 'right', top: 31.8, h: 20.5, kps: ['1.1', '1.3'], name: '刻度尺读数 + 托盘天平', tip: '刻度尺非零起测先减起点并估读到 0.01 cm；天平左偏右调、游码读左侧、月球质量不变', bpNote: '28/30 套必考基础送分' },
+      { num: 3, pts: 8, side: 'left', top: 53.8, h: 13.8, kps: ['2.1', '2.2', '3.3'], name: '高铁参照物 + 超声波倒车雷达', tip: '288 km/h ÷ 3.6 = 80 m/s；回声测距单程时间千万记得 ÷ 2！', bpNote: '29/30 套必考速度与回声' },
+      { num: 4, pts: 9, side: 'right', top: 69.5, h: 18.8, kps: ['5.3', '5.5'], name: '生活估测 + 平衡力辨析', tip: '2 个鸡蛋 ≈ 1 N；辨平衡力圈出受力物体——同体才是平衡力，互换主宾是相互作用力！', bpNote: '每卷必有一道辨析选择' },
+    ],
+  },
+  {
+    page: 2,
+    short: '第 2 / 4 页 · 一、学科基础（光学/力学作图与平面镜实验 #5–#7）',
+    img: '/exam-xray/sh8a_phy_p2.jpg',
+    items: [
+      { num: 5, pts: 9, side: 'left', top: 8.8, h: 22.8, kps: ['4.3', '4.2', '4.4', '4.5'], name: '光学规范作图三连（9分）', tip: '平面镜虚像画虚线！反射折射先画虚线法线且空气角大；凸透镜平行过焦、穿心不变', bpNote: '29/30 套必考作图大户' },
+      { num: 6, pts: 12, side: 'right', top: 32.8, h: 27.2, kps: ['5.3', '5.4', '5.1'], name: '斜面受力作图 + 二力合成', tip: '斜面重力 G 永远竖直向下（绝不垂直斜面！）；竖直上抛上升合力 G+f、下落 G−f', bpNote: '29/30 套力学作图与合力' },
+      { num: 7, pts: 10, side: 'left', top: 61.4, h: 19.2, kps: ['4.3'], name: '探究平面镜成像特点（6问）', tip: '薄玻璃板便于定位置防重影；两等大蜡烛比大小；光屏直接看无像证虚像', bpNote: '29/30 套必考光学实验' },
+    ],
+  },
+  {
+    page: 3,
+    short: '第 3 / 4 页 · 二、学科综合（水透镜压轴 + s-t 图像计算 #8–#9）',
+    img: '/exam-xray/sh8a_phy_p3.jpg',
+    items: [
+      { num: 8, pts: 14, side: 'left', top: 9.0, h: 31.2, kps: ['4.5', '4.6'], name: '凸透镜与水透镜模拟眼睛 (14分)', tip: '先算真实物距 u=50−25=25 cm；水透镜注水变厚→焦距变小→像在前→模拟近视眼→戴凹透镜！', bpNote: '🔥 30/30 套 100% 满贯压轴' },
+      { num: 9, pts: 12, side: 'right', top: 43.0, h: 27.8, kps: ['2.2', '2.3'], name: 's-t 图像相遇与追及计算 (12分)', tip: '找网格整点算 v甲=2 m/s、v乙=1 m/s；乙先走 2 s 先扣掉 2 m 再按同起点追及！', bpNote: '29/30 套综合计算主力' },
+    ],
+  },
+  {
+    page: 4,
+    short: '第 4 / 4 页 · 二、学科综合（摩擦力 + 牛一律实验 #10–#11）',
+    img: '/exam-xray/sh8a_phy_p4.jpg',
+    items: [
+      { num: 10, pts: 8, side: 'left', top: 8.8, h: 32.5, kps: ['5.6', '5.2'], name: '滑动摩擦力探究与改进装置 (8分)', tip: '控制变量结论必写“当……相同时”；固定测力计抽木板不需匀速且读数更稳！', bpNote: '27/30 套力学压轴实验' },
+      { num: 11, pts: 6, side: 'right', top: 43.8, h: 32.2, kps: ['5.7'], name: '斜面阻力推理与惯性辨析 (6分)', tip: '同高静止释放控初速度相同；科学推理法得牛一律；严禁说“受到惯性力”，惯性只看质量！', bpNote: '新教改高频科学推理题' },
+    ],
+  },
+]
+
+const PHYSICS_ALL_SLOTS = [
+  { n: 1, pIdx: 0, kps: ['4.4', '4.1', '3.2', '3.3'], name: '声光情境' },
+  { n: 2, pIdx: 0, kps: ['1.1', '1.3'], name: '刻度尺/天平' },
+  { n: 3, pIdx: 0, kps: ['2.1', '2.2', '3.3'], name: '参照物/回声' },
+  { n: 4, pIdx: 0, kps: ['5.3', '5.5'], name: '估测/平衡力' },
+  { n: 5, pIdx: 1, kps: ['4.3', '4.2', '4.4', '4.5'], name: '光学作图' },
+  { n: 6, pIdx: 1, kps: ['5.3', '5.4', '5.1'], name: '受力/合力' },
+  { n: 7, pIdx: 1, kps: ['4.3'], name: '平面镜实验' },
+  { n: 8, pIdx: 2, kps: ['4.5', '4.6'], name: '水透镜压轴' },
+  { n: 9, pIdx: 2, kps: ['2.2', '2.3'], name: 's-t图计算' },
+  { n: 10, pIdx: 3, kps: ['5.6', '5.2'], name: '摩擦力探究' },
+  { n: 11, pIdx: 3, kps: ['5.7'], name: '牛一律/惯性' },
+]
+
+const CHEMISTRY_PAGE_LIST = [
+  {
+    page: 1,
+    short: '第 1 / 4 页 · 一、古法海水制盐与厨房化学（#1–#4）',
+    img: '/exam-xray/sh8a_chem_p1.jpg',
+    items: [
+      { num: 1, pts: 6, side: 'left', top: 15.6, h: 14.2, kps: ['1.1', '1.2', '1.4'], name: '物质变化性质 + 垃圾四分类', tip: '日晒结晶无新物质=物理变化；发酵生锈=化学变化；含汞体温计归有害垃圾！', bpNote: '12/15 套开篇必考情境' },
+      { num: 2, pts: 5, side: 'right', top: 30.8, h: 14.0, kps: ['1.3', '1.4'], name: '化学语言一大二小 + 纯混陷阱', tip: '元素符号 Ca/Cl/Cu 严守一大二小；冰水混合物只含 H₂O 属纯净物！', bpNote: '15/15 套 100% 必考' },
+      { num: 3, pts: 5, side: 'left', top: 45.6, h: 15.8, kps: ['2.1', '2.2'], name: '电子天平去皮 + 量筒仰视反转', tip: '上海新教材用电子天平须放纸按「去皮」；量取 20 mL 水仰视导致实际水量 > 20 mL！', bpNote: '12/15 套必考定量操作' },
+      { num: 4, pts: 6, side: 'right', top: 62.5, h: 27.5, kps: ['2.3'], name: '粗盐提纯全流程 + 产率误差', tip: '过滤引流靠三层滤纸；蒸发较多固体停火余热蒸干；产率偏低找丢盐/未溶完/飞溅！', bpNote: '🔥 14/15 套 93% 超级必考' },
+    ],
+  },
+  {
+    page: 2,
+    short: '第 2 / 4 页 · 二、空气奥秘与微型 AQI 检测站（#5–#7）',
+    img: '/exam-xray/sh8a_chem_p2.jpg',
+    items: [
+      { num: 5, pts: 8, side: 'left', top: 8.6, h: 16.5, kps: ['3.1'], name: '空气体积分数 + 氮气/稀气用途', tip: '78% 氮气、21% 氧气全按【体积分数】计！稀有气体通电发光是物理性质', bpNote: '11/15 套高频必抓' },
+      { num: 6, pts: 6, side: 'right', top: 26.2, h: 17.5, kps: ['2.6'], name: 'AQI 检测站 · CO₂ 不是污染物！', tip: 'AQI 数值越小空气越好；6 项污染物不含 CO₂（头号防坑位！）', bpNote: '11/15 套跨学科高频' },
+      { num: 7, pts: 12, side: 'left', top: 45.2, h: 43.2, kps: ['3.2'], name: '红磷测氧 × 压强曲线五段法 (12分)', tip: 'AB 放热升压冲峰 → CD 冷却谷底 → D 点开夹进水约 1/5；禁换木炭/铁丝！', bpNote: '🔥 13/15 套 86% 必考压轴' },
+    ],
+  },
+  {
+    page: 3,
+    short: '第 3 / 4 页 · 三、氧气、二氧化碳与双碳循环（#8–#10）',
+    img: '/exam-xray/sh8a_chem_p3.jpg',
+    items: [
+      { num: 8, pts: 9, side: 'left', top: 8.6, h: 20.8, kps: ['3.3'], name: '燃烧现象避坑 + 瓶底留水对比', tip: '现象绝不报生成物名！铁丝水防炸裂（可换沙），硫水吸 SO₂（不可换沙）', bpNote: '12/15 套必考辨析' },
+      { num: 9, pts: 7, side: 'right', top: 30.6, h: 18.8, kps: ['2.5'], name: '蜡烛三层焰温 + 空气对照实验', tip: '外焰最热、白烟是石蜡固体颗粒可燃；室内空气组用于排除空气原有 CO₂ 干扰', bpNote: '11/15 套控制变量探究' },
+      { num: 10, pts: 10, side: 'left', top: 50.8, h: 37.0, kps: ['3.4'], name: '高低蜡烛 + 四朵石蕊纸花 (10分)', tip: '下先灭证密度大+不燃不助燃；使石蕊变红的是碳酸 H₂CO₃，热风吹干恢复紫色！', bpNote: '🔥 15/15 套 100% 满贯必考' },
+    ],
+  },
+  {
+    page: 4,
+    short: '第 4 / 4 页 · 四、气体实验室制取与便携供氧器（#11–#13）',
+    img: '/exam-xray/sh8a_chem_p4.jpg',
+    items: [
+      { num: 11, pts: 8, side: 'left', top: 8.6, h: 18.2, kps: ['3.5'], name: '制氧原理 + 催化剂「一变两不变」', tip: 'H₂O₂/KClO₃ 双法表达式 + 工业沸点分离（物理）；催化剂绝不增加产氧总量！', bpNote: '🔥 15/15 套 100% 必考' },
+      { num: 12, pts: 10, side: 'right', top: 28.0, h: 34.0, kps: ['3.7', '3.6'], name: '多孔隔板启停 + 万能瓶 6 玩法 (10分)', tip: '制 CO₂ 块状大理石+稀盐酸；多孔隔板靠气压压液分离；万能瓶洗气长进、排水短进！', bpNote: '🔥 15/15 套 100% 压轴大题' },
+      { num: 13, pts: 8, side: 'left', top: 63.6, h: 18.2, kps: ['3.8'], name: '跨学科压轴 · 便携供氧器双仓 (8分)', tip: '加湿过滤仓水三作用：润湿氧气 + 过滤降温 + 观察气泡快慢判断流速！', bpNote: '12/15 套 80% 跨学科压轴' },
+    ],
+  },
+]
+
+const CHEMISTRY_ALL_SLOTS = [
+  { n: 1, pIdx: 0, kps: ['1.1', '1.2', '1.4'], name: '变化/垃圾' },
+  { n: 2, pIdx: 0, kps: ['1.3', '1.4'], name: '符号/纯混' },
+  { n: 3, pIdx: 0, kps: ['2.1', '2.2'], name: '天平/量筒' },
+  { n: 4, pIdx: 0, kps: ['2.3'], name: '粗盐提纯' },
+  { n: 5, pIdx: 1, kps: ['3.1'], name: '空气成分' },
+  { n: 6, pIdx: 1, kps: ['2.6'], name: 'AQI检测' },
+  { n: 7, pIdx: 1, kps: ['3.2'], name: '测氧曲线' },
+  { n: 8, pIdx: 2, kps: ['3.3'], name: '燃烧现象' },
+  { n: 9, pIdx: 2, kps: ['2.5'], name: '蜡烛探究' },
+  { n: 10, pIdx: 2, kps: ['3.4'], name: 'CO₂四花' },
+  { n: 11, pIdx: 3, kps: ['3.5'], name: '制氧/催化' },
+  { n: 12, pIdx: 3, kps: ['3.7', '3.6'], name: '万能瓶/制气' },
+  { n: 13, pIdx: 3, kps: ['3.8'], name: '便携供氧器' },
+]
+
+const ENGLISH_PAGE_LIST = [
+  {
+    page: 1,
+    short: '第 1 / 4 页 · Part 1 听力 + Part 2 语篇语法 & 选词填空',
+    img: '/exam-xray/sh8a_eng_p1.jpg',
+    items: [
+      { num: 1, pts: 25, side: 'left', top: 14.5, h: 16.5, kps: ['8.4'], name: '听力理解与陷阱预判 (25分)', tip: '放音前先扫选项标词性！听见多个时间先贴标签，听见 but/however 立刻锁定后半句答案', bpNote: '🔥 20/20 套卷首必拿高分' },
+      { num: 2, pts: 10, side: 'right', top: 34.5, h: 28.5, kps: ['8.1', '0.1', '1.1', '6.1'], name: '新卷型 · 语篇语法选择 (10分)', tip: 'U1–U6 语法与三单全藏进短文！先扫全文定过去/现在/将来时态线，严防三单漏 -s 与 if+will', bpNote: '新教改 55%+ 核心新题型' },
+      { num: 3, pts: 8, side: 'left', top: 66.5, h: 24.5, kps: ['8.1', '7.5'], name: '选词填空（五选四 · 8分）', tip: '动笔前先给 5 个词库标上 n./v./adj./adv.，再看空位前后词性对号入座，正确率立涨 50%！', bpNote: '🔥 13/20 套 (65%) 必考' },
+    ],
+  },
+  {
+    page: 2,
+    short: '第 2 / 4 页 · Part 2 情景对话 + 词性转换 + 句型转换 + 中译英',
+    img: '/exam-xray/sh8a_eng_p2.jpg',
+    items: [
+      { num: 4, pts: 8, side: 'left', top: 10.2, h: 20.5, kps: ['7.3'], name: '情景对话补全 (8分)', tip: '永远同时读【上句 + 空格后下半句】！记住 Would you mind 借给你 = 不介意 Not at all', bpNote: '🔥 18/20 套 (90%) 超高频' },
+      { num: 5, pts: 6, side: 'right', top: 32.0, h: 16.2, kps: ['7.5'], name: '词性转换 Word Building (6分)', tip: '判人/物(-or/-ion)、修饰动词用副词(-ly)；给形容词仍填形容词时 90% 考否定前缀 im-/un-！', bpNote: '10/20 套 (50%) 必练' },
+      { num: 6, pts: 10, side: 'left', top: 50.0, h: 24.5, kps: ['7.1', '7.2'], name: '句型转换五连 (10分)', tip: 'doesn\'t/didn\'t 后动词现原形！识破隐身过去式 set/read/put；感叹句先划主谓，advice 不加 a！', bpNote: '高频拉开分差主战场' },
+      { num: 7, pts: 6, side: 'right', top: 76.2, h: 15.8, kps: ['7.4', '1.2', '6.1'], name: '中译英四步搭句 (6分)', tip: '① 搭主干 → ② 挂连词(not...until / if) → ③ 地点时间甩句末 → ④ 三秒查三单与时态一致！', bpNote: '10/20 套 (50%) 必考' },
+    ],
+  },
+  {
+    page: 3,
+    short: '第 3 / 4 页 · Part 3 阅读理解单选 + 阅读回答问题（含开放压轴问）',
+    img: '/exam-xray/sh8a_eng_p3.jpg',
+    items: [
+      { num: 8, pts: 12, side: 'left', top: 10.5, h: 37.5, kps: ['8.2'], name: '阅读理解单选 (12分)', tip: '数字/人名关键词回文定位；猜词题盯死破折号后解释；主旨题紧盯末段转折词且排掉极端词！', bpNote: '🔥 20/20 套 100% 必考' },
+      { num: 9, pts: 14, side: 'right', top: 50.5, h: 38.5, kps: ['8.3'], name: '阅读回答问题 + 开放压轴问 (14分)', tip: 'Where 简答必带介词、Why 禁抄 so 开头；末题 2 分开放压轴必写「明确观点 + because + 理由」！', bpNote: '🔥 16/20 套 (80%) 压轴阅读' },
+    ],
+  },
+  {
+    page: 4,
+    short: '第 4 / 4 页 · Part 4 期末书面表达（2050 未来生活 / 三大主题模板）',
+    img: '/exam-xray/sh8a_eng_p4.jpg',
+    items: [
+      { num: 10, pts: 15, side: 'left', top: 10.5, h: 35.5, kps: ['9.1', '9.2', '9.3'], name: '期末作文 · 2050 未来生活 (15分)', tip: '超 50% 上海八上期末卷考 2050/2055 未来生活！锁死 will do / There will be（绝不写 there will have）', bpNote: '🔥 20/20 套 15分决胜局' },
+      { num: 11, pts: 0, side: 'right', top: 50.0, h: 38.0, kps: ['9.1', '0.1', '4.1', '6.1'], name: '交卷前 10 秒四检防丢分', tip: '① 扫三单 -s/has ② 扫全文时态一致 ③ 禁 although+but / because+so ④ 情态/助动词后现原形！', bpNote: '稳进一类卷最后防线' },
+    ],
+  },
+]
+
+const ENGLISH_ALL_SLOTS = [
+  { n: 1, pIdx: 0, kps: ['8.4'], name: '听力陷阱' },
+  { n: 2, pIdx: 0, kps: ['8.1', '0.1', '1.1', '6.1'], name: '语篇语法' },
+  { n: 3, pIdx: 0, kps: ['8.1', '7.5'], name: '选词填空' },
+  { n: 4, pIdx: 1, kps: ['7.3'], name: '情景对话' },
+  { n: 5, pIdx: 1, kps: ['7.5'], name: '词性转换' },
+  { n: 6, pIdx: 1, kps: ['7.1', '7.2'], name: '句型转换' },
+  { n: 7, pIdx: 1, kps: ['7.4', '1.2', '6.1'], name: '中译英' },
+  { n: 8, pIdx: 2, kps: ['8.2'], name: '阅读单选' },
+  { n: 9, pIdx: 2, kps: ['8.3'], name: '回答问题' },
+  { n: 10, pIdx: 3, kps: ['9.1', '9.2', '9.3'], name: '期末写作' },
+  { n: 11, pIdx: 3, kps: ['9.1', '0.1', '4.1', '6.1'], name: '10秒终检' },
+]
+
+const CHINESE_PAGE_LIST = [
+  {
+    page: 1,
+    short: '第 1 / 4 页 · 一、古诗文（18首默写 + 古诗鉴赏 + 课内外文言对比）',
+    img: '/exam-xray/sh8a_cn_p1.jpg',
+    items: [
+      { num: 1, pts: 10, side: 'left', top: 15.0, h: 18.0, kps: ['1.1'], name: '18 首必背古诗词默写 (10分)', tip: '严防高频易错字：燕脂/折戟/采菊/搔更短/浑欲不胜簪！理解性默写先圈题干意象再回想全诗', bpNote: '🔥 11/11 套 100% 开篇送分' },
+      { num: 2, pts: 4, side: 'right', top: 34.5, h: 18.5, kps: ['1.3', '1.2'], name: '古诗炼字与移情赏析 (4分)', tip: '套用三步法：释字义 → 描画面 → 析情感！第六单元《春望》《雁门太守行》《赤壁》覆盖率超 60%', bpNote: '🔥 11/11 套 100% 必考' },
+      { num: 3, pts: 12, side: 'left', top: 54.5, h: 36.0, kps: ['1.6', '1.5', '1.4'], name: '课内外文言对比阅读 (12分)', tip: '课内实词反推课外（如「去=离开」）；翻译牢记使动用法（淫/移/屈）与「信/留/补/调」；主旨对比必须甲乙双扣！', bpNote: '🔥 11/11 套 12分决胜局' },
+    ],
+  },
+  {
+    page: 2,
+    short: '第 2 / 4 页 · 二、现代文（一）实用类说明文与非连续性文本',
+    img: '/exam-xray/sh8a_cn_p2.jpg',
+    items: [
+      { num: 4, pts: 7, side: 'left', top: 11.5, h: 35.0, kps: ['2.1', '2.2'], name: '说明方法与语言准确性 (7分)', tip: '举例子/列数字/打比方/作比较必落到「准确/生动说明了……特征」；「约/通常」四步法：表态→释义→删后变绝对→体现准确性！', bpNote: '🔥 10/11 套 91% 高频必拿' },
+      { num: 5, pts: 7, side: 'right', top: 52.0, h: 34.0, kps: ['2.3', '2.2'], name: '信息筛选概括与正误辨析 (7分)', tip: '分条概括紧盯「既……又……」并列标志词；选择题专查「所有/从不/绝对化」偷换范围陷阱！', bpNote: '🔥 10/11 套稳拿分板块' },
+    ],
+  },
+  {
+    page: 3,
+    short: '第 3 / 4 页 · 二、现代文（二）记叙文阅读 + 三、名著《红岩》与综合运用',
+    img: '/exam-xray/sh8a_cn_p3.jpg',
+    items: [
+      { num: 6, pts: 8, side: 'left', top: 6.5, h: 25.0, kps: ['2.4', '2.5'], name: '记叙文描写赏析与人物概括 (8分)', tip: '人物描写必答「动作/细节描写 + 动词链精准还原 + 刻画匠心/性格 + 表达敬佩之情」；形象概括必须「性格词+原文事例」双配齐！', bpNote: '🔥 11/11 套 100% 必考' },
+      { num: 7, pts: 8, side: 'right', top: 32.5, h: 17.0, kps: ['2.6', '2.4'], name: '先抑后扬写法与结尾深意 (8分)', tip: '先抑后扬答「先写起初误解，与后文形成反差，突出人物品质并增强波澜」；结尾句必答表层义 + 深层主旨双层含义！', bpNote: '🔥 11/11 套拉分压轴问' },
+      { num: 8, pts: 10, side: 'left', top: 52.0, h: 36.0, kps: ['3.1', '3.2', '3.3', '3.4'], name: '名著《红岩》+ 病句对联综合 (10分)', tip: '2025新教材《红岩》11/11套 100% 必考（江姐/许云峰/成岗/小萝卜头）；病句首查「通过……使……」缺主语；对联严守仄起平收！', bpNote: '🔥 11/11 套 100% 新教材核心' },
+    ],
+  },
+  {
+    page: 4,
+    short: '第 4 / 4 页 · 四、写作（600 字全命题记叙文 · 40 分）',
+    img: '/exam-xray/sh8a_cn_p4.jpg',
+    items: [
+      { num: 9, pts: 40, side: 'left', top: 9.0, h: 26.0, kps: ['4.1', '4.2'], name: '600字全命题审题立意 (40分)', tip: '上海八上期末 100% 考全命题记叙文！先圈题眼（「另一种」+「温度」），用「以小见大 + 误解反转」立意稳进一类卷！', bpNote: '🔥 11/11 套 40分半壁江山' },
+      { num: 10, pts: 0, side: 'right', top: 39.0, h: 46.0, kps: ['4.3', '4.4'], name: '五段黄金结构 + 15秒四检', tip: '① 物件凤头 → ② 起因误解 → ③ 260字动作慢镜头高潮 → ④ 顿悟 → ⑤ 呼应豹尾；交卷查超 600 字线、5–6 段、的/地/得、零真校名！', bpNote: '一类卷冲刺压舱石' },
+    ],
+  },
+]
+
+const CHINESE_ALL_SLOTS = [
+  { n: 1, pIdx: 0, kps: ['1.1'], name: '古诗词默写' },
+  { n: 2, pIdx: 0, kps: ['1.3', '1.2'], name: '古诗鉴赏' },
+  { n: 3, pIdx: 0, kps: ['1.6', '1.5', '1.4'], name: '文言对比' },
+  { n: 4, pIdx: 1, kps: ['2.1', '2.2'], name: '说明方法/词' },
+  { n: 5, pIdx: 1, kps: ['2.3', '2.2'], name: '说明概括' },
+  { n: 6, pIdx: 2, kps: ['2.4', '2.5'], name: '记叙赏析' },
+  { n: 7, pIdx: 2, kps: ['2.6', '2.4'], name: '写法/深意' },
+  { n: 8, pIdx: 2, kps: ['3.1', '3.2', '3.3', '3.4'], name: '红岩/综合' },
+  { n: 9, pIdx: 3, kps: ['4.1', '4.2'], name: '审题立意' },
+  { n: 10, pIdx: 3, kps: ['4.3', '4.4'], name: '五段/四检' },
+]
+
+const isPhysics = computed(() => props.subject === '物理')
+const isChemistry = computed(() => props.subject === '化学')
+const isEnglish = computed(() => props.subject === '英语')
+const isChinese = computed(() => props.subject === '语文')
+const totalExamPapers = computed(() => (isChinese.value ? 11 : (isEnglish.value ? 20 : (isChemistry.value ? 15 : (isPhysics.value ? 30 : 68)))))
+const activePages = computed(() => (isChinese.value ? CHINESE_PAGE_LIST : (isEnglish.value ? ENGLISH_PAGE_LIST : (isChemistry.value ? CHEMISTRY_PAGE_LIST : (isPhysics.value ? PHYSICS_PAGE_LIST : PAGE_LIST)))))
+const activeSlots = computed(() => (isChinese.value ? CHINESE_ALL_SLOTS : (isEnglish.value ? ENGLISH_ALL_SLOTS : (isChemistry.value ? CHEMISTRY_ALL_SLOTS : (isPhysics.value ? PHYSICS_ALL_SLOTS : ALL_26_SLOTS)))))
+
 const loading = ref(false)
 const mapData = ref(null)
 const pageIdx = ref(0)
@@ -130,7 +365,7 @@ const imgRef = ref(null)
 const svgBox = ref({ w: 1000, h: 720 })
 const arrows = ref([])
 
-const curPageObj = computed(() => PAGE_LIST[pageIdx.value])
+const curPageObj = computed(() => activePages.value[pageIdx.value] || activePages.value[0])
 const hasAnyMistake = computed(() => !!mapData.value?.has_mistakes)
 const heatmapActive = computed(() => hasAnyMistake.value && showHeatmap.value)
 
@@ -196,8 +431,9 @@ const topWeakSlots = computed(() => {
   if (!heatmapActive.value) return []
   const seen = new Set()
   const cands = []
-  for (let pi = 0; pi < PAGE_LIST.length; pi++) {
-    for (const it of PAGE_LIST[pi].items) {
+  const plist = activePages.value
+  for (let pi = 0; pi < plist.length; pi++) {
+    for (const it of plist[pi].items) {
       const primaryKp = it.kps[0]
       if (seen.has(primaryKp)) continue
       const agg = aggregateForKps([primaryKp])
@@ -216,7 +452,7 @@ const inPageNums = computed(() => new Set(curPageObj.value.items.map((x) => x.nu
 async function loadMap() {
   loading.value = true
   try {
-    mapData.value = await api.getExamMap(props.studentId)
+    mapData.value = await api.getExamMap(props.studentId, props.subject)
     await nextTick()
     scheduleLayout()
   } finally {
@@ -225,7 +461,8 @@ async function loadMap() {
 }
 
 function flipPage(delta) {
-  const next = (pageIdx.value + delta + PAGE_LIST.length) % PAGE_LIST.length
+  const len = activePages.value.length
+  const next = (pageIdx.value + delta + len) % len
   pageIdx.value = next
   hoverNum.value = null
 }
@@ -376,7 +613,12 @@ function onKeydown(ev) {
   else if (ev.key === 'ArrowRight') flipPage(1)
 }
 
-watch(() => props.studentId, loadMap)
+watch(() => [props.studentId, props.subject], () => {
+  pageIdx.value = 0
+  drawerItem.value = null
+  hoverNum.value = null
+  loadMap()
+})
 watch([pageIdx, showHeatmap], () => nextTick(scheduleLayout))
 
 onMounted(() => {
@@ -408,19 +650,27 @@ onBeforeUnmount(() => {
 
     <!-- 顶部手写抬头 + 右上角歪斜黄便利贴 -->
     <div class="flex flex-wrap items-start justify-between gap-3 mb-2.5">
-      <div class="max-w-xl space-y-1">
+      <div class="max-w-2xl space-y-1">
         <div class="flex flex-wrap items-center gap-2">
           <h3 class="xray-hand text-2xl sm:text-[26px] leading-tight text-[#23201c] m-0">
-            上海八上期末真卷 ·
+            上海八上{{ subject }}期末真卷 ·
             <span class="xray-marker-red">{{ heatmapActive ? '真实错题红绿热力图' : '固定命题规律手绘批注' }}</span>
           </h3>
         </div>
         <p class="xray-kai text-[13px] text-[#5c564c] leading-relaxed m-0">
           <template v-if="heatmapActive">
-            已实时读取孩子错题库：红圈代表该题位考点还有未通关错题，全部做对后自动变绿钩。<b>点击卷面任意一题</b>，右侧展开孩子错题与考点精读直达入口。
+            已实时读取孩子{{ subject }}错题库：红圈代表该题位考点还有未通关错题，全部做对后自动变绿钩。<b>点击卷面任意一题</b>，右侧展开孩子错题与考点精读直达入口。
           </template>
           <template v-else>
-            期末 26 道题的考点与题位几乎年年固定——点卷子左右直接翻页；上传孩子第一张试卷后，这里会自动点亮专属红圈与绿钩热力。
+            {{ isChinese
+              ? '上海 2025 统编五四新教材八上语文期末卷稳定采用「古诗文（18首诗+9篇文言）+ 实用/文学双现代文 + 名著《红岩》与综合 + 600字全命题作文」10 大核心板块——点卷子左右翻页，上传语文错卷后自动点亮专属红绿热力！'
+              : (isEnglish
+                ? '上海 2025 新八上英语期末卷全面采用「语篇化语法 + 选词 + 情景对话 + 句型翻译 + 阅读问答 + 2050 写作」11 大固定板块——点卷子左右翻页，上传英语错卷后自动点亮专属红绿热力！'
+                : (isChemistry
+                  ? '上海 2025 新八上化学期末卷全面采用「四大真实生活/科技情境大题」13 大核心题位（粗盐/测氧曲线/CO₂/制气与供氧器）——点卷子左右翻页，上传化学错卷后自动点亮红绿热力！'
+                  : (isPhysics
+                    ? '上海 2025 新教改物理期末卷全面采用「学科基础 + 学科综合」11 大情境板块，作图与实验题位高度固定——点卷子左右翻页，上传物理错卷后自动点亮专属红绿热力！'
+                    : '期末 26 道题的考点与题位几乎年年固定——点卷子左右直接翻页；上传孩子第一张试卷后，这里会自动点亮专属红圈与绿钩热力。'))) }}
           </template>
         </p>
 
@@ -462,7 +712,7 @@ onBeforeUnmount(() => {
         <template v-else>
           <div class="flex items-baseline justify-between border-b border-dashed border-[#8a6d1f]/35 pb-1 mb-1.5">
             <span class="xray-hand text-[19px] text-[#1e4e8c]">纯命题规律批注态</span>
-            <span class="xray-kai text-[11.5px] text-[#5c564c]">68套真题提炼</span>
+            <span class="xray-kai text-[11.5px] text-[#5c564c]">{{ isChinese ? '11套新卷提炼' : (isEnglish ? '20套新卷提炼' : (isChemistry ? '15套新教材提炼' : (isPhysics ? '30套新教改提炼' : '68套真题提炼'))) }}</span>
           </div>
           <div class="xray-kai text-[12.5px] text-[#3d3319] leading-relaxed">
             还没有上传错题哦！拍完第一张测试卷后，整张期末地图就会自动标出孩子的红圈薄弱题位。
@@ -661,12 +911,12 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <!-- 底部手写 26 题过关登记条（一眼纵览全卷，点任意题号翻页并打开抽屉） -->
+    <!-- 底部手写全卷过关登记条（一眼纵览全卷，点任意题号翻页并打开抽屉） -->
     <div class="xray-ledger mt-4">
-      <span class="xray-hand text-[18px] text-[#23201c] shrink-0">全卷 26 题手账（点题号直跳）：</span>
+      <span class="xray-hand text-[18px] text-[#23201c] shrink-0">全卷 {{ activeSlots.length }} 题手账（点题号直跳）：</span>
       <div class="flex flex-wrap gap-1">
         <button
-          v-for="sl in ALL_26_SLOTS"
+          v-for="sl in activeSlots"
           :key="'sl-' + sl.n"
           type="button"
           @click="jumpToSlot(sl)"
@@ -767,7 +1017,7 @@ onBeforeUnmount(() => {
               <span class="font-mono text-xs px-2 py-0.5 rounded bg-[#eef6f2] text-[#1f6f54] font-bold">{{ kd.kp }}</span>
               <b class="text-sm text-[#17261f]">{{ kd.name }}</b>
               <span class="ml-auto text-[11px] px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
-                {{ kd.level }} · 覆 {{ kd.covers }}/68 套
+                {{ kd.level }} · 覆 {{ kd.covers }}/{{ totalExamPapers }} 套
               </span>
             </div>
 
