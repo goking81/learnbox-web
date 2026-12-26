@@ -34,11 +34,11 @@ const availableModels = ref([])
 const testResult = ref(null)
 const saveMsg = ref('')
 
-// 当前编辑的孩子护栏规则（按学科独立切换：数学 / 物理 / 化学 / 英语 / 语文）
+// 当前编辑的孩子护栏规则（按学科独立切换：语文 / 数学 / 英语 / 物理 / 化学）
 const newRule = ref('')
 const guardTab = ref(props.subject === '语文' ? '语文' : (props.subject === '英语' ? '英语' : (props.subject === '化学' ? '化学' : (props.subject === '物理' ? '物理' : '数学'))))
 watch(() => props.subject, (s) => {
-  if (['数学', '物理', '化学', '英语', '语文'].includes(s)) guardTab.value = s
+  if (['语文', '数学', '英语', '物理', '化学'].includes(s)) guardTab.value = s
 })
 
 // 保姆级配 API 图文指引折叠态
@@ -623,7 +623,7 @@ onMounted(() => {
                 class="text-xs px-2 py-0.5 rounded-full"
                 :class="stu.curriculum_key === 'sh-hujiao-8a' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'"
               >
-                {{ stu.curriculum_key === 'sh-hujiao-8a' ? '八上五科（数/物/化/英/语）已开通' : '预留档案' }}
+                {{ stu.curriculum_key === 'sh-hujiao-8a' ? '八上五科（语/数/英/物/化）已开通' : '预留档案' }}
               </span>
             </div>
 
@@ -633,10 +633,22 @@ onMounted(() => {
                 <div class="inline-flex flex-wrap p-0.5 rounded-lg border border-[#dfe6e1] bg-white text-[11px]">
                   <button
                     type="button"
+                    @click="guardTab = '语文'"
+                    class="px-2 py-0.5 rounded-md font-semibold cursor-pointer"
+                    :class="guardTab === '语文' ? 'bg-[#8b4c28] text-white' : 'text-[#607268]'"
+                  >📖 八上语文</button>
+                  <button
+                    type="button"
                     @click="guardTab = '数学'"
                     class="px-2 py-0.5 rounded-md font-semibold cursor-pointer"
                     :class="guardTab === '数学' ? 'bg-[#1f6f54] text-white' : 'text-[#607268]'"
                   >📐 八上数学</button>
+                  <button
+                    type="button"
+                    @click="guardTab = '英语'"
+                    class="px-2 py-0.5 rounded-md font-semibold cursor-pointer"
+                    :class="guardTab === '英语' ? 'bg-[#574b90] text-white' : 'text-[#607268]'"
+                  >🔤 八上英语</button>
                   <button
                     type="button"
                     @click="guardTab = '物理'"
@@ -649,18 +661,6 @@ onMounted(() => {
                     class="px-2 py-0.5 rounded-md font-semibold cursor-pointer"
                     :class="guardTab === '化学' ? 'bg-[#883662] text-white' : 'text-[#607268]'"
                   >🧪 八上化学</button>
-                  <button
-                    type="button"
-                    @click="guardTab = '英语'"
-                    class="px-2 py-0.5 rounded-md font-semibold cursor-pointer"
-                    :class="guardTab === '英语' ? 'bg-[#574b90] text-white' : 'text-[#607268]'"
-                  >🔤 八上英语</button>
-                  <button
-                    type="button"
-                    @click="guardTab = '语文'"
-                    class="px-2 py-0.5 rounded-md font-semibold cursor-pointer"
-                    :class="guardTab === '语文' ? 'bg-[#8b4c28] text-white' : 'text-[#607268]'"
-                  >📖 八上语文</button>
                 </div>
               </div>
 

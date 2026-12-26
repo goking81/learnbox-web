@@ -76,7 +76,7 @@ const navItems = computed(() => {
   ]
 })
 
-const SUBJECT_ORDER = ['数学', '物理', '化学', '英语', '语文']
+const SUBJECT_ORDER = ['语文', '数学', '英语', '物理', '化学']
 function nextSubjectInCycle() {
   const idx = SUBJECT_ORDER.indexOf(subject.value)
   return SUBJECT_ORDER[(idx + 1) % SUBJECT_ORDER.length]
@@ -373,11 +373,27 @@ onBeforeUnmount(() => {
           >
             <button
               type="button"
+              @click="switchSubject('语文')"
+              class="px-3 py-1 rounded-lg font-bold transition cursor-pointer flex items-center gap-1.5"
+              :class="subject === '语文' ? 'bg-white text-[#8b4c28] shadow-xs ring-1 ring-[#8b4c28]/20' : 'text-[#55675e] hover:text-[#17261f]'"
+            >
+              <span class="w-1.5 h-1.5 rounded-full bg-[#8b4c28]"></span><span>语文</span>
+            </button>
+            <button
+              type="button"
               @click="switchSubject('数学')"
               class="px-3 py-1 rounded-lg font-bold transition cursor-pointer flex items-center gap-1.5"
               :class="subject === '数学' ? 'bg-white text-[#1f6f54] shadow-xs ring-1 ring-[#1f6f54]/20' : 'text-[#55675e] hover:text-[#17261f]'"
             >
               <span class="w-1.5 h-1.5 rounded-full bg-[#1f6f54]"></span><span>数学</span>
+            </button>
+            <button
+              type="button"
+              @click="switchSubject('英语')"
+              class="px-3 py-1 rounded-lg font-bold transition cursor-pointer flex items-center gap-1.5"
+              :class="subject === '英语' ? 'bg-white text-[#574b90] shadow-xs ring-1 ring-[#574b90]/20' : 'text-[#55675e] hover:text-[#17261f]'"
+            >
+              <span class="w-1.5 h-1.5 rounded-full bg-[#574b90]"></span><span>英语</span>
             </button>
             <button
               type="button"
@@ -394,22 +410,6 @@ onBeforeUnmount(() => {
               :class="subject === '化学' ? 'bg-white text-[#883662] shadow-xs ring-1 ring-[#883662]/20' : 'text-[#55675e] hover:text-[#17261f]'"
             >
               <span class="w-1.5 h-1.5 rounded-full bg-[#883662]"></span><span>化学</span>
-            </button>
-            <button
-              type="button"
-              @click="switchSubject('英语')"
-              class="px-3 py-1 rounded-lg font-bold transition cursor-pointer flex items-center gap-1.5"
-              :class="subject === '英语' ? 'bg-white text-[#574b90] shadow-xs ring-1 ring-[#574b90]/20' : 'text-[#55675e] hover:text-[#17261f]'"
-            >
-              <span class="w-1.5 h-1.5 rounded-full bg-[#574b90]"></span><span>英语</span>
-            </button>
-            <button
-              type="button"
-              @click="switchSubject('语文')"
-              class="px-3 py-1 rounded-lg font-bold transition cursor-pointer flex items-center gap-1.5"
-              :class="subject === '语文' ? 'bg-white text-[#8b4c28] shadow-xs ring-1 ring-[#8b4c28]/20' : 'text-[#55675e] hover:text-[#17261f]'"
-            >
-              <span class="w-1.5 h-1.5 rounded-full bg-[#8b4c28]"></span><span>语文</span>
             </button>
           </div>
           <span class="hidden xl:inline text-[11px] text-[#607268]">
@@ -481,11 +481,11 @@ onBeforeUnmount(() => {
           class="px-2 py-1.5 rounded-lg border font-bold cursor-pointer shrink-0"
           :class="subject === '语文' ? 'border-[#8b4c28] bg-[#faf3ec] text-[#8b4c28]' : (subject === '英语' ? 'border-[#574b90] bg-[#f2f0fa] text-[#574b90]' : (subject === '化学' ? 'border-[#883662] bg-[#faf0f5] text-[#883662]' : (subject === '物理' ? 'border-[#1e5b88] bg-[#edf5fc] text-[#1e5b88]' : 'border-[#1f6f54] bg-[#eef6f2] text-[#1f6f54]')))"
         >
+          <option value="语文">📖 语文</option>
           <option value="数学">📐 数学</option>
+          <option value="英语">🔤 英语</option>
           <option value="物理">⚡ 物理</option>
           <option value="化学">🧪 化学</option>
-          <option value="英语">🔤 英语</option>
-          <option value="语文">📖 语文</option>
         </select>
         <button
           v-for="n in navItems"

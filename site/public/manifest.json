@@ -3,9 +3,9 @@
     "latest_version": "1.6.0",
     "download_url": "https://auth.learnbox.cc/download/LearnBox-win64.zip",
     "changelog": [
-      "重磅升级「上海新教材八上五科全覆盖（数/物/化/英/语）」：共 115 核心考点、64 套互动专题工坊、484 道零超纲原创母题与 21 页手绘期末 X 光地图，一码全科解锁且五科主题色/错题本/超纲护栏严格隔离",
+      "重磅升级「上海新教材八上五科全覆盖（语/数/英/物/化）」：共 115 核心考点、64 套互动专题工坊、484 道零超纲原创母题与 21 页手绘期末 X 光地图，一码全科解锁且五科主题色/错题本/超纲护栏严格隔离",
+      "新增八上语文（古籍暖赭 · 20 考点 + 18 首诗默写诊所 + 双栏文言/现代文阅读台 + 100% 必考《红岩》图谱 + 600 字作文工坊）与八上英语（牛津靛紫 · 20 考点 + 左文右题双栏语篇台/语法雷达 + 纯离线英美音精听教练 + 6 大作文模板）",
       "新增八上物理（深海蓝 · 22 考点 + 12 原生 SVG 光学/力学实验室 + 「密度」校本放行）与八上化学（酚酞梅紫 · 18 考点 + 12 实验装置仿真台 + 「专题4水」校本放行）",
-      "新增八上英语（牛津靛紫 · 20 考点 + 左文右题双栏语篇台/语法雷达 + 纯离线英美音精听教练 + 6 大作文模板）与八上语文（古籍暖赭 · 20 考点 + 18 首诗默写诊所 + 双栏文言/现代文阅读台 + 100% 必考《红岩》图谱 + 600 字作文工坊）",
       "全局导航去重收口（顶栏单轨五科一体切换 + 唯一拍卷主按钮，手绘真卷首屏视野大幅提升），新增错题自动去重、手机端一步下拉切科零溢出及多处公式/化学式/英文斜杠排版优化"
     ],
     "sha256": "3b08f31748d5a81f54fcbe803b5bbec8a786195390fde3fac67d0f645682ec4f",
@@ -13,12 +13,28 @@
   },
   "packs": [
     {
+      "pack_id": "pack_sh_8a_chinese",
+      "title": "上海统编五四新教材八年级上语文资料包（混合加密版）",
+      "version": "1.0.0",
+      "sha256": "ced1eb5ec83ec30bed86249a7278362e6eb31e1b0df787bcbd7cda98abc4a02b",
+      "url": "https://auth.learnbox.cc/download/LearnBox-win64.zip",
+      "notes": "20 核心考点（18 首诗 + 9 篇文言 + 《红岩》100%必考 + 600 字记叙文）+ 12 专题与写作工坊 + 84 题含 12 套双栏阅读台"
+    },
+    {
       "pack_id": "pack_sh_8a_math",
       "title": "上海新教材沪教版八年级上数学资料包（混合加密版）",
       "version": "1.5.0",
       "sha256": "1fe47b63fa37a78b4a66270a957f7c9fbc566b159d3ac7c9b1ab661624f4110e",
       "url": "https://auth.learnbox.cc/download/LearnBox-win64.zip",
       "notes": "35 纯正八上新教材考点 + 16 压轴模型（48 道全对板带图/可拖动例题）+ 138 道五步剥洋葱母题"
+    },
+    {
+      "pack_id": "pack_sh_8a_english",
+      "title": "上海沪教新教材八年级上英语资料包（混合加密版）",
+      "version": "1.0.1",
+      "sha256": "22cbb29dea955d08c488ba196af47a91656b64bb79bfe6641f85f23af49ac34b",
+      "url": "https://auth.learnbox.cc/download/LearnBox-win64.zip",
+      "notes": "20 核心考点（U1-U6 + 薄弱题型 + 写作）+ 12 专项与作文工坊（含离线精听与 6 主题模板）+ 84 题含 12 套双栏语篇"
     },
     {
       "pack_id": "pack_sh_8a_physics",
@@ -35,22 +51,6 @@
       "sha256": "7c400f022eff62535ee2ee6ad50fc6bf41404a507f3c828dceb6c73727e26e85",
       "url": "https://auth.learnbox.cc/download/LearnBox-win64.zip",
       "notes": "18 核心考点（专题 1~3）+ 12 实验与装置专项（含 12 套原生 SVG 交互实验）+ 88 道原创母题"
-    },
-    {
-      "pack_id": "pack_sh_8a_english",
-      "title": "上海沪教新教材八年级上英语资料包（混合加密版）",
-      "version": "1.0.1",
-      "sha256": "22cbb29dea955d08c488ba196af47a91656b64bb79bfe6641f85f23af49ac34b",
-      "url": "https://auth.learnbox.cc/download/LearnBox-win64.zip",
-      "notes": "20 核心考点（U1-U6 + 薄弱题型 + 写作）+ 12 专项与作文工坊（含离线精听与 6 主题模板）+ 84 题含 12 套双栏语篇"
-    },
-    {
-      "pack_id": "pack_sh_8a_chinese",
-      "title": "上海统编五四新教材八年级上语文资料包（混合加密版）",
-      "version": "1.0.0",
-      "sha256": "ced1eb5ec83ec30bed86249a7278362e6eb31e1b0df787bcbd7cda98abc4a02b",
-      "url": "https://auth.learnbox.cc/download/LearnBox-win64.zip",
-      "notes": "20 核心考点（18 首诗 + 9 篇文言 + 《红岩》100%必考 + 600 字记叙文）+ 12 专题与写作工坊 + 84 题含 12 套双栏阅读台"
     }
   ]
 }

@@ -101,7 +101,7 @@ onMounted(() => loadDailyPlan(false))
           </div>
           <h1 class="text-xl font-bold">{{ data.current_student.name }} · 学习空间已就绪</h1>
           <p class="text-xs text-white/90 mt-1.5 leading-relaxed">
-            当前已上线「八年级上数学 + 物理 + 化学 + 英语 + 语文」五科完整工作台。{{ data.current_student.grade_term }}已预留独立档案，拍照录错题现在就可以用。
+            当前已上线「八年级上语文 + 数学 + 英语 + 物理 + 化学」五科完整工作台。{{ data.current_student.grade_term }}已预留独立档案，拍照录错题现在就可以用。
           </p>
         </div>
         <button

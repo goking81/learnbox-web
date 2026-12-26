@@ -409,7 +409,7 @@ def get_bootstrap(student_id: Optional[int] = None, subject: str = "数学"):
 
         # 同时返回各学科概览统计（供顶部/侧栏学科胶囊实时展示角标）
         subject_badges = {}
-        for sb in ("数学", "物理", "化学", "英语", "语文"):
+        for sb in ("语文", "数学", "英语", "物理", "化学"):
             sb_kp = conn.execute(
                 "SELECT COUNT(*) FROM knowledge_points WHERE curriculum_key=? AND subject=?", (ck, sb)
             ).fetchone()[0]

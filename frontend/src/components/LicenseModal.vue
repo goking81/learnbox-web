@@ -21,7 +21,16 @@ const importingPack = ref(false)
 const packTip = ref({ type: '', text: '' })
 
 const lic = computed(() => props.license || {})
-const packsList = computed(() => Object.entries(props.installedPacks || {}).map(([id, info]) => ({ id, ...info })))
+const PACK_SORT_ORDER = ['pack_sh_8a_chinese', 'pack_sh_8a_math', 'pack_sh_8a_english', 'pack_sh_8a_physics', 'pack_sh_8a_chemistry']
+const packsList = computed(() =>
+  Object.entries(props.installedPacks || {})
+    .map(([id, info]) => ({ id, ...info }))
+    .sort((a, b) => {
+      const ia = PACK_SORT_ORDER.indexOf(a.id)
+      const ib = PACK_SORT_ORDER.indexOf(b.id)
+      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib)
+    }),
+)
 
 watch(() => props.open, (v) => {
   if (v) {
