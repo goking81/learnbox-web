@@ -11,6 +11,7 @@ import UploadModal from './components/UploadModal.vue'
 import LicenseModal from './components/LicenseModal.vue'
 import UpdateModal from './components/UpdateModal.vue'
 import WeeklyReportModal from './components/WeeklyReportModal.vue'
+import TabletConnectModal from './components/TabletConnectModal.vue'
 
 const boot = ref(null)
 const studentId = ref(null)
@@ -31,13 +32,20 @@ const uploadOpen = ref(false)
 const licenseOpen = ref(false)
 const updateOpen = ref(false)
 const reportOpen = ref(false)
+const tabletOpen = ref(false)
 const updateInfo = ref(null)
 const updateBannerDismissed = ref(false)
 const licenseVersion = ref(0)
 const mistakesRef = ref(null)
 const navCollapsed = ref(false)
 try {
-  navCollapsed.value = localStorage.getItem('lb_nav_collapsed') === '1'
+  const savedCol = localStorage.getItem('lb_nav_collapsed')
+  if (savedCol === '1' || savedCol === '0') {
+    navCollapsed.value = savedCol === '1'
+  } else if (typeof window !== 'undefined' && window.innerWidth >= 768 && window.innerWidth <= 1120) {
+    // iPad 竖屏（768px）与横屏（1024px）首次打开自动收起侧栏，把最大视野留给题目与真卷
+    navCollapsed.value = true
+  }
 } catch {}
 
 function toggleNavCollapsed() {
@@ -354,8 +362,8 @@ onBeforeUnmount(() => {
     <!-- 右侧主区域 -->
     <div class="flex-1 min-w-0 flex flex-col">
       <!-- 顶部条 -->
-      <header class="no-print h-14 shrink-0 px-4 md:px-6 border-b border-[#dfe6e1] bg-white flex items-center gap-3 sticky top-0 z-20">
-        <div class="md:hidden font-bold text-sm flex items-center gap-1.5">
+      <header class="no-print min-h-14 shrink-0 px-3 sm:px-4 md:px-5 border-b border-[#dfe6e1] bg-white flex items-center gap-2 sm:gap-2.5 sticky top-0 z-20" style="padding-top: env(safe-area-inset-top, 0px);">
+        <div class="md:hidden font-bold text-sm flex items-center gap-1.5 shrink-0">
           <span class="w-6 h-6 rounded-lg bg-[#1f6f54] text-white flex items-center justify-center text-xs font-serif">L</span>
           <span>LearnBox</span>
           <span
@@ -366,15 +374,15 @@ onBeforeUnmount(() => {
           </span>
         </div>
 
-        <div class="hidden sm:flex items-center gap-2.5 text-xs">
+        <div class="hidden sm:flex items-center gap-2 text-xs min-w-0 shrink-0">
           <div
             v-if="curStudent.curriculum_key === 'sh-hujiao-8a'"
-            class="inline-flex items-center p-1 rounded-xl border border-[#dfe6e1] bg-[#f4f7f6] gap-0.5"
+            class="inline-flex items-center p-1 rounded-xl border border-[#dfe6e1] bg-[#f4f7f6] gap-0.5 overflow-x-auto max-w-full"
           >
             <button
               type="button"
               @click="switchSubject('语文')"
-              class="px-3 py-1 rounded-lg font-bold transition cursor-pointer flex items-center gap-1.5"
+              class="px-2 lg:px-3 py-1.5 lg:py-1 rounded-lg font-bold transition cursor-pointer flex items-center gap-1 whitespace-nowrap"
               :class="subject === '语文' ? 'bg-white text-[#8b4c28] shadow-xs ring-1 ring-[#8b4c28]/20' : 'text-[#55675e] hover:text-[#17261f]'"
             >
               <span class="w-1.5 h-1.5 rounded-full bg-[#8b4c28]"></span><span>语文</span>
@@ -382,7 +390,7 @@ onBeforeUnmount(() => {
             <button
               type="button"
               @click="switchSubject('数学')"
-              class="px-3 py-1 rounded-lg font-bold transition cursor-pointer flex items-center gap-1.5"
+              class="px-2 lg:px-3 py-1.5 lg:py-1 rounded-lg font-bold transition cursor-pointer flex items-center gap-1 whitespace-nowrap"
               :class="subject === '数学' ? 'bg-white text-[#1f6f54] shadow-xs ring-1 ring-[#1f6f54]/20' : 'text-[#55675e] hover:text-[#17261f]'"
             >
               <span class="w-1.5 h-1.5 rounded-full bg-[#1f6f54]"></span><span>数学</span>
@@ -390,7 +398,7 @@ onBeforeUnmount(() => {
             <button
               type="button"
               @click="switchSubject('英语')"
-              class="px-3 py-1 rounded-lg font-bold transition cursor-pointer flex items-center gap-1.5"
+              class="px-2 lg:px-3 py-1.5 lg:py-1 rounded-lg font-bold transition cursor-pointer flex items-center gap-1 whitespace-nowrap"
               :class="subject === '英语' ? 'bg-white text-[#574b90] shadow-xs ring-1 ring-[#574b90]/20' : 'text-[#55675e] hover:text-[#17261f]'"
             >
               <span class="w-1.5 h-1.5 rounded-full bg-[#574b90]"></span><span>英语</span>
@@ -398,7 +406,7 @@ onBeforeUnmount(() => {
             <button
               type="button"
               @click="switchSubject('物理')"
-              class="px-3 py-1 rounded-lg font-bold transition cursor-pointer flex items-center gap-1.5"
+              class="px-2 lg:px-3 py-1.5 lg:py-1 rounded-lg font-bold transition cursor-pointer flex items-center gap-1 whitespace-nowrap"
               :class="subject === '物理' ? 'bg-white text-[#1e5b88] shadow-xs ring-1 ring-[#1e5b88]/20' : 'text-[#55675e] hover:text-[#17261f]'"
             >
               <span class="w-1.5 h-1.5 rounded-full bg-[#1e5b88]"></span><span>物理</span>
@@ -406,32 +414,41 @@ onBeforeUnmount(() => {
             <button
               type="button"
               @click="switchSubject('化学')"
-              class="px-3 py-1 rounded-lg font-bold transition cursor-pointer flex items-center gap-1.5"
+              class="px-2 lg:px-3 py-1.5 lg:py-1 rounded-lg font-bold transition cursor-pointer flex items-center gap-1 whitespace-nowrap"
               :class="subject === '化学' ? 'bg-white text-[#883662] shadow-xs ring-1 ring-[#883662]/20' : 'text-[#55675e] hover:text-[#17261f]'"
             >
               <span class="w-1.5 h-1.5 rounded-full bg-[#883662]"></span><span>化学</span>
             </button>
           </div>
-          <span class="hidden xl:inline text-[11px] text-[#607268]">
+          <span class="hidden xl:inline text-[11px] text-[#607268] whitespace-nowrap">
             {{ curStudent.region }} · {{ subject === '语文' ? '统编五四新教材' : (subject === '物理' ? '沪科新教材' : ((subject === '化学' || subject === '英语') ? '沪教新教材' : curStudent.textbook)) }}
           </span>
         </div>
 
-        <div class="flex-1 max-w-md ml-auto">
+        <div class="flex-1 min-w-[90px] max-w-md ml-auto">
           <div class="relative">
             <input
               v-model="globalSearch"
               @keyup.enter="onGlobalSearch"
               placeholder="搜历年真题关键词 / 区县 / 考点，回车直达…"
-              class="w-full text-xs pl-8 pr-3 py-2 rounded-xl border border-[#dfe6e1] bg-[#f9faf9] focus:outline-none focus:border-[#1f6f54]"
+              class="w-full text-xs pl-8 pr-2.5 py-2 rounded-xl border border-[#dfe6e1] bg-[#f9faf9] focus:outline-none focus:border-[#1f6f54]"
             />
             <span class="absolute left-2.5 top-2 text-xs text-[#607268]">🔍</span>
           </div>
         </div>
 
         <button
+          type="button"
+          @click="tabletOpen = true"
+          title="同 Wi-Fi 平板 / iPad 大屏连屏 & 手机扫码"
+          class="hidden sm:inline-flex items-center gap-1.5 text-xs px-2.5 lg:px-3 py-2 rounded-xl border border-[#dfe6e1] bg-white text-[#17261f] font-semibold hover:border-[#1f6f54] hover:text-[#1f6f54] hover:bg-[#f4faf7] transition cursor-pointer shrink-0"
+        >
+          <span>📱</span><span class="hidden lg:inline">平板连屏</span>
+        </button>
+
+        <button
           @click="uploadOpen = true"
-          class="inline-flex items-center gap-1.5 text-xs px-3.5 py-2 rounded-xl bg-[#1f6f54] text-white font-semibold hover:opacity-95 shadow-xs cursor-pointer shrink-0"
+          class="inline-flex items-center gap-1.5 text-xs px-3 lg:px-3.5 py-2 rounded-xl bg-[#1f6f54] text-white font-semibold hover:opacity-95 shadow-xs cursor-pointer shrink-0"
         >
           <span>📷</span><span class="hidden sm:inline">{{ subject === '语文' ? '拍语文卷录错题' : (subject === '英语' ? '拍英语卷录错题' : (subject === '化学' ? '拍化学卷录错题' : (subject === '物理' ? '拍物理卷录错题' : '拍数学卷录错题'))) }}</span>
         </button>
@@ -630,6 +647,14 @@ onBeforeUnmount(() => {
       :student-id="curStudent.id"
       :subject="subject"
       @close="reportOpen = false"
+    />
+
+    <!-- 同 Wi-Fi 平板 / iPad 连屏与 PWA 全屏指引弹窗 -->
+    <TabletConnectModal
+      :open="tabletOpen"
+      :student-id="curStudent.id"
+      :subject="subject"
+      @close="tabletOpen = false"
     />
   </div>
 </template>

@@ -1,0 +1,25 @@
+{
+  "name": "学径 LearnBox · 离线学习工作台",
+  "short_name": "学径LearnBox",
+  "description": "上海新教材八上五科（语/数/英/物/化）零超纲离线复习、手绘真卷热力图与错题通关工作台",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#1f6f54",
+  "background_color": "#f6f2e9",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

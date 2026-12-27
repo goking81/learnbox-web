@@ -467,6 +467,27 @@ function flipPage(delta) {
   hoverNum.value = null
 }
 
+// 平板 / 触屏左右滑动翻页手势（横向位移 >= 48px 且明显大于纵向滚动）
+let swipeStartX = 0
+let swipeStartY = 0
+let swipeStartT = 0
+function onPaperTouchStart(ev) {
+  if (!ev.touches || ev.touches.length !== 1) return
+  swipeStartX = ev.touches[0].clientX
+  swipeStartY = ev.touches[0].clientY
+  swipeStartT = Date.now()
+}
+function onPaperTouchEnd(ev) {
+  if (!swipeStartT || !ev.changedTouches || !ev.changedTouches.length) return
+  const dx = ev.changedTouches[0].clientX - swipeStartX
+  const dy = ev.changedTouches[0].clientY - swipeStartY
+  const dt = Date.now() - swipeStartT
+  swipeStartT = 0
+  if (dt < 750 && Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+    flipPage(dx < 0 ? 1 : -1)
+  }
+}
+
 function jumpToSlot(slot) {
   if (pageIdx.value !== slot.pIdx) {
     pageIdx.value = slot.pIdx
@@ -525,6 +546,12 @@ function alignAndDraw() {
   if (!stage) return
   if (window.innerWidth <= 1024) {
     arrows.value = []
+    for (const colEl of [leftColRef.value, rightColRef.value]) {
+      if (!colEl) continue
+      colEl.querySelectorAll('.note-item').forEach((el) => {
+        el.style.marginTop = '0px'
+      })
+    }
     return
   }
   const sRect = stage.getBoundingClientRect()
@@ -680,7 +707,7 @@ onBeforeUnmount(() => {
             <input type="checkbox" v-model="showHeatmap" class="accent-[#c62828] w-3.5 h-3.5" />
             <span class="xray-kai font-bold">叠加我的真实错题红绿热力（共 {{ mapData?.summary?.total_mistakes || 0 }} 错）</span>
           </label>
-          <span class="text-[11px] text-[#7a7265]">· 卷子左右直接点 ‹ › 翻页</span>
+          <span class="text-[11px] text-[#7a7265]">· 卷子左右直接点 ‹ › 或手指滑动翻页</span>
         </div>
       </div>
 
@@ -804,8 +831,12 @@ onBeforeUnmount(() => {
             ‹
           </button>
 
-          <!-- 立体多层叠纸容器 -->
-          <div class="xray-paper-stack">
+          <!-- 立体多层叠纸容器（支持平板/手机左右滑动翻页） -->
+          <div
+            class="xray-paper-stack"
+            @touchstart.passive="onPaperTouchStart"
+            @touchend.passive="onPaperTouchEnd"
+          >
             <!-- 真实感半透明胶带 + 左上角订书钉 -->
             <div class="xray-tape-l"></div>
             <div class="xray-tape-r"></div>
@@ -1153,6 +1184,22 @@ onBeforeUnmount(() => {
     grid-template-columns: 1fr;
     gap: 14px;
   }
+  /* 平板 / 手机窄屏下把真卷置顶，左右眉批排在真卷下方双列展示，第一眼直出真卷 */
+  .xray-paper-col {
+    order: -1;
+  }
+  .xray-margin {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 10px;
+  }
+  .xray-margin.left .note-item,
+  .xray-margin.right .note-item {
+    text-align: left;
+    background: rgba(255, 253, 247, 0.85);
+    border: 1px dashed rgba(92, 86, 76, 0.25);
+    padding: 8px 10px;
+  }
 }
 
 .xray-sketch-svg {
@@ -1201,6 +1248,25 @@ onBeforeUnmount(() => {
 }
 .xray-flip-btn.right {
   right: -18px;
+}
+@media (max-width: 1024px), (pointer: coarse) {
+  .xray-flip-btn {
+    width: 44px;
+    height: 44px;
+    font-size: 26px;
+    background: rgba(255, 253, 247, 0.96);
+  }
+  .xray-flip-btn.left {
+    left: 6px;
+  }
+  .xray-flip-btn.right {
+    right: 6px;
+  }
+  .xray-lcell {
+    width: 31px;
+    height: 31px;
+    font-size: 12px;
+  }
 }
 .xray-flip-btn:hover {
   background: #1f6f54;

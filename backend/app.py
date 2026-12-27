@@ -3135,6 +3135,8 @@ if FRONTEND_DIST_DIR.exists():
             raise HTTPException(404, "API 未找到")
         cand = FRONTEND_DIST_DIR / full_path
         if full_path and cand.is_file():
+            if cand.suffix == ".webmanifest":
+                return FileResponse(str(cand), media_type="application/manifest+json")
             return FileResponse(str(cand))
         return FileResponse(
             str(FRONTEND_DIST_DIR / "index.html"),
