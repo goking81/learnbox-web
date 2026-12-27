@@ -12,6 +12,12 @@ import LicenseModal from './components/LicenseModal.vue'
 import UpdateModal from './components/UpdateModal.vue'
 import WeeklyReportModal from './components/WeeklyReportModal.vue'
 import TabletConnectModal from './components/TabletConnectModal.vue'
+import CloudLoginView from './components/CloudLoginView.vue'
+
+const cloudReady = ref(false)
+const cloudMode = ref(false)
+const cloudAuthenticated = ref(true)
+const cloudSpace = ref(null)
 
 const boot = ref(null)
 const studentId = ref(null)
@@ -203,8 +209,34 @@ function onGlobalKeydown(e) {
   }
 }
 
+async function onCloudLoggedIn(space) {
+  cloudSpace.value = space
+  cloudAuthenticated.value = true
+  await loadBoot(null, subject.value)
+}
+
+async function doCloudLogout() {
+  if (!window.confirm('确认退出当前家庭专属空间？（退出后重新输入口令即可回来，所有错题与记录 100% 保留）')) {
+    return
+  }
+  try {
+    await api.cloudLogout()
+  } catch {}
+  boot.value = null
+  cloudSpace.value = null
+  cloudAuthenticated.value = false
+}
+
+function onCloudAuthRequired() {
+  if (cloudMode.value) {
+    cloudAuthenticated.value = false
+    boot.value = null
+  }
+}
+
 onMounted(async () => {
   window.addEventListener('keydown', onGlobalKeydown)
+  window.addEventListener('lbx-cloud-auth-required', onCloudAuthRequired)
   const sp = new URLSearchParams(window.location.search)
   const qStu = parseInt(sp.get('student') || '', 10)
   const qSub = sp.get('subject')
@@ -212,22 +244,44 @@ onMounted(async () => {
     subject.value = qSub
     try { localStorage.setItem('lb_subject', qSub) } catch {}
   }
+  try {
+    const cs = await api.cloudStatus()
+    cloudMode.value = !!cs.cloud_mode
+    cloudAuthenticated.value = !!cs.authenticated
+    cloudSpace.value = cs.space || null
+  } catch {
+    cloudMode.value = false
+    cloudAuthenticated.value = true
+  } finally {
+    cloudReady.value = true
+  }
+  if (cloudMode.value && !cloudAuthenticated.value) {
+    return
+  }
   await loadBoot(Number.isFinite(qStu) ? qStu : null, subject.value)
   if (sp.get('snap') === '1') {
     page.value = 'mistakes'
     uploadOpen.value = true
-  } else {
-    // 启动 2.5 秒后后台静默检测新版（离线静默跳过）
+  } else if (!cloudMode.value) {
+    // 桌面单机模式：启动 2.5 秒后后台静默检测新版（离线静默跳过）
     setTimeout(silentCheckUpdateOnStartup, 2500)
   }
 })
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onGlobalKeydown)
+  window.removeEventListener('lbx-cloud-auth-required', onCloudAuthRequired)
 })
 </script>
 
 <template>
+  <!-- 云端多家庭模式：初始化加载态 / 专属口令登录墙 -->
+  <div v-if="!cloudReady" class="min-h-screen w-full flex items-center justify-center bg-[#f6f2e9] text-xs text-[#607268]">
+    正在连接学径 LearnBox 学习工作台…
+  </div>
+  <CloudLoginView v-else-if="cloudMode && !cloudAuthenticated" @logged-in="onCloudLoggedIn" />
+
   <div
+    v-else
     :data-subject="subject === '语文' ? 'chinese' : (subject === '英语' ? 'english' : (subject === '化学' ? 'chemistry' : (subject === '物理' ? 'physics' : 'math')))"
     class="flex min-h-screen w-full transition-colors duration-200 text-[#17261f]"
     :class="subject === '语文' ? 'bg-[#f9f5ef]' : (subject === '英语' ? 'bg-[#f6f5fa]' : (subject === '化学' ? 'bg-[#faf6f8]' : (subject === '物理' ? 'bg-[#f3f6f9]' : 'bg-[#f4f6f4]')))"
@@ -331,31 +385,55 @@ onBeforeUnmount(() => {
 
       <!-- 紧贴「家长与 API」下方的授权与离线状态区（拍卷主按钮已统一收口到顶栏右侧） -->
       <div class="mt-auto border-t border-[#e6ece8] space-y-2 shrink-0" :class="navCollapsed ? 'px-2 pt-2.5 pb-3' : 'px-3 pt-3 pb-4'">
-        <button
-          @click="licenseOpen = true"
-          :title="boot?.license?.activated ? `完整版 · 永久有效（缓冲余 ${boot?.license?.offline_days_left} 天）` : '输入激活码解锁完整版'"
-          class="w-full rounded-xl border text-[11px] font-semibold flex items-center transition cursor-pointer"
-          :class="[
-            navCollapsed ? 'justify-center py-2 px-0' : 'justify-between gap-1.5 py-2 px-3',
-            boot?.license?.activated ? 'bg-emerald-50/70 border-emerald-200 text-emerald-800 hover:bg-emerald-50' : 'bg-amber-50/80 border-amber-200 text-amber-900 hover:bg-amber-100/70'
-          ]"
-        >
-          <span class="flex items-center gap-1.5 truncate">
-            <span>{{ boot?.license?.activated ? '🛡' : '🔓' }}</span>
-            <span v-if="!navCollapsed" class="truncate">
-              {{ boot?.license?.activated ? '完整版 · 永久有效' : '免费体验版 · 去激活解锁' }}
+        <template v-if="cloudMode">
+          <button
+            @click="doCloudLogout"
+            :title="`当前空间：${cloudSpace?.label || '家庭空间'} · 点击退出或切换口令`"
+            class="w-full rounded-xl border text-[11px] font-semibold flex items-center transition cursor-pointer bg-emerald-50/70 border-emerald-200 text-emerald-900 hover:bg-emerald-100/70"
+            :class="navCollapsed ? 'justify-center py-2 px-0' : 'justify-between gap-1.5 py-2 px-3'"
+          >
+            <span class="flex items-center gap-1.5 truncate">
+              <span>🏠</span>
+              <span v-if="!navCollapsed" class="truncate">{{ cloudSpace?.label || '独立家庭空间' }}</span>
             </span>
-          </span>
-          <span v-if="!navCollapsed" class="shrink-0">→</span>
-        </button>
-        <div v-if="!navCollapsed" class="flex items-center justify-between px-1 pt-0.5 text-[11px] text-[#607268]">
-          <span class="flex items-center gap-1.5">
-            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>本地数据隔离
-          </span>
-          <button @click="page = 'settings'" class="hover:underline cursor-pointer">
-            {{ boot?.ai_status?.mode === 'byok' ? '自备 API 已配' : '✨ 免配置识卷' }}
+            <span v-if="!navCollapsed" class="shrink-0 text-[10px] opacity-75">退出</span>
           </button>
-        </div>
+          <div v-if="!navCollapsed" class="flex items-center justify-between px-1 pt-0.5 text-[11px] text-[#607268]">
+            <span class="flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-emerald-500"></span>家庭物理隔离
+            </span>
+            <button @click="page = 'settings'" class="hover:underline cursor-pointer">
+              {{ boot?.ai_status?.mode === 'byok' ? '自备 API 已配' : '✨ 免配置识卷' }}
+            </button>
+          </div>
+        </template>
+        <template v-else>
+          <button
+            @click="licenseOpen = true"
+            :title="boot?.license?.activated ? `完整版 · 永久有效（缓冲余 ${boot?.license?.offline_days_left} 天）` : '输入激活码解锁完整版'"
+            class="w-full rounded-xl border text-[11px] font-semibold flex items-center transition cursor-pointer"
+            :class="[
+              navCollapsed ? 'justify-center py-2 px-0' : 'justify-between gap-1.5 py-2 px-3',
+              boot?.license?.activated ? 'bg-emerald-50/70 border-emerald-200 text-emerald-800 hover:bg-emerald-50' : 'bg-amber-50/80 border-amber-200 text-amber-900 hover:bg-amber-100/70'
+            ]"
+          >
+            <span class="flex items-center gap-1.5 truncate">
+              <span>{{ boot?.license?.activated ? '🛡' : '🔓' }}</span>
+              <span v-if="!navCollapsed" class="truncate">
+                {{ boot?.license?.activated ? '完整版 · 永久有效' : '免费体验版 · 去激活解锁' }}
+              </span>
+            </span>
+            <span v-if="!navCollapsed" class="shrink-0">→</span>
+          </button>
+          <div v-if="!navCollapsed" class="flex items-center justify-between px-1 pt-0.5 text-[11px] text-[#607268]">
+            <span class="flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-emerald-500"></span>本地数据隔离
+            </span>
+            <button @click="page = 'settings'" class="hover:underline cursor-pointer">
+              {{ boot?.ai_status?.mode === 'byok' ? '自备 API 已配' : '✨ 免配置识卷' }}
+            </button>
+          </div>
+        </template>
       </div>
     </aside>
 
@@ -654,6 +732,7 @@ onBeforeUnmount(() => {
       :open="tabletOpen"
       :student-id="curStudent.id"
       :subject="subject"
+      :cloud-mode="cloudMode"
       @close="tabletOpen = false"
     />
   </div>

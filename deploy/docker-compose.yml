@@ -1,18 +1,25 @@
 services:
-  learnbox:
+  learnbox-cloud:
     build:
       context: ..
       dockerfile: deploy/Dockerfile
-    container_name: learnbox-web
+    container_name: learnbox-cloud-app
     restart: unless-stopped
     environment:
-      - LEARNBOX_DATA_DIR=/app/data
-      - LEARNBOX_SOURCE_DIR=/app/source_assets
-      - LEARNBOX_MASTER_KEY=${LEARNBOX_MASTER_KEY:-change-me-to-a-strong-random-secret}
+      - LEARNBOX_CLOUD_MODE=1
+      - LEARNBOX_TENANTS_DIR=/app/cloud_tenants
+      - LEARNBOX_PACKS_DIR=/app/packs
+      - LEARNBOX_CLOUD_URL=https://app.learnbox.cc
+      # 服务端持有的八上五科资料包解密密钥（从本机 secrets/pack_keys.json 填入 .env，绝不进前端）
+      - LEARNBOX_PACK_KEY_SH8A=${LEARNBOX_PACK_KEY_SH8A:-}
+      - LEARNBOX_SESSION_SECRET=${LEARNBOX_SESSION_SECRET:-change-me-to-a-strong-random-secret}
     volumes:
-      - ../data:/app/data
-      # 将原题图目录以只读方式挂载进容器（服务器上按实际路径修改左侧）
-      - ${SOURCE_ASSETS_DIR:-../source_assets}:/app/source_assets:ro
+      # 每个家庭独立物理隔离目录（learnbox.db / uploads / cropped / _spaces.json）
+      - ../cloud_tenants:/app/cloud_tenants
+      # 只读挂载五科公发合规加密包（仅挂载 pack_sh_8a_*.db，严禁放入任何 private_raw_*.db）
+      - ../packs:/app/packs:ro
+    ports:
+      - "127.0.0.1:8088:8088"
 
   caddy:
     image: caddy:2-alpine
@@ -26,7 +33,7 @@ services:
       - caddy_data:/data
       - caddy_config:/config
     depends_on:
-      - learnbox
+      - learnbox-cloud
 
 volumes:
   caddy_data:

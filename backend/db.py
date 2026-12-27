@@ -7,13 +7,13 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 from config import (
-    DB_PATH,
     DEFAULT_CHEMISTRY_FORBIDDEN_RULES,
     DEFAULT_CHINESE_FORBIDDEN_RULES,
     DEFAULT_ENGLISH_FORBIDDEN_RULES,
     DEFAULT_FORBIDDEN_RULES,
     DEFAULT_PHYSICS_FORBIDDEN_RULES,
 )
+from tenant_ctx import current_space, get_db_path, is_cloud_mode
 
 
 def now_iso() -> str:
@@ -21,7 +21,9 @@ def now_iso() -> str:
 
 
 def get_conn() -> sqlite3.Connection:
-    conn = sqlite3.connect(str(DB_PATH), check_same_thread=False)
+    dbp = get_db_path()
+    dbp.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(dbp), check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL;")
     conn.execute("PRAGMA foreign_keys=ON;")
@@ -277,9 +279,12 @@ def init_db():
         # 初始化默认家庭与学生档案（专注八年级上 8A）
         fam = conn.execute("SELECT id FROM families LIMIT 1").fetchone()
         if not fam:
+            sp_meta = current_space() if is_cloud_mode() else None
+            fam_label = (sp_meta.get("label") if sp_meta else "") or "我的家庭学习空间"
+            stu_name = (sp_meta.get("student_name") if sp_meta else "") or ("孩子" if is_cloud_mode() else "大宝")
             cur = conn.execute(
                 "INSERT INTO families (name, created_at) VALUES (?, ?)",
-                ("我的家庭学习空间", now_iso()),
+                (fam_label, now_iso()),
             )
             fam_id = cur.lastrowid
             rules_json = json.dumps(DEFAULT_FORBIDDEN_RULES, ensure_ascii=False)
@@ -292,7 +297,7 @@ def init_db():
                 (family_id, name, avatar, region, textbook, stage, grade_term, curriculum_key,
                  forbidden_rules_json, physics_forbidden_rules_json, chemistry_forbidden_rules_json, english_forbidden_rules_json, chinese_forbidden_rules_json, created_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                (fam_id, "大宝", "👧", "上海", "沪教版", "初中", "八年级上", "sh-hujiao-8a",
+                (fam_id, stu_name, "👧", "上海", "沪教版", "初中", "八年级上", "sh-hujiao-8a",
                  rules_json, phy_json, chem_json, eng_json, cn_json, now_iso()),
             )
             conn.execute(

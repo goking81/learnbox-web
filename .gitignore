@@ -1,6 +1,7 @@
 # 运行时数据、加密主密钥、私钥、数据库与用户照片（严禁提交到公开仓库！）
 data/
 user_data/
+cloud_tenants/
 packs/
 secrets/
 dist_desktop/

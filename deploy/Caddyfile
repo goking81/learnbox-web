@@ -1,8 +1,9 @@
-# 将 k12.learnbox.cc 解析到你的云服务器公网 IP 后，Caddy 会自动申请并续期 HTTPS 证书
-k12.learnbox.cc {
+# 将 app.learnbox.cc 解析到云主机公网 IP 后，Caddy 自动申请并续期 HTTPS 证书
+# （若走 Cloudflare Tunnel 穿透本地服务器，则无需启用 Caddy，直接把 tunnel 指向 http://127.0.0.1:8088 即可）
+app.learnbox.cc {
     encode gzip zstd
     request_body {
-        max_size 50MB
+        max_size 60MB
     }
-    reverse_proxy learnbox:8000
+    reverse_proxy learnbox-cloud:8088
 }

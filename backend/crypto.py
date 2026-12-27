@@ -5,18 +5,20 @@ import hashlib
 import os
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-from config import MASTER_KEY_FILE
+from tenant_ctx import get_master_key_file
 
 
 def _load_master_key() -> bytes:
     env_key = os.environ.get("LEARNBOX_MASTER_KEY", "").strip()
     if env_key:
         return hashlib.sha256(env_key.encode("utf-8")).digest()
-    if MASTER_KEY_FILE.exists():
-        raw = MASTER_KEY_FILE.read_bytes().strip()
+    mkf = get_master_key_file()
+    if mkf.exists():
+        raw = mkf.read_bytes().strip()
         return hashlib.sha256(raw).digest()
     raw = base64.urlsafe_b64encode(os.urandom(32))
-    MASTER_KEY_FILE.write_bytes(raw)
+    mkf.parent.mkdir(parents=True, exist_ok=True)
+    mkf.write_bytes(raw)
     return hashlib.sha256(raw).digest()
 
 

@@ -1,5 +1,5 @@
 async function req(url, opts = {}) {
-  const res = await fetch(url, opts)
+  const res = await fetch(url, { credentials: 'same-origin', ...opts })
   const text = await res.text()
   let data = {}
   try {
@@ -8,12 +8,23 @@ async function req(url, opts = {}) {
     data = { detail: text }
   }
   if (!res.ok) {
+    if (res.status === 401 && data.cloud_auth_required && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('lbx-cloud-auth-required'))
+    }
     throw new Error(data.detail || data.message || `HTTP ${res.status}`)
   }
   return data
 }
 
 export const api = {
+  cloudStatus: () => req('/api/cloud/status'),
+  cloudLogin: (passcode) =>
+    req('/api/cloud/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ passcode }),
+    }),
+  cloudLogout: () => req('/api/cloud/logout', { method: 'POST' }),
   bootstrap: (studentId, subject = '数学') => {
     const qs = new URLSearchParams()
     if (studentId) qs.set('student_id', String(studentId))

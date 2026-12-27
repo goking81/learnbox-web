@@ -7,6 +7,7 @@ const props = defineProps({
   open: Boolean,
   studentId: { type: Number, default: 1 },
   subject: { type: String, default: '数学' },
+  cloudMode: { type: Boolean, default: false },
 })
 const emit = defineEmits(['close'])
 
@@ -23,8 +24,15 @@ const port = computed(() => {
 })
 
 const targetUrl = computed(() => {
-  const host = selectedIp.value || '127.0.0.1'
   const subQ = `&subject=${encodeURIComponent(props.subject || '数学')}`
+  if (props.cloudMode && typeof window !== 'undefined') {
+    const origin = window.location.origin
+    if (mode.value === 'snap') {
+      return `${origin}/?snap=1&student=${props.studentId}${subQ}`
+    }
+    return `${origin}/?student=${props.studentId}${subQ}`
+  }
+  const host = selectedIp.value || '127.0.0.1'
   if (mode.value === 'snap') {
     return `http://${host}:${port.value}/?snap=1&student=${props.studentId}${subQ}`
   }
@@ -32,7 +40,7 @@ const targetUrl = computed(() => {
 })
 
 async function renderQr() {
-  if (!selectedIp.value) {
+  if (!props.cloudMode && !selectedIp.value) {
     qrDataUrl.value = ''
     return
   }
@@ -48,6 +56,10 @@ async function renderQr() {
 }
 
 async function initLan() {
+  if (props.cloudMode) {
+    await renderQr()
+    return
+  }
   loading.value = true
   try {
     const pNum = parseInt(port.value, 10) || 8000
@@ -206,11 +218,17 @@ watch([mode, selectedIp, () => props.subject, () => props.studentId], () => {
               </ul>
             </div>
 
-            <div class="p-3 rounded-xl bg-amber-50/75 border border-amber-200/80 text-amber-950 space-y-1">
+            <div v-if="!cloudMode" class="p-3 rounded-xl bg-amber-50/75 border border-amber-200/80 text-amber-950 space-y-1">
               <div class="font-bold text-xs">🛡️ 平板扫不开怎么办？（Windows 防火墙检查）</div>
               <div class="leading-relaxed text-[11.5px]">
                 1. 确认平板和电脑连在<b>同一个家庭 Wi-Fi</b>（不要连访客网络，也不要在电脑上开全局 VPN 拦截局域网）；<br />
                 2. 电脑首次运行 <code>LearnBox.exe</code> 如弹出 Windows 防火墙提示，请勾选<b>「专用网络」并点「允许访问」</b>；如有多张网卡，可点左侧下方切换 <code>192.168.x.x</code> 开头的 IP。
+              </div>
+            </div>
+            <div v-else class="p-3 rounded-xl bg-emerald-50/75 border border-emerald-200/80 text-emerald-950 space-y-1">
+              <div class="font-bold text-xs">☁️ 云端独立家庭空间 · 跨设备随时用</div>
+              <div class="leading-relaxed text-[11.5px]">
+                无需开电脑、不限同一 Wi-Fi：另一台平板或手机扫码打开后，输入同一家庭口令即可同步查看自家错题、进度与复盘地图。
               </div>
             </div>
           </div>

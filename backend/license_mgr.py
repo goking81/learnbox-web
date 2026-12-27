@@ -22,12 +22,17 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 from config import (
+    APP_DIR,
     APP_VERSION,
-    CLOCK_STATE_FILE,
-    DEVICE_ID_FILE,
     IS_FROZEN,
-    LICENSE_FILE,
     LICENSE_SERVER_URL,
+)
+from tenant_ctx import (
+    current_space,
+    get_clock_state_file,
+    get_device_id_file,
+    get_license_file,
+    is_cloud_mode,
 )
 
 # Ed25519 公钥（Base64 Raw 32 bytes；安全公开，仅用于离线验签，私钥严格留在 secrets/ 与 Worker Secret）
@@ -76,10 +81,11 @@ def _get_public_key() -> Ed25519PublicKey:
 
 def get_saved_license_token() -> str:
     """读取本机已保存的 Ed25519 签名凭证原文（用于向官方体验网关证明已激活身份以解锁 50 页额度）。"""
-    if not LICENSE_FILE.exists():
+    lf = get_license_file()
+    if not lf.exists():
         return ""
     try:
-        saved = json.loads(LICENSE_FILE.read_text(encoding="utf-8"))
+        saved = json.loads(lf.read_text(encoding="utf-8"))
         return str(saved.get("token") or "").strip()
     except Exception:
         return ""
@@ -87,26 +93,30 @@ def get_saved_license_token() -> str:
 
 def get_device_id() -> str:
     """获取或生成本机匿名随机设备 ID（不读取主板/硬盘序列号）。"""
-    if DEVICE_ID_FILE.exists():
-        val = DEVICE_ID_FILE.read_text(encoding="utf-8").strip()
+    df = get_device_id_file()
+    if df.exists():
+        val = df.read_text(encoding="utf-8").strip()
         if val:
             return val
     did = "LBXD-" + secrets.token_hex(8).upper()
-    DEVICE_ID_FILE.write_text(did + "\n", encoding="utf-8")
+    df.parent.mkdir(parents=True, exist_ok=True)
+    df.write_text(did + "\n", encoding="utf-8")
     return did
 
 
 def _check_clock_guard(now: datetime) -> Tuple[bool, str]:
     """防时钟大幅回拨检查（允许 24 小时正常时区/校时误差）。"""
     try:
-        if CLOCK_STATE_FILE.exists():
-            raw = CLOCK_STATE_FILE.read_text(encoding="utf-8").strip()
+        cf = get_clock_state_file()
+        if cf.exists():
+            raw = cf.read_text(encoding="utf-8").strip()
             if raw:
                 last_dt = _parse_iso(raw)
                 delta = (last_dt - now).total_seconds()
                 if delta > 86400:
                     return False, "检测到本机系统时间异常回拨，请校准系统时间或联网刷新授权。"
-        CLOCK_STATE_FILE.write_text(now.strftime("%Y-%m-%dT%H:%M:%SZ"), encoding="utf-8")
+        cf.parent.mkdir(parents=True, exist_ok=True)
+        cf.write_text(now.strftime("%Y-%m-%dT%H:%M:%SZ"), encoding="utf-8")
     except Exception:
         pass
     return True, ""
@@ -199,11 +209,30 @@ def get_license_status() -> Dict[str, Any]:
         )
         return base_info
 
-    if not LICENSE_FILE.exists():
+    # 云端多家庭口令模式：若管理员为该家庭空间开启了 full_unlock，则直接解锁全部五科完整版
+    if is_cloud_mode():
+        sp = current_space()
+        if sp and sp.get("full_unlock"):
+            base_info.update(
+                {
+                    "activated": True,
+                    "mode": "cloud_space",
+                    "code_masked": sp.get("code_masked", ""),
+                    "tier": "grade_full",
+                    "scopes": ["sh-hujiao-8a"],
+                    "has_pack_key": bool(_load_server_pack_key("sh-hujiao-8a")),
+                    "offline_days_left": 30,
+                    "message": f"云端家庭专属空间「{sp.get('label', '试用家庭')}」已开通，八上五科全解锁且数据物理隔离。",
+                }
+            )
+            return base_info
+
+    lf = get_license_file()
+    if not lf.exists():
         return base_info
 
     try:
-        saved = json.loads(LICENSE_FILE.read_text(encoding="utf-8"))
+        saved = json.loads(lf.read_text(encoding="utf-8"))
         token = saved.get("token", "")
     except Exception:
         base_info["message"] = "本地授权文件损坏，请重新激活。"
@@ -236,12 +265,36 @@ def get_license_status() -> Dict[str, Any]:
     return base_info
 
 
+def _load_server_pack_key(curriculum_key: str = "sh-hujiao-8a") -> Optional[str]:
+    """仅限云端多家庭托管模式读取服务端持有的资料包解密密钥（绝不下发给前端）。"""
+    env_k = os.environ.get("LEARNBOX_PACK_KEY_SH8A", "").strip()
+    if env_k and curriculum_key == "sh-hujiao-8a":
+        return env_k
+    pfile = APP_DIR / "secrets" / "pack_keys.json"
+    if pfile.is_file():
+        try:
+            data = json.loads(pfile.read_text(encoding="utf-8"))
+            val = data.get(curriculum_key)
+            if isinstance(val, str) and val.strip():
+                return val.strip()
+        except Exception:
+            pass
+    return None
+
+
 def get_pack_key(curriculum_key: str = "sh-hujiao-8a") -> Optional[str]:
-    """仅从通过 Ed25519 验签的本地凭证载荷中读取 AES-256 资料包解密密钥（严禁下发给前端）。"""
-    if not LICENSE_FILE.exists():
+    """仅从通过 Ed25519 验签的本地凭证载荷（或云端完整版服务端密钥）读取 AES-256 资料包解密密钥（严禁下发给前端）。"""
+    if is_cloud_mode():
+        sp = current_space()
+        if sp and sp.get("full_unlock"):
+            sk = _load_server_pack_key(curriculum_key)
+            if sk:
+                return sk
+    lf = get_license_file()
+    if not lf.exists():
         return None
     try:
-        saved = json.loads(LICENSE_FILE.read_text(encoding="utf-8"))
+        saved = json.loads(lf.read_text(encoding="utf-8"))
         token = saved.get("token", "")
         ok, payload, _ = verify_signed_token(token, get_device_id())
         if not ok:
@@ -269,7 +322,9 @@ async def activate_license(code_or_token: str, server_url: Optional[str] = None)
         ok, payload, msg = verify_signed_token(raw, did)
         if not ok:
             return {"ok": False, "message": msg}
-        LICENSE_FILE.write_text(
+        lf = get_license_file()
+        lf.parent.mkdir(parents=True, exist_ok=True)
+        lf.write_text(
             json.dumps(
                 {
                     "token": raw,
@@ -307,7 +362,9 @@ async def activate_license(code_or_token: str, server_url: Optional[str] = None)
     if not ok:
         return {"ok": False, "message": f"服务端下发凭证验签失败：{msg}"}
 
-    LICENSE_FILE.write_text(
+    lf = get_license_file()
+    lf.parent.mkdir(parents=True, exist_ok=True)
+    lf.write_text(
         json.dumps(
             {
                 "token": token,
@@ -329,7 +386,8 @@ async def try_silent_renew() -> Dict[str, Any]:
     if st["mode"] != "licensed" or st["offline_days_left"] > 20:
         return {"renewed": False, "reason": "not_needed"}
     try:
-        saved = json.loads(LICENSE_FILE.read_text(encoding="utf-8"))
+        lf = get_license_file()
+        saved = json.loads(lf.read_text(encoding="utf-8"))
         code = saved.get("code", "")
         if not code:
             return {"renewed": False, "reason": "no_code"}
@@ -343,7 +401,7 @@ async def try_silent_renew() -> Dict[str, Any]:
             if ok:
                 saved["token"] = tok
                 saved["renewed_at"] = _utc_now().strftime("%Y-%m-%dT%H:%M:%SZ")
-                LICENSE_FILE.write_text(json.dumps(saved, ensure_ascii=False, indent=2), encoding="utf-8")
+                lf.write_text(json.dumps(saved, ensure_ascii=False, indent=2), encoding="utf-8")
                 return {"renewed": True}
     except Exception:
         pass
@@ -352,8 +410,9 @@ async def try_silent_renew() -> Dict[str, Any]:
 
 def deactivate_license() -> Dict[str, Any]:
     """本机清除授权凭证，退回免费体验版（不删除任何错题与学习进度）。"""
-    if LICENSE_FILE.exists():
-        LICENSE_FILE.unlink(missing_ok=True)
+    lf = get_license_file()
+    if lf.exists():
+        lf.unlink(missing_ok=True)
     return {"ok": True, "status": get_license_status()}
 
 

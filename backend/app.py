@@ -16,17 +16,14 @@ from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from config import (
     APP_VERSION,
-    CROPPED_DIR,
-    DATA_DIR,
-    DB_PATH,
     DEFAULT_CHEMISTRY_FORBIDDEN_RULES,
     DEFAULT_CHINESE_FORBIDDEN_RULES,
     DEFAULT_ENGLISH_FORBIDDEN_RULES,
@@ -35,13 +32,30 @@ from config import (
     FRONTEND_DIST_DIR,
     IS_FROZEN,
     LICENSE_SERVER_URL,
-    MASTER_KEY_FILE,
-    PACK_STATE_FILE,
     PACKS_DIR,
     QIMG_CACHE_DIR,
     SOURCE_WORKBUDDY_DIR,
-    UPLOAD_DIR,
-    USER_DATA_DIR,
+)
+from tenant_ctx import (
+    SESSION_COOKIE_NAME,
+    SESSION_TTL_SECONDS,
+    current_space,
+    get_cropped_dir,
+    get_data_dir,
+    get_db_path,
+    get_master_key_file,
+    get_pack_state_file,
+    get_space_init_lock,
+    get_tenant_dir_for_space,
+    get_upload_dir,
+    is_cloud_mode,
+    is_space_initialized,
+    mark_space_initialized,
+    reset_tenant_context,
+    set_tenant_context,
+    sign_session_cookie,
+    verify_passcode,
+    verify_session_cookie,
 )
 from crypto import decrypt_secret, encrypt_secret, mask_secret
 from db import db_session, init_db, now_iso
@@ -99,8 +113,57 @@ app.add_middleware(
 )
 
 
+def _ensure_space_initialized(space_id: str) -> None:
+    if is_space_initialized(space_id):
+        return
+    lk = get_space_init_lock(space_id)
+    with lk:
+        if is_space_initialized(space_id):
+            return
+        init_db()
+        sync_local_packs_on_startup()
+        mark_space_initialized(space_id)
+
+
+_CLOUD_PUBLIC_API_PATHS = {
+    "/api/health",
+    "/api/cloud/status",
+    "/api/cloud/login",
+    "/api/cloud/logout",
+}
+
+
+@app.middleware("http")
+async def _cloud_tenant_middleware(request: Request, call_next):
+    if not is_cloud_mode():
+        return await call_next(request)
+
+    path = request.url.path
+    if not path.startswith("/api/") or path in _CLOUD_PUBLIC_API_PATHS:
+        return await call_next(request)
+
+    token = request.cookies.get(SESSION_COOKIE_NAME) or request.headers.get("x-learnbox-space-token") or ""
+    meta = verify_session_cookie(token)
+    if not meta:
+        return JSONResponse(
+            status_code=401,
+            content={"detail": "请先输入家庭专属空间口令登录", "cloud_auth_required": True},
+        )
+
+    tdir = get_tenant_dir_for_space(meta["space_id"])
+    ctx_tokens = set_tenant_context(tdir, meta)
+    try:
+        _ensure_space_initialized(meta["space_id"])
+        return await call_next(request)
+    finally:
+        reset_tenant_context(ctx_tokens)
+
+
 @app.on_event("startup")
 def _startup():
+    if is_cloud_mode():
+        print("[startup] 云端多家庭口令隔离模式（LEARNBOX_CLOUD_MODE=1）已启动，各家庭空间将在首次访问时按需初始化。")
+        return
     init_db()
     applied = sync_local_packs_on_startup()
     try:
@@ -114,13 +177,83 @@ def _startup():
         print(f"[startup] post-init maintenance failed: {exc}")
 
 
+class CloudLoginIn(BaseModel):
+    passcode: str
+
+
+@app.get("/api/cloud/status")
+def cloud_status(request: Request):
+    if not is_cloud_mode():
+        return {"cloud_mode": False, "authenticated": True, "space": None}
+    token = request.cookies.get(SESSION_COOKIE_NAME) or request.headers.get("x-learnbox-space-token") or ""
+    meta = verify_session_cookie(token)
+    if not meta:
+        return {"cloud_mode": True, "authenticated": False, "space": None}
+    return {
+        "cloud_mode": True,
+        "authenticated": True,
+        "space": {
+            "space_id": meta["space_id"],
+            "label": meta.get("label", ""),
+            "code_masked": meta.get("code_masked", ""),
+            "full_unlock": bool(meta.get("full_unlock")),
+        },
+    }
+
+
+@app.post("/api/cloud/login")
+def cloud_login(body: CloudLoginIn, request: Request, response: Response):
+    if not is_cloud_mode():
+        return {"ok": True, "cloud_mode": False}
+    meta = verify_passcode(body.passcode)
+    if not meta:
+        raise HTTPException(401, "口令无效或已停用，请核对后重试（注意区分字母与数字）")
+    tdir = get_tenant_dir_for_space(meta["space_id"])
+    ctx_tokens = set_tenant_context(tdir, meta)
+    try:
+        _ensure_space_initialized(meta["space_id"])
+    finally:
+        reset_tenant_context(ctx_tokens)
+
+    session_tok = sign_session_cookie(meta["space_id"], meta["code_hash"])
+    is_https = (
+        request.url.scheme == "https"
+        or request.headers.get("x-forwarded-proto", "").lower() == "https"
+    )
+    response.set_cookie(
+        key=SESSION_COOKIE_NAME,
+        value=session_tok,
+        max_age=SESSION_TTL_SECONDS,
+        httponly=True,
+        samesite="lax",
+        secure=is_https,
+        path="/",
+    )
+    return {
+        "ok": True,
+        "space": {
+            "space_id": meta["space_id"],
+            "label": meta.get("label", ""),
+            "code_masked": meta.get("code_masked", ""),
+            "full_unlock": bool(meta.get("full_unlock")),
+        },
+    }
+
+
+@app.post("/api/cloud/logout")
+def cloud_logout(response: Response):
+    response.delete_cookie(key=SESSION_COOKIE_NAME, path="/")
+    return {"ok": True}
+
+
 @app.get("/api/health")
 def health_check():
     return {
         "ok": True,
         "app_version": APP_VERSION,
         "is_desktop": IS_FROZEN,
-        "packs": get_installed_packs(),
+        "cloud_mode": is_cloud_mode(),
+        "packs": {} if is_cloud_mode() else get_installed_packs(),
     }
 
 
@@ -257,7 +390,9 @@ def _ensure_cropped_question_urls(q_row: dict) -> Tuple[List[str], List[str]]:
 
 
 def _open_private_raw_db(subject: str = "数学") -> Optional[sqlite3.Connection]:
-    """打开本机私人历年原卷只读索引库（数学/物理/化学按学科隔离，公发版不存在时静默返回 None）。"""
+    """打开本机私人历年原卷只读索引库（云端托管模式严禁加载本机私人池，公发版不存在时静默返回 None）。"""
+    if is_cloud_mode():
+        return None
     sub = _norm_subject(subject)
     if sub == "物理":
         fname = "private_raw_sh_8a_physics.db"
@@ -269,7 +404,7 @@ def _open_private_raw_db(subject: str = "数学") -> Optional[sqlite3.Connection
         fname = "private_raw_sh_8a_chinese.db"
     else:
         fname = "private_raw_sh_8a.db"
-    p = USER_DATA_DIR / fname
+    p = get_data_dir() / fname
     if not p.is_file():
         return None
     conn = sqlite3.connect(f"file:{p}?mode=ro", uri=True)
@@ -478,6 +613,7 @@ def get_bootstrap(student_id: Optional[int] = None, subject: str = "数学"):
             for k in ch_obj["kps"]:
                 k["locked"] = not is_kp_unlocked(k["kp"], lic, sub)
 
+        sp_meta = current_space() if is_cloud_mode() else None
         return {
             "family": dict(fam),
             "students": students,
@@ -487,6 +623,17 @@ def get_bootstrap(student_id: Optional[int] = None, subject: str = "数学"):
             "license": lic,
             "app_version": APP_VERSION,
             "is_desktop": IS_FROZEN,
+            "cloud_mode": is_cloud_mode(),
+            "cloud_space": (
+                {
+                    "space_id": sp_meta["space_id"],
+                    "label": sp_meta.get("label", ""),
+                    "code_masked": sp_meta.get("code_masked", ""),
+                    "full_unlock": bool(sp_meta.get("full_unlock")),
+                }
+                if sp_meta
+                else None
+            ),
             "installed_packs": get_installed_packs(),
             "stats": {
                 "kp_total": len(kps),
@@ -1444,7 +1591,7 @@ def list_mistakes(student_id: int = 1, subject: str = "数学"):
             ufiles = []
             for uf in json.loads(ur["files_json"] or "[]"):
                 rel = str(uf.get("path") or "").strip()
-                if rel and (DATA_DIR / rel).exists():
+                if rel and (get_data_dir() / rel).exists():
                     ufiles.append({
                         "page": int(uf.get("page") or len(ufiles) + 1),
                         "path": rel,
@@ -1505,7 +1652,7 @@ def list_mistakes(student_id: int = 1, subject: str = "数学"):
             except Exception:
                 m["crop_box"] = {"x": 0.02, "y": 0.05, "w": 0.96, "h": 0.25}
             src_rel = str(m.get("source_page_path") or "").strip()
-            has_src_file = bool(src_rel and (DATA_DIR / src_rel).exists())
+            has_src_file = bool(src_rel and (get_data_dir() / src_rel).exists())
             m["source_page_url"] = f"/api/media/data/{src_rel}" if has_src_file else ""
             # 关联所属上传批次的全部整页原图（即使历史错题未保存 source_page_path，也可按试卷/日期找回重裁）
             if has_src_file and src_rel in pages_by_relpath:
@@ -1879,8 +2026,8 @@ def recrop_mistake(mistake_id: str, body: RecropMistakeIn):
         rel = (body.source_page_path or row["source_page_path"] or "").strip().replace("\\", "/")
         if not rel:
             raise HTTPException(400, "该错题缺少原卷页路径，请先选择对应的整页原卷图")
-        base_resolved = DATA_DIR.resolve()
-        src_img = (DATA_DIR / rel).resolve()
+        base_resolved = get_data_dir().resolve()
+        src_img = (get_data_dir() / rel).resolve()
         try:
             src_img.relative_to(base_resolved)
         except ValueError:
@@ -1889,7 +2036,7 @@ def recrop_mistake(mistake_id: str, body: RecropMistakeIn):
             raise HTTPException(404, "原卷照片文件不存在，可能已被手动清理")
 
         norm_box = normalize_ai_box(body.box)
-        crop_dst = CROPPED_DIR / f"{mistake_id}.jpg"
+        crop_dst = get_cropped_dir() / f"{mistake_id}.jpg"
         crop_box_normalized(src_img, crop_dst, norm_box)
         img_url = f"/api/media/data/cropped/{mistake_id}.jpg?v={int(time.time() * 1000)}"
         conn.execute(
@@ -1919,7 +2066,7 @@ def delete_mistake(mistake_id: str):
         rem = conn.execute("SELECT COUNT(*) AS cnt FROM mistakes WHERE exam_id=?", (exam_id,)).fetchone()["cnt"]
         if rem == 0:
             conn.execute("DELETE FROM exams WHERE id=?", (exam_id,))
-    crop_file = CROPPED_DIR / f"{mistake_id}.jpg"
+    crop_file = get_cropped_dir() / f"{mistake_id}.jpg"
     try:
         if crop_file.is_file():
             crop_file.unlink()
@@ -2167,7 +2314,7 @@ async def upload_exam_photos(
         if not can_upload_mistake(up_cnt, lic):
             raise HTTPException(403, f"免费体验版最多支持拍照录入 {lic['free_mistake_limit']} 次试卷，请输入激活码解锁无限次拍照。")
     uid = "up_" + uuid.uuid4().hex[:10]
-    save_dir = UPLOAD_DIR / uid
+    save_dir = get_upload_dir() / uid
     save_dir.mkdir(parents=True, exist_ok=True)
     saved = []
     max_bytes = MAX_SINGLE_IMAGE_MB * 1024 * 1024
@@ -2245,7 +2392,7 @@ async def analyze_upload(upload_id: str, page: Optional[int] = Query(None, ge=1)
     lic_tok = get_saved_license_token() if use_promo else ""
 
     for f in target_files:
-        p = DATA_DIR / f["path"]
+        p = get_data_dir() / f["path"]
         try:
             if use_promo:
                 res = await analyze_exam_image_via_promo(
@@ -2376,8 +2523,8 @@ def confirm_upload(upload_id: str, body: ConfirmUploadIn):
                 continue
             existing_in_exam.add(dedup_key)
             mid = ("ML" if sub == "语文" else ("ME" if sub == "英语" else ("MC" if sub == "化学" else ("MP" if sub == "物理" else "M")))) + uuid.uuid4().hex[:5].upper()
-            src_img = DATA_DIR / it.page_path
-            crop_dst = CROPPED_DIR / f"{mid}.jpg"
+            src_img = get_data_dir() / it.page_path
+            crop_dst = get_cropped_dir() / f"{mid}.jpg"
             img_url = ""
             final_box = normalize_ai_box(it.box)
             if src_img.exists():
@@ -2468,6 +2615,17 @@ def api_license_deactivate():
 
 @app.get("/api/update/check")
 async def api_check_update():
+    if is_cloud_mode():
+        return {
+            "online": True,
+            "is_desktop": False,
+            "app_version": APP_VERSION,
+            "app_update_available": False,
+            "latest_app_version": APP_VERSION,
+            "installed_packs": get_installed_packs(),
+            "pack_updates": [],
+            "message": "云端 Web 版由服务端统一维护更新，当前已是最新版本。",
+        }
     return await check_remote_updates()
 
 
@@ -2486,6 +2644,8 @@ class UpdateDownloadIn(BaseModel):
 
 @app.post("/api/update/download")
 def api_update_download(body: UpdateDownloadIn):
+    if is_cloud_mode():
+        raise HTTPException(403, "云端版由服务端统一升级，不支持客户端触发下载")
     try:
         if body.mode == "pack":
             return start_pack_hot_update(body.pack_id, body.download_url, body.target_version, body.expected_sha256)
@@ -2496,6 +2656,8 @@ def api_update_download(body: UpdateDownloadIn):
 
 @app.post("/api/update/apply")
 def api_update_apply():
+    if is_cloud_mode():
+        raise HTTPException(403, "云端版由服务端统一升级")
     try:
         return apply_staged_app_update()
     except Exception as exc:
@@ -2505,6 +2667,8 @@ def api_update_apply():
 @app.post("/api/packs/import")
 async def api_import_pack(file: UploadFile = File(...), expected_sha256: str = Form("")):
     """离线导入 .db 学科资料包（自动先备份 user_data/*.bak，绝不覆盖错题与学习进度）。"""
+    if is_cloud_mode():
+        raise HTTPException(403, "云端版资料包由管理员统一更新")
     if not file.filename or not file.filename.endswith(".db"):
         raise HTTPException(400, "请选择后缀为 .db 的学径学科资料包文件")
     dst = PACKS_DIR / Path(file.filename).name
@@ -2965,6 +3129,11 @@ def export_local_backup(include_key: int = 1):
 
     buf = io.BytesIO()
     ts = datetime.now().strftime("%Y%m%d-%H%M")
+    mkf = get_master_key_file()
+    dbp = get_db_path()
+    psf = get_pack_state_file()
+    udir = get_upload_dir()
+    cdir = get_cropped_dir()
     meta = {
         "format": "learnbox-backup-v1",
         "app_version": APP_VERSION,
@@ -2972,18 +3141,18 @@ def export_local_backup(include_key: int = 1):
         "students_count": stu_cnt,
         "mistakes_count": mistake_cnt,
         "attempts_count": att_cnt,
-        "includes_master_key": bool(include_key and MASTER_KEY_FILE.exists()),
+        "includes_master_key": bool(include_key and mkf.exists()),
     }
 
     with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         zf.writestr("backup_meta.json", json.dumps(meta, ensure_ascii=False, indent=2))
-        if DB_PATH.exists():
-            zf.write(DB_PATH, arcname="learnbox.db")
-        if PACK_STATE_FILE.exists():
-            zf.write(PACK_STATE_FILE, arcname="pack_state.json")
-        if include_key and MASTER_KEY_FILE.exists():
-            zf.write(MASTER_KEY_FILE, arcname=".master.key")
-        for sub_name, sub_dir in (("uploads", UPLOAD_DIR), ("cropped", CROPPED_DIR)):
+        if dbp.exists():
+            zf.write(dbp, arcname="learnbox.db")
+        if psf.exists():
+            zf.write(psf, arcname="pack_state.json")
+        if include_key and mkf.exists():
+            zf.write(mkf, arcname=".master.key")
+        for sub_name, sub_dir in (("uploads", udir), ("cropped", cdir)):
             if sub_dir.exists():
                 for fp in sub_dir.rglob("*"):
                     if fp.is_file():
@@ -3034,7 +3203,12 @@ async def import_local_backup(file: UploadFile = File(...)):
             raise HTTPException(400, "备份包中的 learnbox.db 不是有效的 SQLite 数据库文件")
 
         # 先在临时文件验证关键表结构完整，确认无损坏后再替换正式库
-        tmp_db = USER_DATA_DIR / f".restore_verify_{uuid.uuid4().hex[:8]}.db"
+        dbp = get_db_path()
+        psf = get_pack_state_file()
+        mkf = get_master_key_file()
+        udir = get_upload_dir()
+        cdir = get_cropped_dir()
+        tmp_db = get_data_dir() / f".restore_verify_{uuid.uuid4().hex[:8]}.db"
         try:
             tmp_db.write_bytes(db_bytes)
             vconn = sqlite3.connect(str(tmp_db))
@@ -3050,10 +3224,10 @@ async def import_local_backup(file: UploadFile = File(...)):
 
             # 2. 清理当前 WAL/SHM 并原子写入恢复后的数据库
             for suffix in ("-wal", "-shm"):
-                p = Path(str(DB_PATH) + suffix)
+                p = Path(str(dbp) + suffix)
                 if p.exists():
                     p.unlink(missing_ok=True)
-            shutil.move(str(tmp_db), str(DB_PATH))
+            shutil.move(str(tmp_db), str(dbp))
         finally:
             if tmp_db.exists():
                 tmp_db.unlink(missing_ok=True)
@@ -3065,20 +3239,20 @@ async def import_local_backup(file: UploadFile = File(...)):
             if norm.endswith("/"):
                 continue
             if norm == "pack_state.json":
-                PACK_STATE_FILE.write_bytes(zf.read(nm))
+                psf.write_bytes(zf.read(nm))
             elif norm == ".master.key":
-                MASTER_KEY_FILE.write_bytes(zf.read(nm))
+                mkf.write_bytes(zf.read(nm))
             elif norm.startswith("uploads/"):
                 rel = norm[len("uploads/"):]
-                dst = (UPLOAD_DIR / rel).resolve()
-                if str(dst).startswith(str(UPLOAD_DIR.resolve())):
+                dst = (udir / rel).resolve()
+                if str(dst).startswith(str(udir.resolve())):
                     dst.parent.mkdir(parents=True, exist_ok=True)
                     dst.write_bytes(zf.read(nm))
                     restored_files += 1
             elif norm.startswith("cropped/"):
                 rel = norm[len("cropped/"):]
-                dst = (CROPPED_DIR / rel).resolve()
-                if str(dst).startswith(str(CROPPED_DIR.resolve())):
+                dst = (cdir / rel).resolve()
+                if str(dst).startswith(str(cdir.resolve())):
                     dst.parent.mkdir(parents=True, exist_ok=True)
                     dst.write_bytes(zf.read(nm))
                     restored_files += 1
@@ -3115,12 +3289,14 @@ def _safe_file(base: Path, rel: str) -> FileResponse:
 
 @app.get("/api/media/source/{rel_path:path}")
 def serve_source_media(rel_path: str):
+    if is_cloud_mode():
+        raise HTTPException(404, "资源不存在")
     return _safe_file(SOURCE_WORKBUDDY_DIR, rel_path)
 
 
 @app.get("/api/media/data/{rel_path:path}")
 def serve_data_media(rel_path: str):
-    return _safe_file(DATA_DIR, rel_path)
+    return _safe_file(get_data_dir(), rel_path)
 
 
 # ---------------- 10. 托管前端构建产物（单端口部署） ----------------

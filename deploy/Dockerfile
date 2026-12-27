@@ -6,12 +6,12 @@ RUN npm ci
 COPY frontend/ ./
 RUN npm run build
 
-# 第二阶段：运行 FastAPI 后端 + 托管前端产物
+# 第二阶段：运行 FastAPI 后端 + 托管前端产物（支持云端多家庭口令隔离模式）
 FROM python:3.12-slim
 WORKDIR /app
 ENV PYTHONUNBUFFERED=1
-RUN pip install --no-cache-dir fastapi uvicorn python-multipart httpx pillow cryptography
+RUN pip install --no-cache-dir fastapi uvicorn python-multipart httpx pillow cryptography sympy
 COPY backend/ ./backend/
 COPY --from=fe-build /app/frontend/dist ./frontend/dist
-EXPOSE 8000
-CMD ["uvicorn", "app:app", "--app-dir", "backend", "--host", "0.0.0.0", "--port", "8000"]
+EXPOSE 8088
+CMD ["uvicorn", "app:app", "--app-dir", "backend", "--host", "0.0.0.0", "--port", "8088"]

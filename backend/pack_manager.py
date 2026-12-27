@@ -19,8 +19,9 @@ from typing import Any, Dict, List, Optional
 
 import httpx
 
-from config import APP_VERSION, BACKUPS_DIR, DB_PATH, IS_FROZEN, PACKS_DIR, PACK_STATE_FILE, UPDATE_MANIFEST_URL
+from config import APP_VERSION, IS_FROZEN, PACKS_DIR, UPDATE_MANIFEST_URL
 from db import db_session, init_db
+from tenant_ctx import get_backups_dir, get_db_path, get_pack_state_file
 
 
 def file_sha256(path: Path) -> str:
@@ -33,30 +34,35 @@ def file_sha256(path: Path) -> str:
 
 def backup_user_db(reason: str = "pre_pack_update") -> Optional[Path]:
     """升级或热更前自动备份用户数据库到 user_data/backups/*.bak。"""
-    if not DB_PATH.exists():
+    dbp = get_db_path()
+    if not dbp.exists():
         return None
-    BACKUPS_DIR.mkdir(parents=True, exist_ok=True)
+    bdir = get_backups_dir()
+    bdir.mkdir(parents=True, exist_ok=True)
     ts = datetime.now().strftime("%Y%m%d_%H%M%S")
-    dst = BACKUPS_DIR / f"learnbox_{ts}_{reason}.db.bak"
-    shutil.copy2(DB_PATH, dst)
+    dst = bdir / f"learnbox_{ts}_{reason}.db.bak"
+    shutil.copy2(dbp, dst)
     # 仅保留最近 10 份备份防止磁盘膨胀
-    baks = sorted(BACKUPS_DIR.glob("*.db.bak"), key=lambda p: p.stat().st_mtime, reverse=True)
+    baks = sorted(bdir.glob("*.db.bak"), key=lambda p: p.stat().st_mtime, reverse=True)
     for old in baks[10:]:
         old.unlink(missing_ok=True)
     return dst
 
 
 def _load_pack_state() -> Dict[str, Any]:
-    if PACK_STATE_FILE.exists():
+    psf = get_pack_state_file()
+    if psf.exists():
         try:
-            return json.loads(PACK_STATE_FILE.read_text(encoding="utf-8"))
+            return json.loads(psf.read_text(encoding="utf-8"))
         except Exception:
             pass
     return {"packs": {}}
 
 
 def _save_pack_state(state: Dict[str, Any]) -> None:
-    PACK_STATE_FILE.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+    psf = get_pack_state_file()
+    psf.parent.mkdir(parents=True, exist_ok=True)
+    psf.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 def read_pack_meta(pack_db_path: Path) -> Dict[str, Any]:
