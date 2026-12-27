@@ -5,10 +5,10 @@
 **不刷题海。拆解一道真题，填补一个盲点。**
 
 专为中国中小学家庭打造的**自主学习整理软件 / 离线知识图谱与错题管理工具**  
-（上海五四制新教材 **八年级上五科全覆盖：`v1.6.0` 语文 · 数学 · 英语 · 物理 · 化学**）
+（上海五四制新教材 **八年级上五科全覆盖：`v1.6.1` 语文 · 数学 · 英语 · 物理 · 化学**）
 
 [![在线体验](https://img.shields.io/badge/🌐_免下载在线体验-k12.learnbox.cc-1f6f54?style=for-the-badge)](https://k12.learnbox.cc)
-[![Latest Release](https://img.shields.io/badge/Windows_绿色版-v1.6.0_(36.6MB)-1d4ed8?style=for-the-badge)](https://github.com/goking81/learnbox-web/releases/latest)
+[![Latest Release](https://img.shields.io/badge/Windows_绿色版-v1.6.1_(36.6MB)-1d4ed8?style=for-the-badge)](https://github.com/goking81/learnbox-web/releases/latest)
 [![Subjects](https://img.shields.io/badge/上海八上-五科全覆盖_(115考点/484母题)-0f766e?style=for-the-badge)](#五科全覆盖总览上海八年级上新教材)
 [![Vue 3](https://img.shields.io/badge/Frontend-Vue_3_+_Tailwind-42b883?style=for-the-badge&logo=vue.js&logoColor=white)](#技术架构)
 [![FastAPI](https://img.shields.io/badge/Backend-FastAPI_+_SQLite-009688?style=for-the-badge&logo=fastapi&logoColor=white)](#技术架构)
@@ -20,14 +20,14 @@
 
 ---
 
-## 🌐 免下载在线体验 & Windows 绿色桌面版（`v1.6.0`）
+## 🌐 免下载在线体验 & Windows 绿色桌面版（`v1.6.1`）
 
 无需注册账号、无需安装环境，手机与电脑浏览器打开官网即可直接上手体验核心必考模块、五步剥洋葱拆题与可拖动交互实验：
 
 - **产品官网与在线体验工作台**：[https://k12.learnbox.cc](https://k12.learnbox.cc)
-- **Windows 64 位绿色便携版（`v1.6.0`，约 36.6 MB）**：
+- **Windows 64 位绿色便携版（`v1.6.1`，约 36.6 MB）**：
   - 国内高速直链下载：[https://auth.learnbox.cc/download/LearnBox-win64.zip](https://auth.learnbox.cc/download/LearnBox-win64.zip)
-  - GitHub Release 校验页：[v1.6.0 Release](https://github.com/goking81/learnbox-web/releases/tag/v1.6.0)
+  - GitHub Release 校验页：[v1.6.1 Release](https://github.com/goking81/learnbox-web/releases/tag/v1.6.1)
   - 解压双击 `LearnBox.exe` 即用，内置全部 **5 科合规加密资料包**；所有错题、照片与进度仅存本地 `user_data/`；老版本打开即可**一键原地无损升级并重启**。
 
 ![学径 LearnBox v1.6.0 五科产品官网首屏](docs/screenshots/01-landing-hero.png)
@@ -189,7 +189,7 @@ npm run build    # 构建纯静态产物到 site/dist/（连接 Cloudflare Pages
 - [x] **v1.3**：官网全量手机端适配 + 三态设备识别 + D1 早鸟表单；桌面端新增每日 20 分钟清单、家长周报 2x PNG 长图、本地数据 `.zip` 一键备份与换机恢复
 - [x] **v1.4**：新增**期末真卷手绘红绿热力地图首屏直出**、内测免配置拍照识卷通道、4 层标尺切图/拖框重裁与全站微暖真卷扫描质感
 - [x] **v1.5**：数学扩容至 **138 道五步剥洋葱原创母题**、4 维精准同考法自动无损重配、68 套真题考频排行、侧栏一键收起与国内高速下载加速通道
-- [x] **v1.6（当前 `v1.6.0`）**：**上海新教材八上五科全覆盖（语/数/英/物/化）**——115 核心考点、64 套互动专题工坊、484 道零超纲原创母题、21 页手绘真卷热力图；全局导航单轨去重收口、错题自动去重、390px 手机端零溢出、化学式自动下标与五科同步官网上线
+- [x] **v1.6（当前 `v1.6.1`）**：**上海新教材八上五科全覆盖（语/数/英/物/化）**——115 核心考点、64 套互动专题工坊、484 道零超纲原创母题、21 页手绘真卷热力图；全端统一「语·数·英·物·化」排序、数学真卷护眼微暖打印纸底色、顶栏「📱 平板连屏」+ PWA 全屏桌面壳 + iPad 横竖屏手势翻页精调、以及 `app.learnbox.cc` 云端多家庭口令隔离模式
 - [ ] **v1.7 规划**：资料包一键免重启热更新面板优化 + 根据预约需求发布 **macOS 原生公证版（`.dmg`）**
 - [ ] **v2.x 扩展**：上海初中**八年级下五科**新教材内容包与六~九年级全学段扩展
 

@@ -114,6 +114,7 @@ $pyiArgs = @(
     '--hidden-import', 'pack_crypto',
     '--hidden-import', 'pack_manager',
     '--hidden-import', 'self_updater',
+    '--hidden-import', 'tenant_ctx',
     '--hidden-import', 'math_engine',
     '--hidden-import', 'math_fmt',
     (Join-Path $Root 'desktop\desktop_main.py')
@@ -152,7 +153,7 @@ if (Test-Path (Join-Path $Root 'packs\pack_manifest.json')) {
     Copy-Item -Force (Join-Path $Root 'packs\pack_manifest.json') (Join-Path $OutPacks 'pack_manifest.json')
 }
 
-$AppVer = 'v1.6.0'
+$AppVer = 'v1.6.1'
 $readme = @"
 LearnBox · 离线学习工作台（Windows 绿色便携版 $AppVer · 上海八上五科全覆盖）
 ============================================================
@@ -170,8 +171,10 @@ LearnBox · 离线学习工作台（Windows 绿色便携版 $AppVer · 上海八
 - user_data/   ：孩子的五科全部错题、照片、每日打卡、加密 API Key 与激活凭证
                  ★ 在软件「家长与 API」页可随时「一键导出全部数据备份 (.zip)」，换电脑后一键导入无损恢复！
 
-三、v1.6.0 核心重大升级（上海新教材八年级上 · 语/数/英/物/化五科全齐备）
-1. 八上五科一站全覆盖（115 考点 · 64 套互动专题工坊 · 484 道零超纲原创母题 · 21 页手绘期末 X 光地图）：
+三、v1.6.1 核心升级（上海新教材八年级上 · 语/数/英/物/化五科全齐备 + 平板连屏体验升级）
+1. 五科排序与护眼视觉统一：顶栏、手机下拉、超纲护栏与资料包列表全面按「语文 · 数学 · 英语 · 物理 · 化学」排序；数学手绘期末真卷升级为护眼微暖打印纸底色，消除纯白刺眼感。
+2. 同 Wi-Fi 平板丝滑连屏三件套：顶栏新增「📱 平板连屏」一键出码弹窗，内置 PWA 全屏添加到主屏幕桌面图标，iPad 横/竖屏自动折叠侧栏、真卷首屏置顶并支持手指左右滑动翻页。
+3. 八上五科一站全覆盖（115 考点 · 64 套互动专题工坊 · 484 道零超纲原创母题 · 21 页手绘期末 X 光地图）：
    - 📖 语文（古籍暖赭）：20 考点 + 18 首古诗词默写诊所 + 双栏文言/现代文阅读台 + 100% 必考《红岩》图谱 + 600 字作文升格工坊 + 默认拦截旧教材《昆虫记》；
    - 📐 数学（松柏墨绿）：35 考点 + 16 压轴模型（含可拖动动图）+ 138 母题 + 5 页手绘期末卷；
    - 🔤 英语（牛津靛紫）：20 考点 + 左文右题双栏语篇台（语法雷达+证据句高亮）+ 纯离线英/美音精听教练 + 6 大作文模板 + 超前语法一键放行；
