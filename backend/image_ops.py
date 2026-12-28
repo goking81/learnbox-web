@@ -6,9 +6,231 @@
 4. 按相对坐标裁图 + 像素行投影自动避字防腰斩 + 空白框异常检测
 """
 import io
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
 from pathlib import Path
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 from PIL import Image, ImageChops, ImageDraw, ImageFont, ImageOps
+
+
+def _image_pixels_l(im: Image.Image) -> List[int]:
+    """兼容 Pillow 新旧版本获取灰度像素列表。"""
+    if hasattr(im, "get_flattened_data"):
+        return list(im.get_flattened_data())
+    return list(im.getdata())
+
+
+def _projection_aspect_hint(im: Image.Image) -> Tuple[int, int, float, float]:
+    """用文字行水平/垂直投影方差法 10ms 判别文字是水平排布还是竖排躺倒。
+
+    返回 (orig_w, orig_h, row_var, col_var)。
+    文字正常水平排布时 row_var >> col_var；横躺 90°/270° 时 col_var >> row_var。
+    """
+    gray = im.convert("L")
+    w, h = gray.size
+    scale = 360.0 / max(1, max(w, h))
+    sw, sh = max(40, int(w * scale)), max(40, int(h * scale))
+    sm = gray.resize((sw, sh), Image.Resampling.BILINEAR)
+    px = _image_pixels_l(sm)
+    mean_v = sum(px) / max(1, len(px))
+    thr = mean_v * 0.82
+    x0, x1 = int(sw * 0.08), int(sw * 0.92)
+    y0, y1 = int(sh * 0.08), int(sh * 0.92)
+    span_x = max(1, x1 - x0)
+    span_y = max(1, y1 - y0)
+
+    row_cnt = []
+    for y in range(y0, y1):
+        off = y * sw
+        c = 0
+        for x in range(x0, x1):
+            if px[off + x] < thr:
+                c += 1
+        row_cnt.append(c / span_x)
+
+    col_cnt = []
+    for x in range(x0, x1):
+        c = 0
+        for y in range(y0, y1):
+            if px[y * sw + x] < thr:
+                c += 1
+        col_cnt.append(c / span_y)
+
+    def _var(arr: List[float]) -> float:
+        if not arr:
+            return 0.0
+        m = sum(arr) / len(arr)
+        return sum((v - m) ** 2 for v in arr) / len(arr)
+
+    return w, h, _var(row_cnt), _var(col_cnt)
+
+
+_WIN_OCR_PS1 = r"""
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
+$null = [Windows.Storage.StorageFile, Windows.Storage, ContentType=WindowsRuntime]
+$null = [Windows.Graphics.Imaging.BitmapDecoder, Windows.Graphics.Imaging, ContentType=WindowsRuntime]
+$null = [Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType=WindowsRuntime]
+$asTaskGeneric = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0]
+function Await($WinRtTask, $ResultType) {
+    $asTask = $asTaskGeneric.MakeGenericMethod($ResultType)
+    $netTask = $asTask.Invoke($null, @($WinRtTask))
+    $netTask.Wait(-1) | Out-Null
+    $netTask.Result
+}
+$engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()
+if ($null -eq $engine) { exit 2 }
+foreach ($p in $args) {
+    try {
+        $file = Await ([Windows.Storage.StorageFile]::GetFileFromPathAsync($p)) ([Windows.Storage.StorageFile])
+        $stream = Await ($file.OpenAsync([Windows.Storage.FileAccessMode]::Read)) ([Windows.Storage.Streams.IRandomAccessStream])
+        $decoder = Await ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
+        $bitmap = Await ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
+        $res = Await ($engine.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult])
+        $txt = $res.Text
+        $stream.Dispose()
+        $cjk = ([regex]::Matches($txt, '[\u4e00-\u9fff]')).Count
+        $alnum = ([regex]::Matches($txt, '[0-9A-Za-z]')).Count
+        Write-Output "$p`t$cjk`t$alnum"
+    } catch {
+        Write-Output "$p`t0`t0"
+    }
+}
+"""
+
+
+def _score_images_with_windows_ocr(paths: List[str], timeout_sec: float = 18.0) -> Optional[Dict[str, int]]:
+    """调用 Windows 10/11 原生离线 OCR 批量识别候选方向文本量（0 费用、0 额外依赖、无黑框弹窗）。"""
+    if sys.platform != "win32" or not paths:
+        return None
+    ps_exe = shutil.which("powershell.exe") or shutil.which("powershell")
+    if not ps_exe:
+        return None
+    tmp_ps = None
+    try:
+        fd, tmp_ps = tempfile.mkstemp(prefix="lbx_ocr_", suffix=".ps1")
+        with os.fdopen(fd, "w", encoding="utf-8-sig") as f:
+            f.write(_WIN_OCR_PS1)
+        creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        proc = subprocess.run(
+            [ps_exe, "-NoProfile", "-WindowStyle", "Hidden", "-ExecutionPolicy", "Bypass", "-File", tmp_ps, *paths],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout_sec,
+            creationflags=creationflags,
+        )
+        if proc.returncode != 0:
+            return None
+        scores: Dict[str, int] = {}
+        for line in (proc.stdout or "").splitlines():
+            parts = line.strip().split("\t")
+            if len(parts) == 3:
+                try:
+                    cjk = int(parts[1])
+                    alnum = int(parts[2])
+                    scores[parts[0]] = cjk * 2 + alnum
+                except ValueError:
+                    pass
+        return scores if scores else None
+    except Exception:
+        return None
+    finally:
+        if tmp_ps:
+            try:
+                os.remove(tmp_ps)
+            except OSError:
+                pass
+
+
+def detect_exam_orientations_batch(src_paths: List[Path]) -> List[int]:
+    """批量全自动检测试卷照片需要顺时针旋转的角度（0 / 90 / 180 / 270）。
+
+    两阶段融合：
+    1. 文字行投影方差法（10ms/页）：快速判断横躺还是竖正，大幅缩小候选方向；
+    2. Windows 原生离线中文/英文 OCR 批处理评分（~0.3s/页）：精准区分顺时针 90° vs 逆时针 270° 以及倒立 180°；
+    3. 非 Windows 或无 OCR 时自动优雅降级为投影方差法横转竖（+90°）。
+    """
+    if not src_paths:
+        return []
+
+    cand_info: List[Dict[str, Any]] = []
+    tmp_dir = tempfile.mkdtemp(prefix="lbx_orient_")
+    ocr_files: List[str] = []
+    file_map: Dict[str, Tuple[int, int]] = {}  # cand_file -> (idx, deg)
+
+    try:
+        for idx, sp in enumerate(src_paths):
+            try:
+                with Image.open(sp) as raw:
+                    im = ImageOps.exif_transpose(raw).convert("RGB")
+                w, h, rv, cv = _projection_aspect_hint(im)
+                is_landscape_text = (w > h * 1.10 and cv > rv * 1.15)
+                is_portrait_text = (h > w * 1.05 and rv > cv * 1.15)
+                if is_landscape_text:
+                    angles = [90, 270]
+                    fallback_deg = 90
+                elif is_portrait_text:
+                    angles = [0, 180]
+                    fallback_deg = 0
+                else:
+                    angles = [0, 90, 180, 270]
+                    fallback_deg = 90 if w > h * 1.2 else 0
+
+                # 生成 ~960px 轻量候选 JPEG 供批量 OCR 一次性评分
+                scale = min(1.0, 960.0 / max(1, max(w, h)))
+                sm = im.resize((max(80, int(w * scale)), max(80, int(h * scale))), Image.Resampling.BILINEAR)
+                for deg in angles:
+                    rot = _apply_cw_rotation(sm, deg)
+                    cpath = os.path.join(tmp_dir, f"p{idx}_{deg}.jpg")
+                    rot.save(cpath, "JPEG", quality=80)
+                    ocr_files.append(cpath)
+                    file_map[cpath] = (idx, deg)
+
+                cand_info.append({
+                    "angles": angles,
+                    "fallback": fallback_deg,
+                    "is_landscape_text": is_landscape_text,
+                    "scores": {},
+                })
+            except Exception:
+                cand_info.append({"angles": [0], "fallback": 0, "is_landscape_text": False, "scores": {}})
+
+        ocr_scores = _score_images_with_windows_ocr(ocr_files)
+        if ocr_scores:
+            for cpath, sc in ocr_scores.items():
+                if cpath in file_map:
+                    idx, deg = file_map[cpath]
+                    cand_info[idx]["scores"][deg] = sc
+
+        result: List[int] = []
+        for info in cand_info:
+            sc_map: Dict[int, int] = info["scores"]
+            if not sc_map:
+                result.append(info["fallback"])
+                continue
+            if info["is_landscape_text"]:
+                # 已确认横躺，直接在 90° 与 270° 之间选识别文字数显著更高者
+                s90 = sc_map.get(90, 0)
+                s270 = sc_map.get(270, 0)
+                if s270 > s90 and (s270 - s90 >= 12 or s270 >= s90 * 1.25):
+                    result.append(270)
+                else:
+                    result.append(90)
+            else:
+                # 原本竖正或近似方形：只有非 0° 得分显著碾压 0° 才执行自动旋正，防止纯几何图/空白页误转
+                s0 = sc_map.get(0, 0)
+                best_deg, best_sc = max(sc_map.items(), key=lambda kv: kv[1])
+                if best_deg != 0 and best_sc >= max(36, int(s0 * 1.55)):
+                    result.append(best_deg)
+                else:
+                    result.append(0)
+        return result
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
 def _apply_cw_rotation(im: Image.Image, rotate_cw: int) -> Image.Image:

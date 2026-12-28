@@ -63,6 +63,7 @@ from crypto import decrypt_secret, encrypt_secret, mask_secret
 from db import db_session, init_db, now_iso
 from image_ops import (
     crop_box_normalized,
+    detect_exam_orientations_batch,
     normalize_ai_box,
     normalize_uploaded_photo,
     rotate_box_cw,
@@ -2448,6 +2449,7 @@ async def upload_exam_photos(
     exam_title: str = Form(""),
     exam_date: str = Form(""),
     rotations: str = Form("[]"),
+    auto_orient: bool = Form(True),
 ):
     sub = _norm_subject(subject)
     if not files:
@@ -2473,8 +2475,11 @@ async def upload_exam_photos(
     uid = "up_" + uuid.uuid4().hex[:10]
     save_dir = get_upload_dir() / uid
     save_dir.mkdir(parents=True, exist_ok=True)
-    saved = []
     max_bytes = MAX_SINGLE_IMAGE_MB * 1024 * 1024
+
+    # 1. 先校验并暂存原图，收集未手动指定旋转角度的页面统一做全自动方向识别
+    raw_paths: List[Path] = []
+    manual_degs: List[Optional[int]] = []
     for idx, f in enumerate(files):
         raw_bytes = await f.read()
         if len(raw_bytes) > max_bytes:
@@ -2486,16 +2491,41 @@ async def upload_exam_photos(
             )
         raw_tmp = save_dir / f"raw_{idx+1}"
         raw_tmp.write_bytes(raw_bytes)
-        out_jpg = save_dir / f"p{idx+1}.jpg"
-        deg = 0
-        if idx < len(rot_list):
+        raw_paths.append(raw_tmp)
+        mdeg: Optional[int] = None
+        if idx < len(rot_list) and rot_list[idx] is not None:
             try:
-                deg = int(rot_list[idx]) % 360
+                v = int(rot_list[idx]) % 360
+                if v != 0:
+                    mdeg = v
             except Exception:
-                deg = 0
-        w, h = normalize_uploaded_photo(raw_tmp, out_jpg, rotate_cw=deg)
+                mdeg = None
+        manual_degs.append(mdeg)
+
+    # 2. 对未手动旋转的页面一次性批量自动识别 0°/90°/180°/270°（约 0.3s/页，0 API 费用）
+    auto_degs: Dict[int, int] = {}
+    if auto_orient:
+        auto_indices = [i for i, md in enumerate(manual_degs) if md is None]
+        if auto_indices:
+            detected = detect_exam_orientations_batch([raw_paths[i] for i in auto_indices])
+            for i, d in zip(auto_indices, detected):
+                auto_degs[i] = d
+
+    saved = []
+    for idx, raw_tmp in enumerate(raw_paths):
+        out_jpg = save_dir / f"p{idx+1}.jpg"
+        final_deg = manual_degs[idx] if manual_degs[idx] is not None else auto_degs.get(idx, 0)
+        auto_applied = (manual_degs[idx] is None) and (final_deg != 0)
+        w, h = normalize_uploaded_photo(raw_tmp, out_jpg, rotate_cw=final_deg)
         raw_tmp.unlink(missing_ok=True)
-        saved.append({"page": idx + 1, "url": f"/api/media/data/uploads/{uid}/p{idx+1}.jpg", "path": f"uploads/{uid}/p{idx+1}.jpg", "w": w, "h": h})
+        saved.append({
+            "page": idx + 1,
+            "url": f"/api/media/data/uploads/{uid}/p{idx+1}.jpg",
+            "path": f"uploads/{uid}/p{idx+1}.jpg",
+            "w": w,
+            "h": h,
+            "auto_rotated": final_deg if auto_applied else 0,
+        })
 
     dt = exam_date.strip() or datetime.now().strftime("%Y-%m-%d")
     with db_session() as conn:
@@ -2511,6 +2541,7 @@ async def upload_exam_photos(
         "exam_title": exam_title.strip(),
         "files": saved,
         "max_pages": MAX_UPLOAD_PAGES,
+        "auto_rotated_count": sum(1 for x in saved if x.get("auto_rotated")),
     }
 
 

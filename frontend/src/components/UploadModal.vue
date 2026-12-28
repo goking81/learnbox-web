@@ -193,6 +193,7 @@ async function appendPendingFiles(fileList) {
       rawUrl,
       thumbUrl: rawUrl,
       rotation: 0,
+      manualRotated: false,
       origW: 0,
       origH: 0,
     }
@@ -212,6 +213,7 @@ async function rotatePending(idx, deltaDeg) {
   const pf = pendingFiles.value[idx]
   if (!pf) return
   pf.rotation = ((pf.rotation + deltaDeg) % 360 + 360) % 360
+  pf.manualRotated = true
   const { thumbUrl } = await renderRotatedThumb(pf.rawUrl, pf.rotation)
   pf.thumbUrl = thumbUrl
 }
@@ -246,13 +248,14 @@ async function submitPendingFiles() {
     const rots = []
     for (const pf of pendingFiles.value) {
       fd.append('files', pf.file)
-      rots.push(pf.rotation || 0)
+      rots.push(pf.manualRotated ? (pf.rotation || 0) : null)
     }
     fd.append('student_id', String(props.studentId))
     fd.append('subject', props.subject || '数学')
     fd.append('exam_title', examTitle.value)
     fd.append('exam_date', examDate.value)
     fd.append('rotations', JSON.stringify(rots))
+    fd.append('auto_orient', 'true')
 
     uploadData.value = await api.uploadPhotos(fd)
     clearPendingFiles()
@@ -743,9 +746,17 @@ onUnmounted(() => {
                     </div>
                   </div>
 
-                  <!-- 横版预警条 -->
-                  <div v-if="hasLandscapePending" class="px-2.5 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11.5px] leading-relaxed">
-                    ⚠️ 检测到有<b>横版躺倒</b>的照片（手机平放俯拍时重力感应常会误判），请先点下方 <b>↻ 旋正</b> 让文字竖直朝上，避免识别后框选错位！
+                  <!-- 自动旋正说明条（无需手动旋转，上传时系统全自动识别文字方向旋正） -->
+                  <div
+                    class="px-2.5 py-2 rounded-xl text-[11.5px] leading-relaxed border"
+                    :class="hasLandscapePending ? 'bg-[#eef6f2] border-[#bfe0d0] text-[#14533c]' : 'bg-white border-[#e6ece8] text-[#607268]'"
+                  >
+                    <template v-if="hasLandscapePending">
+                      ✨ 检测到横版照片，<b>无需手动旋转</b>——直接点下方上传，系统会自动识别文字正反并帮你旋正成竖版！
+                    </template>
+                    <template v-else>
+                      ✨ 拍歪/横倒也<b>无需手动旋转</b>，上传时系统会自动识别文字方向并旋正成竖版（下方左/右转仅作微调备用）。
+                    </template>
                   </div>
 
                   <!-- 缩略图网格 -->
@@ -753,8 +764,7 @@ onUnmounted(() => {
                     <div
                       v-for="(pf, idx) in pendingFiles"
                       :key="pf.id"
-                      class="rounded-xl border bg-white overflow-hidden flex flex-col"
-                      :class="isPfLandscape(pf) ? 'border-amber-400 ring-1 ring-amber-200' : 'border-[#dfe6e1]'"
+                      class="rounded-xl border border-[#dfe6e1] bg-white overflow-hidden flex flex-col"
                     >
                       <div class="relative bg-[#eef2ef] aspect-[3/4] flex items-center justify-center overflow-hidden p-1">
                         <img :src="pf.thumbUrl" class="max-w-full max-h-full object-contain rounded" :alt="`第 ${idx + 1} 页`" />
@@ -762,10 +772,10 @@ onUnmounted(() => {
                           第 {{ idx + 1 }} 页
                         </span>
                         <span
-                          v-if="isPfLandscape(pf)"
-                          class="absolute bottom-1 left-1 right-1 text-center px-1 py-0.5 rounded bg-amber-500/95 text-white text-[10px] font-bold"
+                          v-if="isPfLandscape(pf) && !pf.manualRotated"
+                          class="absolute bottom-1 left-1 right-1 text-center px-1 py-0.5 rounded bg-[#1f6f54]/90 text-white text-[10px] font-semibold"
                         >
-                          横版 · 点 ↻ 旋正
+                          ✨ 上传时自动旋正
                         </span>
                       </div>
                       <div class="grid grid-cols-3 border-t border-[#e6ece8] text-[11px] divide-x divide-[#e6ece8]">
@@ -893,6 +903,9 @@ onUnmounted(() => {
           <div class="text-base font-bold text-[#14533c]">
             已成功上传 {{ uploadData?.files?.length || 0 }} 页试卷到电脑！
           </div>
+          <div v-if="uploadData?.auto_rotated_count > 0" class="inline-block px-3 py-1 rounded-full bg-[#eef6f2] border border-[#bfe0d0] text-[#14533c] text-xs font-semibold">
+            ✨ 已自动识别文字方向，帮你旋正了 {{ uploadData.auto_rotated_count }} 页竖版试卷
+          </div>
           <p class="text-xs text-[#607268] leading-relaxed max-w-sm mx-auto">
             电脑端会在 <b>3 秒内自动接收并开始 AI 识别与框选</b>，你可以直接回到电脑大屏核对入库；也可以点下方继续拍下一套试卷。
           </p>
@@ -991,7 +1004,10 @@ onUnmounted(() => {
                   </button>
                 </div>
                 <div class="px-2 py-1.5 border-t border-[#e6ece8] flex flex-wrap items-center justify-between gap-1 text-[11px] text-[#607268]">
-                  <span>第 {{ f.page }} 页 ({{ f.w }}×{{ f.h }})</span>
+                  <span class="flex items-center gap-1">
+                    <span>第 {{ f.page }} 页 ({{ f.w }}×{{ f.h }})</span>
+                    <span v-if="f.auto_rotated" class="px-1.5 py-0.5 rounded bg-[#eef6f2] text-[#14533c] text-[10px] font-semibold">✨ 已自动旋正</span>
+                  </span>
                   <div class="flex items-center gap-1">
                     <button
                       type="button"
