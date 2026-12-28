@@ -260,11 +260,11 @@ def _build_exam_prompt(
       "kaofa": "凸透镜光具座刻度换算物距与成像规律判断",
       "kaofa_kw": ["凸透镜", "物距", "实像"],
       "student_ans": "放大",
+      "steps": ["第1步：计算物距 u = 50 cm − 25 cm = 25 cm", "第2步：因 f = 10 cm，2f = 20 cm，满足 u > 2f", "第3步：由凸透镜成像规律得倒立、缩小的实像，故正确答案为 缩小"],
       "correct_ans": "缩小",
       "wrong_txt": "把刻度值直接当成物距或记混 u>2f 成像性质",
       "why_txt": "未先算 u = 50 − 25 = 25 cm > 2f=20 cm，应成倒立缩小实像",
       "fix_txt": "（1）先算 |透镜刻度−蜡烛刻度| 得物距 u；（2）对照 2f 判定大小",
-      "steps": ["第1步：计算物距 u = 50 cm − 25 cm = 25 cm", "第2步：因 f = 10 cm，2f = 20 cm，满足 u > 2f", "第3步：由凸透镜成像规律得倒立、缩小的实像"],
       "teach": true,
       "confidence": 0.92,
       "box_100": [4, 22, 96, 38]
@@ -280,11 +280,11 @@ def _build_exam_prompt(
       "kaofa": "红磷测定空气中氧气含量的系统误差分析（结果偏小）",
       "kaofa_kw": ["红磷", "氧气含量", "偏小", "气密性"],
       "student_ans": "止水夹未夹紧",
+      "steps": ["第1步：明确题干问的是进入水量 < 1/5（结果偏小）", "第2步：说明瓶内气压降幅不够大：红磷不足、漏气或未冷却至室温", "第3步：排除止水夹未夹紧（那是气体逸出导致结果偏大），故正确答案为 红磷量不足（或装置漏气 / 未冷却至室温）"],
       "correct_ans": "红磷量不足（或装置漏气 / 未冷却至室温就打开止水夹）",
       "wrong_txt": "把导致结果偏大的原因（止水夹未夹紧）当成了偏小的原因",
       "why_txt": "止水夹未夹紧会导致瓶内气体受热逸出，冷却后倒吸水量偏多（> 1/5）",
       "fix_txt": "（1）记住偏小看“氧气没耗完/漏进空气/温度未降”；（2）偏大看“气体提前跑出去了”",
-      "steps": ["第1步：明确题干问的是进入水量 < 1/5（结果偏小）", "第2步：说明瓶内气压降幅不够大：红磷不足、漏气或未冷却至室温", "第3步：排除止水夹未夹紧（那是气体逸出导致结果偏大）"],
       "teach": true,
       "confidence": 0.92,
       "box_100": [4, 22, 96, 38]
@@ -300,11 +300,11 @@ def _build_exam_prompt(
       "kaofa": "一般现在时第三人称单数改否定句（助动词 doesn't + 动词原形）",
       "kaofa_kw": ["句型转换", "否定句", "三单", "doesn't"],
       "student_ans": "doesn't goes",
+      "steps": ["第1步：判断主语 Tom 为第三人称单数，谓语 goes 为一般现在时实义动词", "第2步：改否定句在动词前加助动词 doesn't", "第3步：将 goes 还原为原形 go，故正确答案为 doesn't go"],
       "correct_ans": "doesn't go",
       "wrong_txt": "加了助动词 doesn't 后忘记把 goes 还原为动词原形 go",
       "why_txt": "does/doesn't 已经承担了第三人称单数变化，后面的实义动词必须恢复原形",
       "fix_txt": "（1）先查主语三单和时态选 doesn't；（2）默念口诀：does 照妖镜一出现，动词尾巴 -s/-es 立刻现原形",
-      "steps": ["第1步：判断主语 Tom 为第三人称单数，谓语 goes 为一般现在时实义动词", "第2步：改否定句在动词前加助动词 doesn't", "第3步：将 goes 还原为原形 go，得 doesn't go"],
       "teach": true,
       "confidence": 0.94,
       "box_100": [4, 22, 96, 34]
@@ -320,11 +320,11 @@ def _build_exam_prompt(
       "kaofa": "八上必背古诗词默写与高频易错字（燕脂）",
       "kaofa_kw": ["默写", "雁门太守行", "燕脂", "易错字"],
       "student_ans": "塞上胭脂凝夜紫",
+      "steps": ["第1步：定位李贺《雁门太守行》颔联下句", "第2步：核对易错字“燕脂”（非胭脂）、“凝”（两点水）", "第3步：通读确认字形完全无误，故正确答案为 塞上燕脂凝夜紫"],
       "correct_ans": "塞上燕脂凝夜紫",
       "wrong_txt": "把通假写法“燕脂”误写成现代常用词“胭脂”",
       "why_txt": "李贺原诗与上海统编八上教材均作“燕脂”（无月字旁），按上海阅卷错一字该空不得分",
       "fix_txt": "（1）记住边塞战地用“燕脂”；（2）联记同诗“提携玉龙为君死”防错字",
-      "steps": ["第1步：定位李贺《雁门太守行》颔联下句", "第2步：核对易错字“燕脂”（非胭脂）、“凝”（两点水）", "第3步：通读确认字形完全无误：塞上燕脂凝夜紫"],
       "teach": true,
       "confidence": 0.95,
       "box_100": [4, 18, 96, 28]
@@ -340,11 +340,11 @@ def _build_exam_prompt(
       "kaofa": "一句话概括本题具体考法",
       "kaofa_kw": ["关键词1", "关键词2"],
       "student_ans": "学生卷面作答，空着写 未作答",
-      "correct_ans": "标准答案",
+      "steps": ["第1步：逐步严谨推演与计算…", "第2步：检验正负双解/增根/判别式 Δ≥0…", "第3步：综上，正确答案为 -3/2"],
+      "correct_ans": "必须严格抄录 steps 最终验算结论，如 -3/2",
       "wrong_txt": "具体错在哪一步、漏了什么",
       "why_txt": "背后真正的错因（概念/审题/漏条件/计算）",
-      "fix_txt": "可执行的改进动作（1）… 2）…）",
-      "steps": ["第1步…", "第2步…", "检验…"],
+      "fix_txt": "可执行的改进动作（1）…（2）…",
       "teach": true,
       "confidence": 0.92,
       "box_100": [4, 22, 96, 36]
@@ -365,8 +365,9 @@ def _build_exam_prompt(
    - stem_txt 必须完整抄录本题的**印刷题干原文**（去掉学生手写答案、草稿和红笔批改，以便生成零红叉 A4 空白重做卷；有图题保留“如图…”即可）。
    - has_figure：若本题包含必须看图才能做题的{fig_desc}填 true；纯文字概念/计算题填 false。
 {fmt_rule}
-6. 文字务必精炼：每题 wrong_txt / why_txt / fix_txt 各用 1~2 句说透，steps 控制在 3~5 步以内，避免冗长。
-7. 若某题批改痕迹模糊不确定是否做错，confidence 填 0.6~0.78。
+6. **先推演后填答案（极重要！）**：必须按 JSON 顺序先在 `steps` 中写出严谨推导与检验（验正负双解、分式增根、判别式 Δ≥0、定义域等），再严格抄录 `steps` 最终验算无误的结论填入 `correct_ans`，严禁先猜答案导致上下矛盾！
+7. 文字务必精炼：每题 wrong_txt / why_txt / fix_txt 各用 1~2 句说透，steps 控制在 3~5 步以内，避免冗长。
+8. 若某题批改痕迹模糊不确定是否做错，confidence 填 0.6~0.78。
 
 请直接输出一个严格合法的 JSON 对象（不要输出多余解释或长篇草稿），格式如下：
 {{
@@ -377,6 +378,45 @@ def _build_exam_prompt(
 }}"""
 
 
+_STEP_ANS_RE = re.compile(
+    r"(?:修正[：:]\s*)?(?:综上[，,]?\s*|故|因此|所以)?(?:正确|标准|最终)?答案(?:应)?(?:为|是|[：:])\s*([^\n。；;]+)"
+)
+_STEP_CHOICE_RE = re.compile(r"(?:故选|因此选|所以选|应选)\s*([A-Da-d])(?:\b|[^A-Za-z])")
+
+
+def _norm_ans_cmp(s: str) -> str:
+    s = (s or "").strip()
+    s = re.sub(r"[\s。，,;；\.]+$", "", s)
+    return s.replace(" ", "").replace("（", "(").replace("）", ")").replace("−", "-").lower()
+
+
+def _reconcile_answer_with_steps(item: Dict[str, Any]) -> None:
+    """自动核对 correct_ans 与 steps 最终推导结论的一致性，防止模型“先猜错答案、后算对步骤”造成上下矛盾。"""
+    steps = [str(s or "").strip() for s in (item.get("steps") or []) if str(s or "").strip()]
+    if not steps:
+        return
+    cur_ans = str(item.get("correct_ans") or "").strip()
+    tail = "\n".join(steps[-2:])
+    concl = ""
+    matches = list(_STEP_ANS_RE.finditer(tail))
+    if matches:
+        # 取最后一次明确结论（如包含“修正：正确答案为 ...”时优先采用最终修正句）
+        concl = matches[-1].group(1).strip().strip("。；;，, ")
+    else:
+        m2 = _STEP_CHOICE_RE.search(tail)
+        if m2:
+            concl = m2.group(1).upper()
+
+    if not concl or len(concl) > 60:
+        return
+    na, nc = _norm_ans_cmp(cur_ans), _norm_ans_cmp(concl)
+    if not nc:
+        return
+    # 若两者一致或仅包含括号补充说明（如 "B (4个)" vs "B"），则无需改动
+    if not na or (na != nc and nc not in na and na not in nc):
+        item["correct_ans"] = concl
+
+
 def _postprocess_exam_result(
     parsed: Dict[str, Any],
     was_partial: bool,
@@ -384,8 +424,9 @@ def _postprocess_exam_result(
     image_path: Path,
     forbidden_rules: List[str],
 ) -> Dict[str, Any]:
-    """统一执行八上超纲护栏校验、标尺坐标归一化、像素防腰斩与空白图告警。"""
+    """统一执行答案与步骤一致性校验、八上超纲护栏校验、标尺坐标归一化、像素防腰斩与空白图告警。"""
     for it in parsed.get("items") or []:
+        _reconcile_answer_with_steps(it)
         ok, hits = check_guard(
             [it.get("wrong_txt"), it.get("why_txt"), it.get("fix_txt")] + list(it.get("steps") or []),
             forbidden_rules,
