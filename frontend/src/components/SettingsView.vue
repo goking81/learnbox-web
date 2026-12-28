@@ -402,7 +402,14 @@ onMounted(() => {
             </div>
 
             <div v-if="promoQuota?.ok" class="space-y-2">
-              <div class="grid grid-cols-3 gap-2">
+              <div v-if="promoQuota.unlimited" class="p-3 rounded-xl bg-white border border-[#bfe0d0] flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div class="text-sm font-extrabold text-[#14533c]">🌟 种子内测专属 · 免配置识卷不限页数</div>
+                  <div class="text-[11px] text-[#52655c] mt-0.5">已为您解除累计 50 页与每日 20 页限制，直接拍照即可畅用（本机累计已识别 {{ promoQuota.device_used || 0 }} 页）</div>
+                </div>
+                <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold">无限畅用</span>
+              </div>
+              <div v-else class="grid grid-cols-3 gap-2">
                 <div class="p-2.5 rounded-xl bg-white border border-[#e6ece8]">
                   <div class="text-[11px] text-[#607268]">本机累计余（{{ promoQuota.activated ? '已激活' : '体验版' }}）</div>
                   <div class="text-base font-extrabold text-[#1f6f54] mt-0.5">

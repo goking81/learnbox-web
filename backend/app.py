@@ -2450,6 +2450,7 @@ async def upload_exam_photos(
     exam_date: str = Form(""),
     rotations: str = Form("[]"),
     auto_orient: bool = Form(True),
+    client_analyze: bool = Form(False),
 ):
     sub = _norm_subject(subject)
     if not files:
@@ -2528,11 +2529,12 @@ async def upload_exam_photos(
         })
 
     dt = exam_date.strip() or datetime.now().strftime("%Y-%m-%d")
+    init_status = "client_analyzing" if client_analyze else "uploaded"
     with db_session() as conn:
         conn.execute(
             """INSERT INTO uploads (id, student_id, subject, exam_title, exam_date, files_json, detected_json, status, created_at)
-               VALUES (?, ?, ?, ?, ?, ?, '[]', 'uploaded', ?)""",
-            (uid, student_id, sub, exam_title.strip(), dt, json.dumps(saved, ensure_ascii=False), now_iso()),
+               VALUES (?, ?, ?, ?, ?, ?, '[]', ?, ?)""",
+            (uid, student_id, sub, exam_title.strip(), dt, json.dumps(saved, ensure_ascii=False), init_status, now_iso()),
         )
     return {
         "upload_id": uid,

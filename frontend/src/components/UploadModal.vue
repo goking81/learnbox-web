@@ -273,6 +273,7 @@ async function onSingleCropConfirm({ file }) {
     fd.append('exam_date', examDate.value)
     fd.append('rotations', JSON.stringify([0]))
     fd.append('auto_orient', 'false')
+    fd.append('client_analyze', 'true')
 
     uploadData.value = await api.uploadPhotos(fd)
     step.value = 2
@@ -654,6 +655,13 @@ onUnmounted(() => {
           </div>
           <div v-if="aiMode === 'official_promo' && promoQuota?.ok" class="flex flex-wrap items-center gap-2 text-[11px]">
             <span
+              v-if="promoQuota.unlimited"
+              class="px-2.5 py-1 rounded-full border font-semibold bg-[#eef6f2] border-[#bfe0d0] text-[#14533c]"
+            >
+              🌟 种子内测专属 · 免配置识卷不限页数（已识 {{ promoQuota.device_used || 0 }} 页）
+            </span>
+            <span
+              v-else
               class="px-2.5 py-1 rounded-full border font-semibold"
               :class="promoQuota.can_use ? 'bg-[#eef6f2] border-[#bfe0d0] text-[#14533c]' : 'bg-amber-50 border-amber-300 text-amber-900'"
             >
@@ -726,29 +734,31 @@ onUnmounted(() => {
 
         <!-- Step 1: 拍单题（当场白框切题即识） / 拍整页（多页连拍队列）双模式 -->
         <div v-if="step === 1" class="space-y-4 min-w-0">
-          <!-- 双模式切换胶囊 -->
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="inline-flex p-1 rounded-xl border border-[#dfe6e1] bg-[#f4f7f6] gap-1 text-xs">
+          <!-- 双模式切换胶囊（两列等宽对称上下结构，窄屏手机零丑陋折行） -->
+          <div class="space-y-1.5">
+            <div class="grid grid-cols-2 w-full sm:w-auto sm:inline-grid p-1 rounded-xl border border-[#dfe6e1] bg-[#f4f7f6] gap-1 text-xs">
               <button
                 type="button"
                 @click="captureMode = 'single'; errMsg = ''"
-                class="px-3 py-1.5 rounded-lg font-bold transition cursor-pointer flex items-center gap-1"
+                class="px-3 sm:px-4 py-2 rounded-lg transition cursor-pointer flex flex-col items-center justify-center text-center leading-tight"
                 :class="captureMode === 'single' ? 'bg-white text-[#1f6f54] shadow-xs ring-1 ring-[#1f6f54]/20' : 'text-[#55675e] hover:text-[#17261f]'"
               >
-                <span>🎯</span><span>拍单题（当场框选即识）</span>
+                <span class="font-bold whitespace-nowrap">🎯 拍单题</span>
+                <span class="text-[10.5px] opacity-80 mt-0.5 whitespace-nowrap">当场拉框秒识</span>
               </button>
               <button
                 type="button"
                 @click="captureMode = 'full'; errMsg = ''"
-                class="px-3 py-1.5 rounded-lg font-bold transition cursor-pointer flex items-center gap-1"
+                class="px-3 sm:px-4 py-2 rounded-lg transition cursor-pointer flex flex-col items-center justify-center text-center leading-tight"
                 :class="captureMode === 'full' ? 'bg-white text-[#1f6f54] shadow-xs ring-1 ring-[#1f6f54]/20' : 'text-[#55675e] hover:text-[#17261f]'"
               >
-                <span>📄</span><span>拍整页（连拍扫全卷）</span>
+                <span class="font-bold whitespace-nowrap">📄 拍整页</span>
+                <span class="text-[10.5px] opacity-80 mt-0.5 whitespace-nowrap">连拍多页扫全卷</span>
               </button>
             </div>
-            <span class="text-[11px] text-[#607268]">
+            <div class="text-[11px] text-[#607268] leading-snug">
               {{ captureMode === 'single' ? '日常只错 1~2 题推荐：拍完手指拉白框，当场秒出解析与答案' : '整张卷子错题多推荐：连拍最多 6 页，系统自动旋正并批量识别' }}
-            </span>
+            </div>
           </div>
 
           <div class="grid sm:grid-cols-2 gap-3 text-xs min-w-0">
@@ -1214,9 +1224,9 @@ onUnmounted(() => {
 
                 <!-- 实时裁图缩略预览 -->
                 <div v-if="it.page_url" class="rounded-lg bg-white border border-[#e6ece8] p-2 space-y-1">
-                  <div class="flex items-center justify-between text-[10.5px] text-[#607268]">
-                    <span>📷 裁图预览（第 {{ it.page || 1 }} 页 · 点击图片可直接拖框修正）</span>
-                    <button type="button" @click="openCropEditor(idx)" class="text-[#1f6f54] font-semibold hover:underline cursor-pointer">
+                  <div class="flex items-center justify-between gap-2 text-[10.5px] text-[#607268]">
+                    <span class="truncate min-w-0">📷 裁图预览（第 {{ it.page || 1 }} 页）</span>
+                    <button type="button" @click="openCropEditor(idx)" class="text-[#1f6f54] font-semibold hover:underline cursor-pointer shrink-0 whitespace-nowrap">
                       框偏了？点此微调 ✂️
                     </button>
                   </div>

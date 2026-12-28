@@ -427,23 +427,39 @@ async function verifyOfflineToken(token, expectedDeviceId) {
   }
 }
 
-async function isDeviceActivated(env, deviceId, licenseToken) {
-  if (!deviceId) return false
+async function getDeviceActivationInfo(env, deviceId, licenseToken) {
+  if (!deviceId) return { activated: false, promoUnlimited: false }
   try {
     const row = await env.DB.prepare(
-      `SELECT 1 AS ok FROM device_bindings b
+      `SELECT COUNT(*) AS cnt, MAX(COALESCE(l.promo_unlimited, 0)) AS promo_unlimited
+       FROM device_bindings b
        JOIN licenses l ON l.code = b.code
-       WHERE b.device_id = ? AND l.status = 'active'
-       LIMIT 1`,
+       WHERE b.device_id = ? AND l.status = 'active'`,
     )
       .bind(deviceId)
       .first()
-    if (row && row.ok) return true
-  } catch {}
-  if (licenseToken) {
-    return await verifyOfflineToken(licenseToken, deviceId)
+    if (row && Number(row.cnt || 0) > 0) {
+      return { activated: true, promoUnlimited: Number(row.promo_unlimited || 0) === 1 }
+    }
+  } catch {
+    // 兼容尚未迁移 promo_unlimited 列的旧库
+    try {
+      const row2 = await env.DB.prepare(
+        `SELECT 1 AS ok FROM device_bindings b
+         JOIN licenses l ON l.code = b.code
+         WHERE b.device_id = ? AND l.status = 'active'
+         LIMIT 1`,
+      )
+        .bind(deviceId)
+        .first()
+      if (row2 && row2.ok) return { activated: true, promoUnlimited: false }
+    } catch {}
   }
-  return false
+  if (licenseToken) {
+    const ok = await verifyOfflineToken(licenseToken, deviceId)
+    return { activated: ok, promoUnlimited: false }
+  }
+  return { activated: false, promoUnlimited: false }
 }
 
 function beijingDayBucket(now = new Date()) {
@@ -471,8 +487,9 @@ function getPromoCfg(env) {
 
 async function readPromoQuotaSnapshot(env, deviceId, licenseToken) {
   const cfg = getPromoCfg(env)
-  const activated = await isDeviceActivated(env, deviceId, licenseToken)
-  const deviceLimit = activated ? cfg.activatedLimit : cfg.freeLimit
+  const { activated, promoUnlimited } = await getDeviceActivationInfo(env, deviceId, licenseToken)
+  const deviceLimit = promoUnlimited ? 999999 : activated ? cfg.activatedLimit : cfg.freeLimit
+  const dailyLimit = promoUnlimited ? 999999 : cfg.dailyLimit
   const todayBucket = beijingDayBucket()
 
   const gRow = await env.DB.prepare('SELECT used_pages FROM promo_global_quota WHERE id = 1').first()
@@ -485,10 +502,10 @@ async function readPromoQuotaSnapshot(env, deviceId, licenseToken) {
   const globalUsed = Number(gRow?.used_pages || 0)
   const deviceUsed = Number(dRow?.used_pages || 0)
   const dailyUsed = dRow && dRow.last_day_bucket === todayBucket ? Number(dRow.day_count || 0) : 0
-  const globalRemaining = Math.max(0, cfg.globalLimit - globalUsed)
-  const deviceRemaining = Math.max(0, deviceLimit - deviceUsed)
-  const dailyRemaining = Math.max(0, cfg.dailyLimit - dailyUsed)
-  const effectiveRemaining = Math.min(globalRemaining, deviceRemaining, dailyRemaining)
+  const globalRemaining = promoUnlimited ? 999999 : Math.max(0, cfg.globalLimit - globalUsed)
+  const deviceRemaining = promoUnlimited ? 999999 : Math.max(0, deviceLimit - deviceUsed)
+  const dailyRemaining = promoUnlimited ? 999999 : Math.max(0, dailyLimit - dailyUsed)
+  const effectiveRemaining = promoUnlimited ? 999999 : Math.min(globalRemaining, deviceRemaining, dailyRemaining)
 
   let canUse = true
   let reason = ''
@@ -498,15 +515,15 @@ async function readPromoQuotaSnapshot(env, deviceId, licenseToken) {
   } else if (!cfg.configured) {
     canUse = false
     reason = '官方推广体验通道正在配置模型服务，暂不可用；您可先填入自己的 API 使用。'
-  } else if (globalRemaining <= 0) {
+  } else if (!promoUnlimited && globalRemaining <= 0) {
     canUse = false
     reason = `推广期全站 ${cfg.globalLimit} 页免费体验额度已全部领完，请前往「家长与 API」填入您自己的 API（2 分钟配好，一学期不到 ¥5）继续无限使用。`
-  } else if (deviceRemaining <= 0) {
+  } else if (!promoUnlimited && deviceRemaining <= 0) {
     canUse = false
     reason = activated
       ? `本设备已用完推广期累计赠送的 ${cfg.activatedLimit} 页免费识卷额度，请前往「家长与 API」填入您自己的 API 继续无限使用。`
       : `免费体验版已用完累计赠送的 ${cfg.freeLimit} 页免配置识卷额度；激活内测版可提升至累计 ${cfg.activatedLimit} 页，或直接填写您自己的 API 无限使用。`
-  } else if (dailyRemaining <= 0) {
+  } else if (!promoUnlimited && dailyRemaining <= 0) {
     canUse = false
     reason = `本设备今日免费识别已达上限（${cfg.dailyLimit} 页/天），明日 0 点自动恢复（本机累计仍剩 ${deviceRemaining} 页）；如需立刻继续也可填写您自己的 API。`
   }
@@ -516,11 +533,12 @@ async function readPromoQuotaSnapshot(env, deviceId, licenseToken) {
     enabled: cfg.enabled,
     configured: cfg.configured,
     activated,
+    unlimited: promoUnlimited,
     device_used: deviceUsed,
     device_limit: deviceLimit,
     device_remaining: deviceRemaining,
     daily_used: dailyUsed,
-    daily_limit: cfg.dailyLimit,
+    daily_limit: dailyLimit,
     daily_remaining: dailyRemaining,
     free_limit: cfg.freeLimit,
     activated_limit: cfg.activatedLimit,
@@ -543,13 +561,15 @@ async function handleVisionQuota(request, env, url) {
   return jsonResp(snap)
 }
 
-async function refundPromoQuota(env, deviceId, nowIso, dayBucket) {
+async function refundPromoQuota(env, deviceId, nowIso, dayBucket, skipGlobal = false) {
   try {
-    await env.DB.prepare(
-      'UPDATE promo_global_quota SET used_pages = CASE WHEN used_pages > 0 THEN used_pages - 1 ELSE 0 END, updated_at = ? WHERE id = 1',
-    )
-      .bind(nowIso)
-      .run()
+    if (!skipGlobal) {
+      await env.DB.prepare(
+        'UPDATE promo_global_quota SET used_pages = CASE WHEN used_pages > 0 THEN used_pages - 1 ELSE 0 END, updated_at = ? WHERE id = 1',
+      )
+        .bind(nowIso)
+        .run()
+    }
     await env.DB.prepare(
       `UPDATE promo_device_usage
        SET used_pages = CASE WHEN used_pages > 0 THEN used_pages - 1 ELSE 0 END,
@@ -589,8 +609,8 @@ async function handleVisionAnalyze(request, env) {
     )
   }
 
-  const activated = await isDeviceActivated(env, deviceId, licenseToken)
-  const deviceLimit = activated ? cfg.activatedLimit : cfg.freeLimit
+  const { activated, promoUnlimited } = await getDeviceActivationInfo(env, deviceId, licenseToken)
+  const deviceLimit = promoUnlimited ? 999999 : activated ? cfg.activatedLimit : cfg.freeLimit
   const now = new Date()
   const nowIso = now.toISOString().replace(/\.\d{3}Z$/, 'Z')
   const dayBucket = beijingDayBucket(now)
@@ -609,67 +629,84 @@ async function handleVisionAnalyze(request, env) {
     )
   }
 
-  // 2. 原子扣减全站 2000 页总天花板
-  const gRes = await env.DB.prepare(
-    'UPDATE promo_global_quota SET used_pages = used_pages + 1, updated_at = ? WHERE id = 1 AND used_pages < ?',
-  )
-    .bind(nowIso, cfg.globalLimit)
-    .run()
-  if (!gRes?.meta?.changes) {
-    const quota = await readPromoQuotaSnapshot(env, deviceId, licenseToken)
-    return jsonResp(
-      {
-        error: `推广期全站 ${cfg.globalLimit} 页免费体验额度已全部领完！请前往「家长与 API」填入您自己的 API（2 分钟配好，一学期不到 ¥5）即可继续无限识卷。`,
-        code: 'GLOBAL_QUOTA_EXCEEDED',
-        quota,
-      },
-      402,
+  // 2. 种子内测无限码跳过全站 2000 页天花板；普通设备原子扣减全站总池
+  if (!promoUnlimited) {
+    const gRes = await env.DB.prepare(
+      'UPDATE promo_global_quota SET used_pages = used_pages + 1, updated_at = ? WHERE id = 1 AND used_pages < ?',
     )
+      .bind(nowIso, cfg.globalLimit)
+      .run()
+    if (!gRes?.meta?.changes) {
+      const quota = await readPromoQuotaSnapshot(env, deviceId, licenseToken)
+      return jsonResp(
+        {
+          error: `推广期全站 ${cfg.globalLimit} 页免费体验额度已全部领完！请前往「家长与 API」填入您自己的 API（2 分钟配好，一学期不到 ¥5）即可继续无限识卷。`,
+          code: 'GLOBAL_QUOTA_EXCEEDED',
+          quota,
+        },
+        402,
+      )
+    }
   }
 
-  // 3. 原子扣减单设备累计额度（未激活 10 页 / 已激活 50 页）与单日上限（20 页/天）
+  // 3. 记录使用次数；种子内测码不设单设备累计与单日上限
   await env.DB.prepare(
     'INSERT OR IGNORE INTO promo_device_usage (device_id, used_pages, last_day_bucket, day_count, last_minute_bucket, minute_count, last_used_at) VALUES (?, 0, ?, 0, ?, 0, ?)',
   )
     .bind(deviceId, dayBucket, minuteBucket, nowIso)
     .run()
 
-  const dRes = await env.DB.prepare(
-    `UPDATE promo_device_usage
-     SET used_pages = used_pages + 1,
-         last_day_bucket = ?,
-         day_count = CASE WHEN last_day_bucket = ? THEN day_count + 1 ELSE 1 END,
-         last_minute_bucket = ?,
-         minute_count = CASE WHEN last_minute_bucket = ? THEN minute_count + 1 ELSE 1 END,
-         last_used_at = ?
-     WHERE device_id = ?
-       AND used_pages < ?
-       AND (last_day_bucket != ? OR day_count < ?)`,
-  )
-    .bind(dayBucket, dayBucket, minuteBucket, minuteBucket, nowIso, deviceId, deviceLimit, dayBucket, cfg.dailyLimit)
-    .run()
-
-  if (!dRes?.meta?.changes) {
-    // 单设备累计或今日已超限，立刻退还刚预扣的全站 1 页
+  if (promoUnlimited) {
     await env.DB.prepare(
-      'UPDATE promo_global_quota SET used_pages = CASE WHEN used_pages > 0 THEN used_pages - 1 ELSE 0 END, updated_at = ? WHERE id = 1',
+      `UPDATE promo_device_usage
+       SET used_pages = used_pages + 1,
+           last_day_bucket = ?,
+           day_count = CASE WHEN last_day_bucket = ? THEN day_count + 1 ELSE 1 END,
+           last_minute_bucket = ?,
+           minute_count = CASE WHEN last_minute_bucket = ? THEN minute_count + 1 ELSE 1 END,
+           last_used_at = ?
+       WHERE device_id = ?`,
     )
-      .bind(nowIso)
+      .bind(dayBucket, dayBucket, minuteBucket, minuteBucket, nowIso, deviceId)
       .run()
-    const quota = await readPromoQuotaSnapshot(env, deviceId, licenseToken)
-    const isDailyHit = quota.device_remaining > 0 && quota.daily_remaining <= 0
-    return jsonResp(
-      {
-        error: isDailyHit
-          ? `本设备今日免费识别已达上限（${cfg.dailyLimit} 页/天），明日 0 点自动恢复（本机累计仍剩 ${quota.device_remaining} 页）；如需立刻继续，可前往「家长与 API」填写您自己的 API。`
-          : activated
-            ? `本设备已用完推广期累计赠送的 ${cfg.activatedLimit} 页免费识卷额度！请前往「家长与 API」填写您自己的 API（2 分钟配好）继续无限使用。`
-            : `未激活体验版已用完累计赠送的 ${cfg.freeLimit} 页免配置识卷额度！激活内测版可提升至累计 ${cfg.activatedLimit} 页，或直接填写您自己的 API 无限使用。`,
-        code: isDailyHit ? 'DAILY_QUOTA_EXCEEDED' : 'DEVICE_QUOTA_EXCEEDED',
-        quota,
-      },
-      isDailyHit ? 429 : 402,
+  } else {
+    const dRes = await env.DB.prepare(
+      `UPDATE promo_device_usage
+       SET used_pages = used_pages + 1,
+           last_day_bucket = ?,
+           day_count = CASE WHEN last_day_bucket = ? THEN day_count + 1 ELSE 1 END,
+           last_minute_bucket = ?,
+           minute_count = CASE WHEN last_minute_bucket = ? THEN minute_count + 1 ELSE 1 END,
+           last_used_at = ?
+       WHERE device_id = ?
+         AND used_pages < ?
+         AND (last_day_bucket != ? OR day_count < ?)`,
     )
+      .bind(dayBucket, dayBucket, minuteBucket, minuteBucket, nowIso, deviceId, deviceLimit, dayBucket, cfg.dailyLimit)
+      .run()
+
+    if (!dRes?.meta?.changes) {
+      // 单设备累计或今日已超限，立刻退还刚预扣的全站 1 页
+      await env.DB.prepare(
+        'UPDATE promo_global_quota SET used_pages = CASE WHEN used_pages > 0 THEN used_pages - 1 ELSE 0 END, updated_at = ? WHERE id = 1',
+      )
+        .bind(nowIso)
+        .run()
+      const quota = await readPromoQuotaSnapshot(env, deviceId, licenseToken)
+      const isDailyHit = quota.device_remaining > 0 && quota.daily_remaining <= 0
+      return jsonResp(
+        {
+          error: isDailyHit
+            ? `本设备今日免费识别已达上限（${cfg.dailyLimit} 页/天），明日 0 点自动恢复（本机累计仍剩 ${quota.device_remaining} 页）；如需立刻继续，可前往「家长与 API」填写您自己的 API。`
+            : activated
+              ? `本设备已用完推广期累计赠送的 ${cfg.activatedLimit} 页免费识卷额度！请前往「家长与 API」填写您自己的 API（2 分钟配好）继续无限使用。`
+              : `未激活体验版已用完累计赠送的 ${cfg.freeLimit} 页免配置识卷额度！激活内测版可提升至累计 ${cfg.activatedLimit} 页，或直接填写您自己的 API 无限使用。`,
+          code: isDailyHit ? 'DAILY_QUOTA_EXCEEDED' : 'DEVICE_QUOTA_EXCEEDED',
+          quota,
+        },
+        isDailyHit ? 429 : 402,
+      )
+    }
   }
 
   // 4. 转发至作者隐藏在 Cloudflare Secrets 中的 Qwen4 视觉服务（上游失败自动退还额度！）
@@ -739,7 +776,7 @@ async function handleVisionAnalyze(request, env) {
   }
 
   if (!upstreamData) {
-    await refundPromoQuota(env, deviceId, nowIso, dayBucket)
+    await refundPromoQuota(env, deviceId, nowIso, dayBucket, promoUnlimited)
     return jsonResp({ error: lastErrMsg, code: 'UPSTREAM_ERROR' }, lastStatus)
   }
 
@@ -750,7 +787,7 @@ async function handleVisionAnalyze(request, env) {
   const finishReason = String(ch0.finish_reason || '')
 
   if (!content.trim() && !reasoning.trim()) {
-    await refundPromoQuota(env, deviceId, nowIso, dayBucket)
+    await refundPromoQuota(env, deviceId, nowIso, dayBucket, promoUnlimited)
     return jsonResp(
       { error: '官方体验模型返回空内容（本次未扣减您的额度），请重试或拆成半页重拍。', code: 'UPSTREAM_EMPTY' },
       502,

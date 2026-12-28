@@ -362,7 +362,7 @@ def _build_exam_prompt(
    - stem_txt 必须完整、准确抄录本题的**印刷题干原文**（去掉学生手写答案、草稿和红笔批改；有图题保留“如图…”即可）。
    - has_figure：若本题包含必须看图才能做题的{fig_desc}填 true；纯文字概念/计算题填 false。
 {fmt_rule}
-6. **先推演后填答案（极重要！）**：必须按 JSON 顺序先在 `steps` 中写出严谨推导与检验（验正负双解、分式增根、判别式 Δ≥0、定义域等），再严格抄录 `steps` 最终验算无误的结论填入 `correct_ans`，严禁先猜答案导致上下矛盾！
+6. **先推演后填答案（极重要！）**：必须按 JSON 顺序先在 `steps` 中写出严谨推导与检验（验正负双解、分式增根、判别式 Δ≥0、定义域等），再严格抄录 `steps` 最终验算无误的结论填入 `correct_ans`（`correct_ans` 为必填非空字段，严禁留空！），避免上下矛盾！
 7. 文字精炼直击要害：wrong_txt / why_txt / fix_txt 各用 1~2 句说透，steps 控制在 3~5 步以内。
 
 请直接输出一个严格合法的 JSON 对象（不要输出多余解释），格式如下：
@@ -389,7 +389,7 @@ def _build_exam_prompt(
    - stem_txt 必须完整抄录本题的**印刷题干原文**（去掉学生手写答案、草稿和红笔批改，以便生成零红叉 A4 空白重做卷；有图题保留“如图…”即可）。
    - has_figure：若本题包含必须看图才能做题的{fig_desc}填 true；纯文字概念/计算题填 false。
 {fmt_rule}
-6. **先推演后填答案（极重要！）**：必须按 JSON 顺序先在 `steps` 中写出严谨推导与检验（验正负双解、分式增根、判别式 Δ≥0、定义域等），再严格抄录 `steps` 最终验算无误的结论填入 `correct_ans`，严禁先猜答案导致上下矛盾！
+6. **先推演后填答案（极重要！）**：必须按 JSON 顺序先在 `steps` 中写出严谨推导与检验（验正负双解、分式增根、判别式 Δ≥0、定义域等），再严格抄录 `steps` 最终验算无误的结论填入 `correct_ans`（`correct_ans` 为必填非空字段，严禁留空！），避免上下矛盾！
 7. 文字务必精炼：每题 wrong_txt / why_txt / fix_txt 各用 1~2 句说透，steps 控制在 3~5 步以内，避免冗长。
 8. 若某题批改痕迹模糊不确定是否做错，confidence 填 0.6~0.78。
 
@@ -430,6 +430,17 @@ def _reconcile_answer_with_steps(item: Dict[str, Any]) -> None:
         m2 = _STEP_CHOICE_RE.search(tail)
         if m2:
             concl = m2.group(1).upper()
+
+    if not concl and not cur_ans:
+        # 当模型漏填 correct_ans 时，尝试从最后一步末尾的“得/为/=”兜底提取答案，避免界面显示“待补充”
+        last_line = steps[-1]
+        m_fb = re.search(r"(?:绝对值之和为|之和为|值为|解为|结果为|得|等于)\s*([^\n。；;，,]{1,42})[。；;]?$", last_line)
+        if m_fb:
+            cand = m_fb.group(1).strip().strip("。；;，, ")
+            if "=" in cand:
+                cand = cand.split("=")[-1].strip()
+            if cand and len(cand) <= 40:
+                concl = cand
 
     if not concl or len(concl) > 60:
         return

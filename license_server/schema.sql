@@ -7,6 +7,7 @@ CREATE TABLE IF NOT EXISTS licenses (
   max_devices INTEGER NOT NULL DEFAULT 2,
   status TEXT NOT NULL DEFAULT 'active', -- 'active' | 'revoked'
   tier TEXT NOT NULL DEFAULT 'grade_full',
+  promo_unlimited INTEGER NOT NULL DEFAULT 0, -- 1 = 种子内测无限免配置识卷（不限累计50页/每日20页/全站池上限）
   note TEXT DEFAULT '',
   created_at TEXT NOT NULL
 );
