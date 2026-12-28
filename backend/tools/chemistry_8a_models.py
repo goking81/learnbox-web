@@ -10,10 +10,11 @@ from __future__ import annotations
 
 import json
 from typing import Any, Dict, List
+from math_missing_svgs import CHEM_C11_BOTTLE_SVG
 
 
-def _ex(num: str, stem: str, sol: Dict[str, Any]):
-    return {"num": num, "stem": stem}, sol
+def _ex(num: str, stem: str, sol: Dict[str, Any], svg: str = ""):
+    return {"num": num, "stem": stem, "svg": svg}, sol
 
 
 def _mk_model(
@@ -37,7 +38,10 @@ def _mk_model(
     solutions = {}
     for idx, (ex_obj, sol_obj) in enumerate(items, 1):
         qid = f"{code}_E{idx}"
-        examples.append({"qid": qid, "exam": f"上海新八上化学 · {name} 典例 {idx}", "section": ex_obj["num"], "stem": ex_obj["stem"]})
+        ex_item = {"qid": qid, "exam": f"上海新八上化学 · {name} 典例 {idx}", "section": ex_obj["num"], "stem": ex_obj["stem"]}
+        if ex_obj.get("svg"):
+            ex_item["svg"] = ex_obj["svg"]
+        examples.append(ex_item)
         solutions[qid] = sol_obj
     viz = {
         "mode": "chemistry_lab",
@@ -617,6 +621,7 @@ CHEMISTRY_8A_MODELS: List[Dict[str, Any]] = [
                         "③ 检验或洗气必须让气体穿过液面充分接触试剂，故从长管 a 进气、短管 b 排出。",
                     ],
                 },
+                svg=CHEM_C11_BOTTLE_SVG,
             ),
             _ex(
                 "典例 2",

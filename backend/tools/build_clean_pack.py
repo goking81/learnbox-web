@@ -35,6 +35,7 @@ from model_examples_51 import (
 from extra_kps_questions import EXTRA_KPS_QUESTIONS
 from kp_bank_105 import EXTRA_BANK_105, OVERRIDE_QIDS
 from kp_bank_highfreq_plus import EXTRA_HIGHFREQ_31
+from math_missing_svgs import MATH_MISSING_SVGS
 from math_fmt import normalize_math_syntax
 
 SRC_DB = ROOT_DIR / "data" / "learnbox.db"
@@ -307,11 +308,13 @@ def build_pack(version: str = "1.5.0", skip_site_manifest: bool = False) -> None
                 ),
             )
 
-        # 3. 写入全部 44 道覆盖 35/35 考点的 SymPy 验算五步剥洋葱重构母题（0 空白考点！）
+        # 3. 写入全部覆盖 35/35 考点的五步剥洋葱重构母题（0 空白考点 + 0 缺图！）
         covered_kps = set()
         for q in all_questions:
             covered_kps.add(q["kp"])
-            svg_txt = q.get("svg_code", "")
+            svg_txt = q.get("svg_code", "") or MATH_MISSING_SVGS.get(q["qid"], "")
+            if any(k in q["stem_txt"] for k in ("如图", "如图所示", "图所示", "下图", "右图", "图中")):
+                assert "<svg" in svg_txt and "</svg>" in svg_txt, f"配图防漏断言失败：母题 {q['qid']} 题干含图但缺少 SVG！"
             assert "√" not in svg_txt, f"质量断言失败：母题 {q['qid']} SVG 含裸根号！"
             audit_q = " ".join([q["stem_txt"], q["analysis_txt"], q["answer_txt"]])
             for banned in ("反比例", "正比例", "坐标系", "象限", "双曲线", "函数", "解析式", "相似"):
