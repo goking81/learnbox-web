@@ -279,7 +279,22 @@ async function markCheck(m, q, val) {
   // 本地同步状态
   m.done_count = m.checks.filter((c) => c.my_result).length
   m.ok_count = m.checks.filter((c) => c.my_result === 'ok').length
-  m.status = m.checks.length && m.ok_count === m.checks.length ? 'pass' : m.done_count > 0 ? 'doing' : 'new'
+  m.status = m.manual_pass || (m.checks.length && m.ok_count === m.checks.length) ? 'pass' : m.done_count > 0 ? 'doing' : 'new'
+  emit('changed')
+}
+
+async function toggleManualPass(m) {
+  if (!m) return
+  const nextManual = !m.manual_pass
+  await api.saveAttempt({
+    student_id: props.studentId,
+    target_type: 'mistake_manual_pass',
+    target_id: m.id,
+    mistake_id: m.id,
+    result: nextManual ? 'ok' : '',
+  })
+  m.manual_pass = nextManual
+  m.status = nextManual || (m.checks.length && m.ok_count === m.checks.length) ? 'pass' : m.done_count > 0 ? 'doing' : 'new'
   emit('changed')
 }
 
@@ -314,14 +329,18 @@ function badgeClass(s) {
   return 'bg-[#f4f6f4] text-[#607268] border-[#dfe6e1]'
 }
 function badgeText(m) {
-  if (m.status === 'pass') return '已通关'
+  if (m.status === 'pass') return m.manual_pass ? '已通关·手动' : '已通关'
   if (m.status === 'doing') return `检验中 ${m.done_count}/${m.checks.length}`
   return '待检验'
 }
 function badgeHint(m) {
-  if (m.status === 'pass') return '同考法检验题已全部做对，本题已通关'
-  if (m.status === 'doing') return '已完成部分同考法检验题，全部做对后自动通关'
-  return '尚未完成下方同考法检验题；全部点「做对了」即自动通关'
+  if (m.status === 'pass') {
+    return m.manual_pass
+      ? '已由家长/孩子手动确认过关（可随时点击撤销）'
+      : '同考法检验题已全部做对，本题已通关'
+  }
+  if (m.status === 'doing') return '已完成部分同考法检验题，全部做对后自动通关，也可手动确认过关'
+  return '可完成下方同考法检验题自动通关，或直接点击「✓ 手动确认过关」'
 }
 
 watch(() => [props.initialKp, props.initialMistakeId], ([kp, mid]) => {
@@ -647,6 +666,20 @@ defineExpose({ reload: load })
               ✏️ 编辑
             </button>
             <button
+              @click="toggleManualPass(current)"
+              class="text-xs px-2.5 py-1 rounded-lg border font-semibold cursor-pointer transition"
+              :class="
+                current.manual_pass
+                  ? 'bg-emerald-600 text-white border-emerald-600 hover:opacity-90'
+                  : current.status === 'pass'
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                    : 'bg-emerald-50 text-[#1f6f54] border-[#8fd1b5] hover:bg-[#1f6f54] hover:text-white'
+              "
+              :title="current.manual_pass ? '点击撤销手动过关状态' : '即使不做后面的同考法练习题，也可直接确认本题已掌握过关'"
+            >
+              {{ current.manual_pass ? '✓ 已手动过关（撤销）' : '✓ 确认过关' }}
+            </button>
+            <button
               @click="deleteCurrentMistake"
               :disabled="deleting"
               class="text-xs px-2.5 py-1 rounded-lg border border-[#dfe6e1] bg-[#f9faf9] hover:border-red-400 hover:text-red-600 font-semibold cursor-pointer transition disabled:opacity-40"
@@ -751,7 +784,21 @@ defineExpose({ reload: load })
             <span class="text-xs px-2.5 py-0.5 rounded-full bg-[#e8f3ee] text-[#1f6f54]">
               已做 {{ current.done_count }}/{{ current.checks.length }} · 对 {{ current.ok_count }}
             </span>
-            <span class="text-xs text-[#607268]">考法：{{ current.kaofa }}（全部点「做对了」即从待检验自动通关）</span>
+            <span class="text-xs text-[#607268]">
+              考法：{{ current.kaofa }}（{{ current.checks.length ? '全部点「做对了」自动通关，或直接手动确认过关' : '本题暂未匹配到同考法真题，讲透重做后可直接点右侧按钮手动过关' }}）
+            </span>
+            <button
+              type="button"
+              @click="toggleManualPass(current)"
+              class="ml-auto text-xs px-3 py-1.5 rounded-lg border font-bold cursor-pointer transition shrink-0"
+              :class="
+                current.manual_pass
+                  ? 'bg-emerald-600 text-white border-emerald-600 hover:opacity-90'
+                  : 'bg-[#eef6f2] text-[#1f6f54] border-[#1f6f54] hover:bg-[#1f6f54] hover:text-white'
+              "
+            >
+              {{ current.manual_pass ? '✓ 已手动确认过关 · 点击撤销' : '✓ 免做题 · 直接手动确认过关' }}
+            </button>
           </div>
 
           <div class="space-y-3">

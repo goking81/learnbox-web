@@ -519,9 +519,101 @@ function closeDrawer() {
   drawerItem.value = null
 }
 
+function inferSlotType(item) {
+  if (!item) return ''
+  const name = String(item.name || '')
+  if (!isPhysics.value && !isChemistry.value && !isEnglish.value && !isChinese.value) {
+    const n = Number(item.num || 0)
+    if (n >= 1 && n <= 10) return '选择'
+    if (n >= 11 && n <= 20) return '填空'
+    if (n >= 21 && n <= 26) {
+      if (name.includes('计算') || name.includes('解方程')) return '计算'
+      return '解答'
+    }
+  }
+  if (name.includes('选择')) return '选择'
+  if (name.includes('填空')) return '填空'
+  if (name.includes('计算')) return '计算'
+  if (name.includes('作图') || name.includes('实验')) return '实验'
+  if (name.includes('默写')) return '默写'
+  if (name.includes('作文') || name.includes('写作')) return '作文'
+  if (name.includes('阅读') || name.includes('文言') || name.includes('语篇')) return '阅读'
+  return '解答'
+}
+
+function inferMistakeType(qno) {
+  const s = String(qno || '')
+  if (s.includes('选择') || s.includes('单选')) return '选择'
+  if (s.includes('填空')) return '填空'
+  if (s.includes('计算')) return '计算'
+  if (s.includes('证明') || s.includes('解答') || s.includes('几何') || s.includes('综合') || s.includes('应用') || s.includes('压轴')) return '解答'
+  if (s.includes('作图') || s.includes('实验')) return '实验'
+  if (s.includes('默写')) return '默写'
+  if (s.includes('作文') || s.includes('写作')) return '作文'
+  if (s.includes('阅读') || s.includes('文言')) return '阅读'
+  // 无括号标注时，数学按常见上海期末题号段兜底推断
+  if (!isPhysics.value && !isChemistry.value && !isEnglish.value && !isChinese.value) {
+    const m = s.match(/(\d+)/)
+    if (m) {
+      const n = parseInt(m[1], 10)
+      if (n >= 1 && n <= 6) return '选择'
+      if (n >= 7 && n <= 18) return '填空'
+      if (n >= 19 && n <= 20) return '计算'
+      if (n >= 21) return '解答'
+    }
+  }
+  return ''
+}
+
+function typeDistance(slotType, misType) {
+  if (!slotType || !misType) return 2
+  if (slotType === misType) return 0
+  // 同属主观大题（计算 ↔ 解答）或同属客观小题（选择 ↔ 填空）优先于跨大类
+  if ((slotType === '计算' && misType === '解答') || (slotType === '解答' && misType === '计算')) return 1
+  if ((slotType === '选择' && misType === '填空') || (slotType === '填空' && misType === '选择')) return 1
+  return 2
+}
+
+const drawerSlotType = computed(() => inferSlotType(drawerItem.value))
+
 const drawerAgg = computed(() => {
   if (!drawerItem.value) return null
-  return aggregateForKps(drawerItem.value.kps)
+  const agg = aggregateForKps(drawerItem.value.kps)
+  const kps = drawerItem.value.kps || []
+  const primaryKp = kps[0] || ''
+  const sType = drawerSlotType.value
+
+  // 严格按两级优先级排序：
+  // 1) 第一优先级：知识点匹配度（精确命中主考点 kps[0] > 次考点 kps[1..]）
+  // 2) 第二优先级：题型匹配度（同题型 > 相近题型 > 跨大类题型）
+  // 3) 第三优先级：待通关优先于已通关，同级按录入日期倒序
+  const ranked = agg.mistakes
+    .map((m) => {
+      const kpTier = m.kp === primaryKp ? 0 : 1
+      const mType = inferMistakeType(m.qno)
+      const tTier = typeDistance(sType, mType)
+      return {
+        ...m,
+        _kpTier: kpTier,
+        _mType: mType,
+        _typeTier: tTier,
+        _exactType: tTier === 0,
+      }
+    })
+    .sort((a, b) => {
+      if (a._kpTier !== b._kpTier) return a._kpTier - b._kpTier
+      if (a._typeTier !== b._typeTier) return a._typeTier - b._typeTier
+      const pa = a.status === 'pass' ? 1 : 0
+      const pb = b.status === 'pass' ? 1 : 0
+      if (pa !== pb) return pa - pb
+      return String(b.created_at || '').localeCompare(String(a.created_at || ''))
+    })
+
+  return {
+    ...agg,
+    mistakes: ranked,
+    exactTypeCount: ranked.filter((x) => x._kpTier === 0 && x._exactType).length,
+  }
 })
 
 function splitLines(txt) {
@@ -978,7 +1070,7 @@ onBeforeUnmount(() => {
           <div class="flex items-start justify-between gap-3 border-b border-dashed border-[#8c7f68]/50 pb-3">
             <div>
               <div class="text-xs font-bold text-[#1b6e42] xray-kai">
-                期末真卷第 {{ drawerItem.num }} 题 · 关联考点 {{ drawerItem.kps.join(' / ') }}
+                期末真卷第 {{ drawerItem.num }} 题<span v-if="drawerSlotType">（{{ drawerSlotType }}题）</span> · 关联考点 {{ drawerItem.kps.join(' / ') }}
               </div>
               <h3 class="xray-hand text-[25px] leading-tight text-[#23201c] m-0 mt-0.5 math-rich" v-html="renderMathHtml(drawerItem.name)"></h3>
             </div>
@@ -1009,20 +1101,36 @@ onBeforeUnmount(() => {
               {{ hasAnyMistake ? '太棒了！目前上传的试卷里，孩子在这个考点还没有错题。' : '还没有上传错题，传卷后这里会自动汇集该考点的历次错题。' }}
             </div>
             <div v-else class="space-y-2 max-h-72 overflow-y-auto pr-1">
+              <div v-if="drawerSlotType && drawerAgg.mistakes.length > 1" class="text-[11px] text-[#5c564c] px-0.5">
+                已按「① 知识点优先匹配 → ② {{ drawerSlotType }}题型优先」排序<span v-if="drawerAgg.exactTypeCount > 0" class="text-[#1b6e42] font-semibold">（命中 {{ drawerAgg.exactTypeCount }} 道同题型）</span>
+              </div>
               <div
                 v-for="m in drawerAgg.mistakes"
                 :key="m.id"
-                class="p-2.5 rounded-xl bg-white border border-[#e5dfd2] space-y-1.5 text-xs"
+                class="p-2.5 rounded-xl bg-white border space-y-1.5 text-xs"
+                :class="m._kpTier === 0 && m._exactType ? 'border-[#8fd1b5] bg-[#f8fdf9]' : 'border-[#e5dfd2]'"
               >
                 <div class="flex flex-wrap items-center gap-1.5">
                   <span class="px-1.5 py-0.5 rounded bg-[#1f6f54] text-white font-mono text-[10px] font-bold">{{ m.id }}</span>
                   <b class="text-[#17261f]">{{ m.qno }}</b>
+                  <span
+                    v-if="m._kpTier === 0 && m._exactType"
+                    class="text-[10px] px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-800 font-bold"
+                  >
+                    🎯 同考点·同题型
+                  </span>
+                  <span
+                    v-else-if="m._mType"
+                    class="text-[10px] px-1.5 py-0.5 rounded-md bg-[#f4f6f4] text-[#5c6660] font-semibold"
+                  >
+                    同考点·{{ m._mType }}题
+                  </span>
                   <span class="text-[11px] text-[#7a7265]">{{ m.created_at }}</span>
                   <span
                     class="ml-auto text-[10px] px-1.5 py-0.5 rounded-full font-bold"
                     :class="m.status === 'pass' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'"
                   >
-                    {{ m.status === 'pass' ? '✓ 已通关' : `待通关 ${m.ok_count}/${m.total_checks || 3}` }}
+                    {{ m.status === 'pass' ? (m.manual_pass ? '✓ 已手动过关' : '✓ 已通关') : `待通关 ${m.ok_count}/${m.total_checks || 0}` }}
                   </span>
                 </div>
                 <div v-if="m.wrong_txt" class="text-[#5c564c] leading-relaxed math-rich" v-html="renderMathHtml(m.wrong_txt)"></div>

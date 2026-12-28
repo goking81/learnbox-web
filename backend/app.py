@@ -257,6 +257,92 @@ def health_check():
     }
 
 
+def _sanitize_kp_code(
+    conn,
+    curriculum_key: str,
+    subject: str,
+    raw_kp: str,
+    kaofa: str = "",
+    stem_txt: str = "",
+    wrong_txt: str = "",
+) -> str:
+    """校验并自动纠偏 AI 识别的考点编号，杜绝 2.1 / 2.2 / 27.3 等非法章节号导致同考法 0 题与热力图漏红圈。"""
+    sub = _norm_subject(subject)
+    rows = conn.execute(
+        "SELECT kp, name, one_liner FROM knowledge_points WHERE curriculum_key=? AND subject=? ORDER BY sort_order",
+        (curriculum_key, sub),
+    ).fetchall()
+    if not rows:
+        return str(raw_kp or "").strip()
+    valid_map = {r["kp"]: r for r in rows}
+    rk = str(raw_kp or "").strip()
+    if rk in valid_map:
+        return rk
+    # 1) 剥离 AI 偶尔附带的中文说明（如 "21.6 韦达定理" -> "21.6"）
+    m_code = re.match(r"^(\d+(?:\.\d+)+)", rk)
+    if m_code and m_code.group(1) in valid_map:
+        return m_code.group(1)
+
+    # 2) 按 kaofa + raw_kp + stem_txt + wrong_txt 做语义关键词精准映射
+    hay = f"{kaofa} {rk} {stem_txt} {wrong_txt}".lower()
+
+    if sub == "数学":
+        # 上海沪教新八上高准确率规则优先（覆盖全部常见 AI 误标场景）
+        math_rules = [
+            ("19.3", ("无理数", "实数分类", "无限不循环", "有理数与无理数")),
+            ("19.2", ("立方根", "三次方根", "开立方")),
+            ("19.1", ("算术平方根", "平方根", "小数点移动规律", "小数点位移")),
+            ("19.5", ("精确度", "有效数字", "近似数", "科学记数法")),
+            ("19.6", ("实数大小比较", "实数估算", "无理数估算")),
+            ("20.4", ("分母有理化", "有理化因式", "比较二次根式大小")),
+            ("20.2", ("最简二次根式",)),
+            ("20.3", ("同类二次根式",)),
+            ("20.7", ("混合运算", "二次根式除法", "二次根式乘法", "含根号系数", "不等式")),
+            ("20.1", ("二次根式的概念", "二次根式的化简", "含字母二次根式", "二次根式有意义", "被开方数")),
+            ("21.10", ("实数范围内分解因式", "实数范围内因式分解", "实数范围因式分解")),
+            ("21.6", ("韦达定理", "根与系数", "倍根方程", "方根方程", "看错一次项", "看错常数项")),
+            ("21.5", ("判别式", "两个不相等的实数根", "有两个实数根", "没有实数根", "δ")),
+            ("21.3", ("配方法", "二次三项式的配方", "配方")),
+            ("21.4", ("求根公式", "公式法", "直接开平方")),
+            ("21.2", ("因式分解法", "十字相乘", "提公因式法解")),
+            ("21.1", ("一元二次方程的定义", "二次项系数不为0", "方程根的定义")),
+            ("21.8", ("应用题", "工程问题", "增长率", "面积问题", "利润问题", "分式方程应用")),
+            ("22.1", ("斜边中线", "斜边上的中线", "30°", "含30度")),
+            ("22.5", ("角平分线", "内心", "到两边距离相等")),
+            ("22.6", ("直角三角形全等", "hl")),
+            ("22.7", ("垂直平分线", "中垂线")),
+            ("22.9", ("轨迹", "将军饮马", "最短路径", "旋转", "尺规作图")),
+            ("22.8", ("等腰三角形", "等边三角形", "三线合一")),
+            ("22.3", ("勾股定理", "赵爽弦图", "折叠", "翻折", "剪拼", "面积守恒", "直角三角形")),
+        ]
+        for target_kp, kws in math_rules:
+            if target_kp in valid_map and any(kw in hay for kw in kws):
+                return target_kp
+
+    # 3) 通用多学科兜底：按合法考点名称 + 一句话速记的 2-gram 词重合度打分
+    best_kp = rows[0]["kp"]
+    best_score = -1
+    for r in rows:
+        name = str(r["name"] or "").lower()
+        liner = str(r["one_liner"] or "").lower()
+        score = 0
+        # 拆出中文词片段与英文词
+        for tok in re.findall(r"[\u4e00-\u9fff]{2,}|[a-z0-9_]{2,}", name):
+            if tok in hay:
+                score += 6
+            else:
+                for j in range(len(tok) - 1):
+                    if tok[j : j + 2] in hay:
+                        score += 2
+        for tok in re.findall(r"[\u4e00-\u9fff]{2,}", liner):
+            if tok in hay:
+                score += 1
+        if score > best_score:
+            best_score = score
+            best_kp = r["kp"]
+    return best_kp
+
+
 def _norm_subject(subject: Optional[str] = None) -> str:
     s = str(subject or "数学").strip()
     if "语文" in s:
@@ -569,11 +655,14 @@ def get_bootstrap(student_id: Optional[int] = None, subject: str = "数学"):
         ).fetchall()
 
         check_map: Dict[Tuple[str, str], str] = {}
+        manual_pass_set = set()
         kp_read = set()
         q_done: Dict[str, str] = {}
         for a in att_rows:
             if a["target_type"] == "mistake_check":
                 check_map[(a["mistake_id"], a["target_id"])] = a["result"]
+            elif a["target_type"] == "mistake_manual_pass" and a["result"] == "ok":
+                manual_pass_set.add(a["mistake_id"] or a["target_id"])
             elif a["target_type"] == "kp_read" and a["target_id"] in kp_set:
                 kp_read.add(a["target_id"])
             elif a["target_type"] == "question" and a["target_id"] in sub_qids:
@@ -585,7 +674,7 @@ def get_bootstrap(student_id: Optional[int] = None, subject: str = "数学"):
         for mr in mis_rows:
             sm = json.loads(mr["same_method_json"] or "[]")
             oks = sum(1 for qid in sm if check_map.get((mr["id"], qid)) == "ok")
-            if sm and oks == len(sm):
+            if (mr["id"] in manual_pass_set) or (sm and oks == len(sm)):
                 passed_mis += 1
             else:
                 pending_mis += 1
@@ -683,16 +772,17 @@ def list_knowledge(curriculum_key: str = "sh-hujiao-8a", student_id: int = 1, su
             (student_id, sub),
         ).fetchall()
         att_rows = conn.execute(
-            "SELECT mistake_id, target_id, result FROM attempts WHERE student_id=? AND target_type='mistake_check'",
+            "SELECT target_type, mistake_id, target_id, result FROM attempts WHERE student_id=? AND target_type IN ('mistake_check', 'mistake_manual_pass')",
             (student_id,),
         ).fetchall()
-        chk_map = {(a["mistake_id"], a["target_id"]): a["result"] for a in att_rows}
+        chk_map = {(a["mistake_id"], a["target_id"]): a["result"] for a in att_rows if a["target_type"] == "mistake_check"}
+        manual_pass_set = {(a["mistake_id"] or a["target_id"]) for a in att_rows if a["target_type"] == "mistake_manual_pass" and a["result"] == "ok"}
         kp_mis_total: Dict[str, int] = {}
         kp_mis_pending: Dict[str, int] = {}
         for mr in m_rows:
             sm = json.loads(mr["same_method_json"] or "[]")
             oks = sum(1 for qid in sm if chk_map.get((mr["id"], qid)) == "ok")
-            passed = bool(sm) and oks >= len(sm)
+            passed = (mr["id"] in manual_pass_set) or (bool(sm) and oks >= len(sm))
             kp_mis_total[mr["kp"]] = kp_mis_total.get(mr["kp"], 0) + 1
             if not passed:
                 kp_mis_pending[mr["kp"]] = kp_mis_pending.get(mr["kp"], 0) + 1
@@ -764,15 +854,16 @@ def get_knowledge_detail(kp: str, curriculum_key: str = "sh-hujiao-8a", student_
             (student_id, sub, kp),
         ).fetchall()
         att_rows = conn.execute(
-            "SELECT mistake_id, target_id, result FROM attempts WHERE student_id=? AND target_type='mistake_check'",
+            "SELECT target_type, mistake_id, target_id, result FROM attempts WHERE student_id=? AND target_type IN ('mistake_check', 'mistake_manual_pass')",
             (student_id,),
         ).fetchall()
-        chk_map = {(a["mistake_id"], a["target_id"]): a["result"] for a in att_rows}
+        chk_map = {(a["mistake_id"], a["target_id"]): a["result"] for a in att_rows if a["target_type"] == "mistake_check"}
+        manual_pass_set = {(a["mistake_id"] or a["target_id"]) for a in att_rows if a["target_type"] == "mistake_manual_pass" and a["result"] == "ok"}
         m_pending = 0
         for mr in m_rows:
             sm = json.loads(mr["same_method_json"] or "[]")
             oks = sum(1 for qid in sm if chk_map.get((mr["id"], qid)) == "ok")
-            if not (sm and oks >= len(sm)):
+            if not ((mr["id"] in manual_pass_set) or (sm and oks >= len(sm))):
                 m_pending += 1
         d["locked"] = False
         d["is_read"] = is_read
@@ -804,10 +895,11 @@ def get_exam_map(student_id: int = 1, subject: str = "数学"):
             ).fetchall()
         }
         att_rows = conn.execute(
-            "SELECT mistake_id, target_id, result FROM attempts WHERE student_id=? AND target_type='mistake_check'",
+            "SELECT target_type, mistake_id, target_id, result FROM attempts WHERE student_id=? AND target_type IN ('mistake_check', 'mistake_manual_pass')",
             (student_id,),
         ).fetchall()
-        chk_map = {(a["mistake_id"], a["target_id"]): a["result"] for a in att_rows}
+        chk_map = {(a["mistake_id"], a["target_id"]): a["result"] for a in att_rows if a["target_type"] == "mistake_check"}
+        manual_pass_set = {(a["mistake_id"] or a["target_id"]) for a in att_rows if a["target_type"] == "mistake_manual_pass" and a["result"] == "ok"}
 
         mis_rows = conn.execute(
             """SELECT id, exam_id, qno, kp, kaofa, img_url, stem_txt,
@@ -826,7 +918,8 @@ def get_exam_map(student_id: int = 1, subject: str = "数学"):
             sm = json.loads(r["same_method_json"] or "[]")
             done_cnt = sum(1 for qid in sm if chk_map.get((r["id"], qid)))
             ok_cnt = sum(1 for qid in sm if chk_map.get((r["id"], qid)) == "ok")
-            st = "pass" if (sm and ok_cnt >= len(sm)) else ("doing" if done_cnt > 0 else "new")
+            is_manual = r["id"] in manual_pass_set
+            st = "pass" if (is_manual or (sm and ok_cnt >= len(sm))) else ("doing" if done_cnt > 0 else "new")
             if st == "pass":
                 passed_mistakes += 1
             else:
@@ -845,6 +938,7 @@ def get_exam_map(student_id: int = 1, subject: str = "数学"):
                 "why_txt": r["why_txt"] or "",
                 "created_at": r["created_at"] or "",
                 "status": st,
+                "manual_pass": is_manual,
                 "done_count": done_cnt,
                 "ok_count": ok_cnt,
                 "total_checks": len(sm),
@@ -1548,10 +1642,11 @@ def list_mistakes(student_id: int = 1, subject: str = "数学"):
                 _heal_legacy_mistake_from_db(conn, m, pack_key)
 
         att_rows = conn.execute(
-            "SELECT mistake_id, target_id, result FROM attempts WHERE student_id=? AND target_type='mistake_check'",
+            "SELECT target_type, mistake_id, target_id, result FROM attempts WHERE student_id=? AND target_type IN ('mistake_check', 'mistake_manual_pass')",
             (student_id,),
         ).fetchall()
-        marks = {(r["mistake_id"], r["target_id"]): r["result"] for r in att_rows}
+        marks = {(r["mistake_id"], r["target_id"]): r["result"] for r in att_rows if r["target_type"] == "mistake_check"}
+        manual_pass_set = {(r["mistake_id"] or r["target_id"]) for r in att_rows if r["target_type"] == "mistake_manual_pass" and r["result"] == "ok"}
 
         kp_names = {
             r["kp"]: r["name"]
@@ -1635,7 +1730,9 @@ def list_mistakes(student_id: int = 1, subject: str = "数学"):
                     if res == "ok":
                         ok_cnt += 1
                 checks.append({**q_obj, "my_result": res})
-            status = "pass" if (checks and ok_cnt == len(checks)) else ("doing" if done_cnt > 0 else "new")
+            is_manual_pass = m["id"] in manual_pass_set
+            status = "pass" if (is_manual_pass or (checks and ok_cnt == len(checks))) else ("doing" if done_cnt > 0 else "new")
+            m["manual_pass"] = is_manual_pass
             m["kp_name"] = kp_names.get(m["kp"], "")
             m["kaofa_kw"] = json.loads(m.pop("kaofa_kw_json") or "[]")
             m["steps"] = json.loads(m.pop("steps_json") or "[]")
@@ -2061,7 +2158,7 @@ def delete_mistake(mistake_id: str):
         if not row:
             raise HTTPException(404, "错题卡不存在")
         exam_id = row["exam_id"]
-        conn.execute("DELETE FROM attempts WHERE target_type='mistake_check' AND mistake_id=?", (mistake_id,))
+        conn.execute("DELETE FROM attempts WHERE target_type IN ('mistake_check', 'mistake_manual_pass') AND mistake_id=?", (mistake_id,))
         conn.execute("DELETE FROM mistakes WHERE id=?", (mistake_id,))
         rem = conn.execute("SELECT COUNT(*) AS cnt FROM mistakes WHERE exam_id=?", (exam_id,)).fetchone()["cnt"]
         if rem == 0:
@@ -2444,6 +2541,16 @@ async def analyze_upload(upload_id: str, page: Optional[int] = Query(None, ge=1)
         raise HTTPException(400, f"AI 识别失败：{err_summary}")
 
     with db_session() as conn:
+        for it in merged_items:
+            it["kp"] = _sanitize_kp_code(
+                conn,
+                stu["curriculum_key"],
+                sub,
+                it.get("kp", ""),
+                kaofa=it.get("kaofa", ""),
+                stem_txt=it.get("stem_txt", ""),
+                wrong_txt=it.get("wrong_txt", ""),
+            )
         conn.execute(
             "UPDATE uploads SET exam_title=?, detected_json=?, status='analyzed', error_msg=? WHERE id=?",
             (rec_title or default_ex_title, json.dumps(merged_items, ensure_ascii=False), err_summary, upload_id),
@@ -2517,6 +2624,16 @@ def confirm_upload(upload_id: str, body: ConfirmUploadIn):
             ).fetchall()
         }
         for idx, it in enumerate(body.items):
+            clean_kp = _sanitize_kp_code(
+                conn,
+                stu["curriculum_key"] or "sh-hujiao-8a",
+                sub,
+                it.kp,
+                kaofa=it.kaofa,
+                stem_txt=it.stem_txt,
+                wrong_txt=it.wrong_txt,
+            )
+            it.kp = clean_kp
             dedup_key = (_qno_sort_key(it.qno or ""), str(it.kp or "").strip())
             if dedup_key[0][0] < 99999 and dedup_key in existing_in_exam:
                 skipped_duplicates += 1
@@ -2773,18 +2890,22 @@ def _build_daily_items(
         (student_id, sub),
     ).fetchall()
     att_rows = conn.execute(
-        "SELECT mistake_id, target_id, result FROM attempts WHERE student_id=? AND target_type='mistake_check'",
+        "SELECT target_type, mistake_id, target_id, result FROM attempts WHERE student_id=? AND target_type IN ('mistake_check', 'mistake_manual_pass')",
         (student_id,),
     ).fetchall()
     att_map: Dict[str, Dict[str, str]] = {}
+    manual_pass_set = set()
     for r in att_rows:
-        att_map.setdefault(r["mistake_id"], {})[r["target_id"]] = r["result"]
+        if r["target_type"] == "mistake_manual_pass" and r["result"] == "ok":
+            manual_pass_set.add(r["mistake_id"] or r["target_id"])
+        elif r["target_type"] == "mistake_check":
+            att_map.setdefault(r["mistake_id"], {})[r["target_id"]] = r["result"]
 
     pending_mistakes = []
     for m in m_rows:
         sm = json.loads(m["same_method_json"] or "[]")
         done_ok = sum(1 for qid in sm if att_map.get(m["id"], {}).get(qid) == "ok")
-        passed = bool(sm) and done_ok >= len(sm)
+        passed = (m["id"] in manual_pass_set) or (bool(sm) and done_ok >= len(sm))
         if not passed:
             pending_mistakes.append((m, done_ok, len(sm)))
 
@@ -3031,12 +3152,16 @@ def get_weekly_report(student_id: int = 1, subject: str = "数学"):
             (student_id, sub),
         ).fetchall()
         mc_rows = conn.execute(
-            "SELECT mistake_id, target_id, result, updated_at FROM attempts WHERE student_id=? AND target_type='mistake_check'",
+            "SELECT target_type, mistake_id, target_id, result, updated_at FROM attempts WHERE student_id=? AND target_type IN ('mistake_check', 'mistake_manual_pass')",
             (student_id,),
         ).fetchall()
         mc_map: Dict[str, Dict[str, Tuple[str, str]]] = {}
+        manual_pass_ts: Dict[str, str] = {}
         for r in mc_rows:
-            mc_map.setdefault(r["mistake_id"], {})[r["target_id"]] = (r["result"], r["updated_at"] or "")
+            if r["target_type"] == "mistake_manual_pass" and r["result"] == "ok":
+                manual_pass_ts[r["mistake_id"] or r["target_id"]] = r["updated_at"] or ""
+            elif r["target_type"] == "mistake_check":
+                mc_map.setdefault(r["mistake_id"], {})[r["target_id"]] = (r["result"], r["updated_at"] or "")
 
         mistakes_total = len(m_rows)
         mistakes_passed_total = 0
@@ -3045,7 +3170,13 @@ def get_weekly_report(student_id: int = 1, subject: str = "数学"):
         for m in m_rows:
             sm = json.loads(m["same_method_json"] or "[]")
             done_info = [mc_map.get(m["id"], {}).get(qid) for qid in sm]
-            if sm and all(x and x[0] == "ok" for x in done_info):
+            if m["id"] in manual_pass_ts:
+                mistakes_passed_total += 1
+                if manual_pass_ts[m["id"]] >= since_dt:
+                    mistakes_passed_week += 1
+                if m["kp"] and m["kp"] not in conquered_kps:
+                    conquered_kps.append(m["kp"])
+            elif sm and all(x and x[0] == "ok" for x in done_info):
                 mistakes_passed_total += 1
                 latest_ts = max(x[1] for x in done_info if x)
                 if latest_ts >= since_dt:
