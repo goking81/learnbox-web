@@ -5,6 +5,7 @@ import { api } from '../api'
 import { renderMathHtml } from '../utils/mathFmt'
 import CropThumb from './CropThumb.vue'
 import CropBoxEditor from './CropBoxEditor.vue'
+import MobileSingleCropper from './MobileSingleCropper.vue'
 
 const props = defineProps({
   open: Boolean,
@@ -17,6 +18,11 @@ const emit = defineEmits(['close', 'done', 'go-settings', 'open-license'])
 
 const MAX_UPLOAD_PAGES = 6
 const MAX_SINGLE_IMAGE_MB = 15
+
+// 拍卷模式：'single' 拍单题（当场拉白框切题即识） | 'full' 拍整页（连拍多页扫全卷）
+const captureMode = ref('full')
+const singleCropper = ref({ open: false, file: null })
+const lastAnalyzeSingle = ref(false)
 
 const step = ref(1) // 1 拍照/选图队列 -> 2 识别与确认 -> 3 完成 -> 4 手机已传至电脑提示
 const examTitle = ref('')
@@ -234,7 +240,52 @@ function removePending(idx) {
 async function onCameraOrFileChange(e) {
   const files = Array.from(e.target.files || [])
   e.target.value = ''
+  if (!files.length) return
+  if (captureMode.value === 'single') {
+    const f = files[0]
+    errMsg.value = ''
+    infoMsg.value = ''
+    if (f.size > MAX_SINGLE_IMAGE_MB * 1024 * 1024) {
+      const mb = (f.size / (1024 * 1024)).toFixed(1)
+      errMsg.value = `照片体积约 ${mb} MB，超过单张 ${MAX_SINGLE_IMAGE_MB} MB 上限，请重新拍摄。`
+      return
+    }
+    singleCropper.value = { open: true, file: f }
+    return
+  }
   await appendPendingFiles(files)
+}
+
+async function onSingleCropConfirm({ file }) {
+  singleCropper.value = { open: false, file: null }
+  if (!file || uploading.value) return
+  errMsg.value = ''
+  infoMsg.value = ''
+  stopPoll()
+  uploading.value = true
+  lastAnalyzeSingle.value = true
+  try {
+    const fd = new FormData()
+    fd.append('files', file)
+    fd.append('student_id', String(props.studentId))
+    fd.append('subject', props.subject || '数学')
+    fd.append('exam_title', examTitle.value || `${props.subject || '数学'}单题错题`)
+    fd.append('exam_date', examDate.value)
+    fd.append('rotations', JSON.stringify([0]))
+    fd.append('auto_orient', 'false')
+
+    uploadData.value = await api.uploadPhotos(fd)
+    step.value = 2
+    if (props.aiConfigured) {
+      await runAnalyze(null, true)
+    } else {
+      errMsg.value = '尚未配置 BYOK AI 接口，您可以先去「家长与 API」填入模型地址，或点下方手动补录。'
+    }
+  } catch (err) {
+    errMsg.value = err.message
+  } finally {
+    uploading.value = false
+  }
 }
 
 async function submitPendingFiles() {
@@ -257,6 +308,7 @@ async function submitPendingFiles() {
     fd.append('rotations', JSON.stringify(rots))
     fd.append('auto_orient', 'true')
 
+    lastAnalyzeSingle.value = false
     uploadData.value = await api.uploadPhotos(fd)
     clearPendingFiles()
 
@@ -423,8 +475,9 @@ function reset() {
   if (props.open) initLanAndPoll()
 }
 
-async function runAnalyze(onlyPage = null) {
+async function runAnalyze(onlyPage = null, forceSingle = null) {
   if (!uploadData.value) return
+  const useSingle = forceSingle !== null ? !!forceSingle : lastAnalyzeSingle.value
   if (onlyPage != null) {
     retryingPage.value = onlyPage
   } else {
@@ -435,7 +488,7 @@ async function runAnalyze(onlyPage = null) {
   errMsg.value = ''
   infoMsg.value = ''
   try {
-    const res = await api.analyzeUpload(uploadData.value.upload_id, onlyPage)
+    const res = await api.analyzeUpload(uploadData.value.upload_id, onlyPage, useSingle)
     if (res.promo_quota) promoQuota.value = res.promo_quota
     if (!examTitle.value && res.exam_title) examTitle.value = res.exam_title
     items.value = (res.items || []).map((it) => ({
@@ -555,10 +608,14 @@ function closeSelf() {
 
 watch(() => props.open, (isOpen) => {
   if (isOpen) {
+    // 手机/平板端打开默认进入「拍单题 · 当场框选即识」，电脑端默认「拍整页」，均可一键切换
+    const preferSingle = typeof window !== 'undefined' && (window.innerWidth <= 1024 || new URLSearchParams(window.location.search).get('snap') === '1')
+    captureMode.value = preferSingle ? 'single' : 'full'
     refreshPromoQuota()
     if (step.value === 1) initLanAndPoll()
   } else {
     stopPoll()
+    singleCropper.value = { open: false, file: null }
   }
 })
 watch([selectedIp, qrMode], renderQr)
@@ -667,8 +724,33 @@ onUnmounted(() => {
           </div>
         </div>
 
-        <!-- Step 1: 手机连拍队列 + 电脑选图 + 局域网二维码（手机端自动隐藏二维码避免冗余和窄屏拥挤） -->
+        <!-- Step 1: 拍单题（当场白框切题即识） / 拍整页（多页连拍队列）双模式 -->
         <div v-if="step === 1" class="space-y-4 min-w-0">
+          <!-- 双模式切换胶囊 -->
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="inline-flex p-1 rounded-xl border border-[#dfe6e1] bg-[#f4f7f6] gap-1 text-xs">
+              <button
+                type="button"
+                @click="captureMode = 'single'; errMsg = ''"
+                class="px-3 py-1.5 rounded-lg font-bold transition cursor-pointer flex items-center gap-1"
+                :class="captureMode === 'single' ? 'bg-white text-[#1f6f54] shadow-xs ring-1 ring-[#1f6f54]/20' : 'text-[#55675e] hover:text-[#17261f]'"
+              >
+                <span>🎯</span><span>拍单题（当场框选即识）</span>
+              </button>
+              <button
+                type="button"
+                @click="captureMode = 'full'; errMsg = ''"
+                class="px-3 py-1.5 rounded-lg font-bold transition cursor-pointer flex items-center gap-1"
+                :class="captureMode === 'full' ? 'bg-white text-[#1f6f54] shadow-xs ring-1 ring-[#1f6f54]/20' : 'text-[#55675e] hover:text-[#17261f]'"
+              >
+                <span>📄</span><span>拍整页（连拍扫全卷）</span>
+              </button>
+            </div>
+            <span class="text-[11px] text-[#607268]">
+              {{ captureMode === 'single' ? '日常只错 1~2 题推荐：拍完手指拉白框，当场秒出解析与答案' : '整张卷子错题多推荐：连拍最多 6 页，系统自动旋正并批量识别' }}
+            </span>
+          </div>
+
           <div class="grid sm:grid-cols-2 gap-3 text-xs min-w-0">
             <label class="block min-w-0">
               <span class="font-semibold">试卷名称（可留空，AI 自动读卷头）</span>
@@ -689,10 +771,38 @@ onUnmounted(() => {
           </div>
 
           <div class="grid gap-4 min-w-0" :class="isMobileAccess ? 'grid-cols-1' : 'md:grid-cols-2'">
-            <!-- 左卡：连拍/选图 + 待传队列 -->
+            <!-- 左卡：拍单题入口 或 整页连拍队列 -->
             <div class="space-y-3 flex flex-col min-w-0">
-              <!-- 空队列：大号主入口 -->
-              <template v-if="!pendingFiles.length">
+              <!-- 模式 A：🎯 拍单题（拍完立刻全屏手拉白框裁切 -> 秒出解析） -->
+              <template v-if="captureMode === 'single'">
+                <label class="flex-1 p-5 sm:p-6 rounded-2xl border-2 border-dashed border-[#1f6f54]/55 bg-[#f4faf7] hover:border-[#1f6f54] text-center cursor-pointer flex flex-col items-center justify-center gap-2 transition">
+                  <span class="text-4xl">🎯</span>
+                  <b class="text-sm text-[#1f6f54]">
+                    {{ isMobileAccess ? '拍一道错题 · 拍完当场拉白框识别' : '选一张试卷照 · 手动拉白框切出单题识别' }}
+                  </b>
+                  <span class="text-xs text-[#607268] leading-relaxed">
+                    拍完立即全屏拖动四角白框套住那一道错题 → 点绿勾直接出答案与解析，零裁偏、速度快 3 倍！
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    :capture="isMobileAccess ? 'environment' : undefined"
+                    class="hidden"
+                    @change="onCameraOrFileChange"
+                  />
+                  <span class="mt-2 px-5 py-2.5 rounded-xl bg-[#1f6f54] text-white text-xs font-semibold shadow-xs">
+                    {{ uploading ? '上传并极速识别中…' : (isMobileAccess ? '📷 打开相机拍单题' : '🖼️ 选择试卷照片框单题') }}
+                  </span>
+                </label>
+
+                <label v-if="isMobileAccess" class="p-3.5 rounded-xl border border-[#dfe6e1] bg-[#f9faf9] text-center text-xs font-semibold text-[#17261f] cursor-pointer hover:border-[#1f6f54] active:bg-[#eef6f2]">
+                  🖼️ 从手机相册选一张图来框选单题
+                  <input type="file" accept="image/*" class="hidden" @change="onCameraOrFileChange" />
+                </label>
+              </template>
+
+              <!-- 模式 B：📄 拍整页（空队列大号主入口） -->
+              <template v-else-if="!pendingFiles.length">
                 <label class="flex-1 p-5 sm:p-6 rounded-2xl border-2 border-dashed border-[#1f6f54]/45 bg-[#f4faf7] hover:border-[#1f6f54] text-center cursor-pointer flex flex-col items-center justify-center gap-2 transition">
                   <span class="text-4xl">📸</span>
                   <b class="text-sm text-[#1f6f54]">
@@ -1178,12 +1288,20 @@ onUnmounted(() => {
               立即查看错题攻克 →
             </button>
             <button @click="reset" class="px-4 py-2 rounded-xl border border-[#dfe6e1] text-xs cursor-pointer">
-              继续拍下一张
+              {{ lastAnalyzeSingle ? '🎯 继续拍下一道错题' : '继续拍下一张' }}
             </button>
           </div>
         </div>
       </div>
     </div>
+
+    <!-- 手机/平板全屏「拍单题」白框裁切器 -->
+    <MobileSingleCropper
+      :open="singleCropper.open"
+      :file="singleCropper.file"
+      @cancel="singleCropper = { open: false, file: null }"
+      @confirm="onSingleCropConfirm"
+    />
 
     <!-- 入库前可视化拖拽框选微调弹层 -->
     <CropBoxEditor

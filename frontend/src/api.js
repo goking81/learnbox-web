@@ -111,11 +111,15 @@ export const api = {
     req(`/api/network/lan?student_id=${studentId}&port=${port}`),
   getLatestUpload: (studentId, after = '', subject = '数学') =>
     req(`/api/uploads/latest?student_id=${studentId}&after=${encodeURIComponent(after)}&subject=${encodeURIComponent(subject)}`),
-  analyzeUpload: (uploadId, page = null) =>
-    req(
-      `/api/uploads/${encodeURIComponent(uploadId)}/analyze${page != null ? `?page=${encodeURIComponent(page)}` : ''}`,
-      { method: 'POST' },
-    ),
+  analyzeUpload: (uploadId, page = null, single = false) => {
+    const qs = new URLSearchParams()
+    if (page != null) qs.set('page', String(page))
+    if (single) qs.set('single', 'true')
+    const qstr = qs.toString()
+    return req(`/api/uploads/${encodeURIComponent(uploadId)}/analyze${qstr ? `?${qstr}` : ''}`, {
+      method: 'POST',
+    })
+  },
   confirmUpload: (uploadId, payload) =>
     req(`/api/uploads/${encodeURIComponent(uploadId)}/confirm`, {
       method: 'POST',

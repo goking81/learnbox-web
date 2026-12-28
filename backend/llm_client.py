@@ -241,6 +241,7 @@ def _build_exam_prompt(
     forbidden_rules: List[str],
     grade_label: str,
     subject: str = "数学",
+    single_question: bool = False,
 ) -> str:
     kp_lines = "\n".join(f"- {k['kp']} {k['name']}" for k in kp_catalog[:45])
     ban_str = "、".join(forbidden_rules) if forbidden_rules else "无"
@@ -349,6 +350,29 @@ def _build_exam_prompt(
       "confidence": 0.92,
       "box_100": [4, 22, 96, 36]
     }}"""
+    if single_question:
+        return f"""你是经验丰富的{grade_label}教研老师。这张图片是家长/学生已经手动框选裁剪好的 **1 道独立错题**（包含印刷题干、配图及学生作答痕迹）。请专心精读这道题并输出 1 条精准错题解析。
+
+【严格约束】
+1. 解法与步骤必须严格限定在{grade_label}已学范围内，严禁使用以下超纲工具：{ban_str}。
+2. 考点 kp 必须尽量从下方考点列表中选择精确编号：
+{kp_lines}
+3. **单题模式说明**：整张图片就是本题，无需做多题定位，items 数组请只返回 **1 个对象**，`box_100` 固定填 `[0, 0, 100, 100]`。题号 `qno` 能看清就如实填写（如「第 18 题（解答）」），看不清则填「单题精拍」。
+4. **纯净印刷题干 stem_txt（必填！）与 has_figure**：
+   - stem_txt 必须完整、准确抄录本题的**印刷题干原文**（去掉学生手写答案、草稿和红笔批改；有图题保留“如图…”即可）。
+   - has_figure：若本题包含必须看图才能做题的{fig_desc}填 true；纯文字概念/计算题填 false。
+{fmt_rule}
+6. **先推演后填答案（极重要！）**：必须按 JSON 顺序先在 `steps` 中写出严谨推导与检验（验正负双解、分式增根、判别式 Δ≥0、定义域等），再严格抄录 `steps` 最终验算无误的结论填入 `correct_ans`，严禁先猜答案导致上下矛盾！
+7. 文字精炼直击要害：wrong_txt / why_txt / fix_txt 各用 1~2 句说透，steps 控制在 3~5 步以内。
+
+请直接输出一个严格合法的 JSON 对象（不要输出多余解释），格式如下：
+{{
+  "exam_title": "{default_title}",
+  "items": [
+{sample_item}
+  ]
+}}"""
+
     return f"""你是经验丰富的{grade_label}教研老师。请仔细查看这张学生试卷/练习照片，找出所有做错或空着的题目（注意红笔打叉、圈改、订正痕迹或空白未写题）。
 
 【严格约束】
@@ -412,8 +436,10 @@ def _reconcile_answer_with_steps(item: Dict[str, Any]) -> None:
     na, nc = _norm_ans_cmp(cur_ans), _norm_ans_cmp(concl)
     if not nc:
         return
-    # 若两者一致或仅包含括号补充说明（如 "B (4个)" vs "B"），则无需改动
-    if not na or (na != nc and nc not in na and na not in nc):
+    # 若 concl 已完整包含在 cur_ans 中（如 cur_ans="B (4个)" vs concl="B"），则无需改动；
+    # 若两者矛盾，或步骤最终结论比 cur_ans 更完整（如步骤含“或”双解而 cur_ans 漏了第二解），则自动用推演结论校正！
+    has_more_sols = (na in nc) and len(nc) > len(na) and any(sep in concl for sep in ("或", "和", "、", ","))
+    if not na or has_more_sols or (na != nc and nc not in na and na not in nc):
         item["correct_ans"] = concl
 
 
@@ -423,6 +449,7 @@ def _postprocess_exam_result(
     finish: str,
     image_path: Path,
     forbidden_rules: List[str],
+    single_question: bool = False,
 ) -> Dict[str, Any]:
     """统一执行答案与步骤一致性校验、八上超纲护栏校验、标尺坐标归一化、像素防腰斩与空白图告警。"""
     for it in parsed.get("items") or []:
@@ -439,10 +466,15 @@ def _postprocess_exam_result(
             it["confidence"] = float(it.get("confidence", 0.9))
         except Exception:
             it["confidence"] = 0.9
-        norm_box = normalize_ai_box(it.get("box"), it.get("box_100"))
-        snapped_box, crop_warn = snap_and_check_box(image_path, norm_box, auto_snap=True)
-        it["box"] = snapped_box
-        it["crop_warning"] = crop_warn
+        if single_question:
+            # 单题模式：用户已在手机/平板上手工精准框选裁切，直接保留整张单题图，绝不再自动改框
+            it["box"] = {"x": 0.0, "y": 0.0, "w": 1.0, "h": 1.0}
+            it["crop_warning"] = ""
+        else:
+            norm_box = normalize_ai_box(it.get("box"), it.get("box_100"))
+            snapped_box, crop_warn = snap_and_check_box(image_path, norm_box, auto_snap=True)
+            it["box"] = snapped_box
+            it["crop_warning"] = crop_warn
     parsed["truncated"] = bool(was_partial or finish == "length")
     if parsed["truncated"]:
         cnt = len(parsed.get("items") or [])
@@ -499,15 +531,18 @@ async def analyze_exam_image_via_promo(
     forbidden_rules: List[str],
     grade_label: str = "上海沪教版八年级上数学",
     subject: str = "数学",
+    single_question: bool = False,
 ) -> Dict[str, Any]:
     """通过 auth.learnbox.cc 官方推广免配置网关代调视觉模型（零本地密钥、云端严格控额、失败不扣次）。"""
     base = (server_url or "").strip().rstrip("/")
     if not base:
         raise ValueError("官方体验网关地址未配置，请前往「家长与 API」填入您自己的 API。")
 
-    img_bytes = make_ruler_annotated_jpeg(image_path, max_side=1500)
+    img_bytes = image_path.read_bytes() if single_question else make_ruler_annotated_jpeg(image_path, max_side=1500)
     b64 = base64.b64encode(img_bytes).decode("ascii")
-    prompt = _build_exam_prompt(kp_catalog, forbidden_rules, grade_label, subject=subject)
+    prompt = _build_exam_prompt(
+        kp_catalog, forbidden_rules, grade_label, subject=subject, single_question=single_question
+    )
 
     payload = {
         "device_id": device_id,
@@ -558,7 +593,9 @@ async def analyze_exam_image_via_promo(
     if not isinstance(parsed, dict) or not isinstance(parsed.get("items"), list):
         raise ValueError("官方体验模型未返回合法的错题列表，请重试。")
 
-    out = _postprocess_exam_result(parsed, was_partial, finish, image_path, forbidden_rules)
+    out = _postprocess_exam_result(
+        parsed, was_partial, finish, image_path, forbidden_rules, single_question=single_question
+    )
     if isinstance(data.get("quota"), dict):
         out["promo_quota"] = data["quota"]
     return out
@@ -573,16 +610,19 @@ async def analyze_exam_image(
     forbidden_rules: List[str],
     grade_label: str = "上海沪教版八年级上数学",
     subject: str = "数学",
+    single_question: bool = False,
 ) -> Dict[str, Any]:
     """调用客户自备视觉模型识别试卷照片中的错题，返回结构化 JSON。"""
     url = _normalize_base_url(base_url)
     if not url or not vision_model:
         raise ValueError("尚未配置视觉模型 API，请先在「家长与 API」页填入您的模型地址和名称。")
 
-    # 发送给视觉模型的是带 0~100 四周红蓝标尺与轻淡辅助网格的内存临时副本（磁盘原图完全不动）
-    img_bytes = make_ruler_annotated_jpeg(image_path)
+    # 单题模式直接发干净裁切原图（零标尺干扰、速度更快更准）；整页模式叠画 0~100 红蓝标尺辅助多题定位
+    img_bytes = image_path.read_bytes() if single_question else make_ruler_annotated_jpeg(image_path)
     b64 = base64.b64encode(img_bytes).decode("ascii")
-    prompt = _build_exam_prompt(kp_catalog, forbidden_rules, grade_label, subject=subject)
+    prompt = _build_exam_prompt(
+        kp_catalog, forbidden_rules, grade_label, subject=subject, single_question=single_question
+    )
 
     base_payload: Dict[str, Any] = {
         "model": vision_model.strip(),
@@ -674,4 +714,6 @@ async def analyze_exam_image(
             raise ValueError("本页错题过多，超出模型单次输出上限（8192 tokens），请将本页试卷拆成上下两半分别拍摄。")
         raise ValueError(str(last_err or "模型未返回合法结构化结果，请重试。"))
 
-    return _postprocess_exam_result(parsed, was_partial, finish, image_path, forbidden_rules)
+    return _postprocess_exam_result(
+        parsed, was_partial, finish, image_path, forbidden_rules, single_question=single_question
+    )

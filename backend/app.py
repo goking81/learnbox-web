@@ -2606,8 +2606,12 @@ def rotate_upload_pages(upload_id: str, body: RotateUploadReq):
 
 
 @app.post("/api/uploads/{upload_id}/analyze")
-async def analyze_upload(upload_id: str, page: Optional[int] = Query(None, ge=1)):
-    """逐页容错识别（支持单页重试 ?page=N）：任何单页失败均保留其余已识别页，绝不白耗 API 费用。"""
+async def analyze_upload(
+    upload_id: str,
+    page: Optional[int] = Query(None, ge=1),
+    single: bool = Query(False),
+):
+    """逐页容错识别（支持单页重试 ?page=N 与单题精读模式 ?single=1）：任何单页失败均保留其余已识别页，绝不白耗 API 费用。"""
     with db_session() as conn:
         up = conn.execute("SELECT * FROM uploads WHERE id=?", (upload_id,)).fetchone()
         if not up:
@@ -2658,6 +2662,7 @@ async def analyze_upload(upload_id: str, page: Optional[int] = Query(None, ge=1)
                     forbidden_rules=rules,
                     grade_label=grade_lbl,
                     subject=sub,
+                    single_question=single,
                 )
                 if isinstance(res.get("promo_quota"), dict):
                     latest_promo_quota = res["promo_quota"]
@@ -2671,6 +2676,7 @@ async def analyze_upload(upload_id: str, page: Optional[int] = Query(None, ge=1)
                     forbidden_rules=rules,
                     grade_label=grade_lbl,
                     subject=sub,
+                    single_question=single,
                 )
             if not rec_title and res.get("exam_title"):
                 rec_title = str(res["exam_title"]).strip()
