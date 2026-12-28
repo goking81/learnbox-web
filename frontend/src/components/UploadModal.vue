@@ -892,6 +892,17 @@ onUnmounted(() => {
                   <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
                   <span>正在静默等待手机传图… 拍完上传后这里会自动跳转</span>
                 </div>
+
+                <details class="pt-1 text-left">
+                  <summary class="text-[11px] text-[#607268] hover:text-[#1f6f54] cursor-pointer text-center select-none">
+                    🛡️ 扫不开 / 提示「服务器已停止响应」？点此看 1 分钟排查
+                  </summary>
+                  <div class="mt-1.5 p-2.5 rounded-xl bg-amber-50/80 border border-amber-200 text-amber-950 text-[11px] leading-relaxed space-y-1">
+                    <div>1. 电脑 WLAN 改为<b>「专用网络」</b>，或双击程序目录里的 <code>平板连不上-右键以管理员运行.bat</code> 一键放行防火墙；</div>
+                    <div>2. 装有 <b>360 卫士 / 火绒</b> 请把 <code>LearnBox.exe</code> 加入信任区；</div>
+                    <div>3. 确认手机/平板与电脑同 Wi-Fi（非访客网、无全局 VPN）。</div>
+                  </div>
+                </details>
               </div>
             </div>
           </div>
