@@ -152,10 +152,6 @@ if ($leakedPrivate) {
 if (Test-Path (Join-Path $Root 'packs\pack_manifest.json')) {
     Copy-Item -Force (Join-Path $Root 'packs\pack_manifest.json') (Join-Path $OutPacks 'pack_manifest.json')
 }
-$FixLanBat = Join-Path $Root 'desktop\平板连不上-右键以管理员运行.bat'
-if (Test-Path $FixLanBat) {
-    Copy-Item -Force $FixLanBat (Join-Path $OutFolder '平板连不上-右键以管理员运行.bat')
-}
 
 $AppVer = 'v1.6.1'
 $readme = @"

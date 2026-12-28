@@ -221,9 +221,8 @@ watch([mode, selectedIp, () => props.subject, () => props.studentId], () => {
             <div v-if="!cloudMode" class="p-3 rounded-xl bg-amber-50/75 border border-amber-200/80 text-amber-950 space-y-1">
               <div class="font-bold text-xs">🛡️ 平板扫不开 / 提示「服务器已停止响应」怎么办？</div>
               <div class="leading-relaxed text-[11.5px]">
-                1. <b>Windows 防火墙（最常见）</b>：电脑打开「设置 → WLAN → 点当前 Wi-Fi」把网络类型改为<b>「专用网络」</b>；或直接双击程序文件夹里的 <code>平板连不上-右键以管理员运行.bat</code> 一键放行；<br />
-                2. <b>360 卫士 / 火绒拦截</b>：如装有杀软，先暂时关闭测试或把 <code>LearnBox.exe</code> 加入信任白名单；<br />
-                3. <b>核对同一网段</b>：确认平板没连「访客 Wi-Fi」也没开全局 VPN，平板 IP 前三段需与左侧电脑 IP（如 <code>192.168.1.x</code>）一致。
+                1. <b>改 Wi-Fi 为专用网络（最常见）</b>：电脑打开「设置 → 网络和 Internet → WLAN → 点正在连的 Wi-Fi 名称」，把网络类型从「公用网络」改成<b>「专用网络」</b>，改完平板刷新即可；<br />
+                2. <b>确认同一家庭 Wi-Fi</b>：不要连访客网络，也不要在平板/电脑开拦截局域网的全局 VPN；如装有 360 卫士/火绒可把 <code>LearnBox.exe</code> 加入信任区。
               </div>
             </div>
             <div v-else class="p-3 rounded-xl bg-emerald-50/75 border border-emerald-200/80 text-emerald-950 space-y-1">
