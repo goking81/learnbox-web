@@ -11,7 +11,7 @@ const errMsg = ref('')
 async function onSubmit() {
   const code = passcode.value.trim()
   if (!code) {
-    errMsg.value = '请先输入管理员发给您的家庭专属口令（如 LBX-HOME-XXXX-XXXX）'
+    errMsg.value = '请先输入您的激活码（如 LBX8A-XXXX-XXXX-XXXX）或家庭专属口令'
     return
   }
   busy.value = true
@@ -53,14 +53,14 @@ async function onSubmit() {
       <!-- 口令表单 -->
       <form @submit.prevent="onSubmit" class="space-y-3.5">
         <div class="space-y-1.5">
-          <label class="block text-xs font-bold text-[#17261f]">请输入家庭专属访问口令</label>
+          <label class="block text-xs font-bold text-[#17261f]">请输入激活码（一码两用 · 电脑/平板通用）</label>
           <input
             v-model="passcode"
             type="text"
             autocomplete="off"
             autocapitalize="characters"
             spellcheck="false"
-            placeholder="例如：LBX-HOME-XXXX-XXXX"
+            placeholder="例如：LBX8A-XXXX-XXXX-XXXX"
             class="w-full px-4 py-3.5 rounded-2xl border-2 border-[#dce4df] bg-[#fafcf9] font-mono text-sm sm:text-base font-bold tracking-wider text-center text-[#17261f] focus:outline-none focus:border-[#1f6f54] transition"
           />
         </div>
@@ -84,7 +84,7 @@ async function onSubmit() {
       <!-- 隐私隔离与平板全屏贴士 -->
       <div class="space-y-2.5 pt-1 border-t border-[#edf1ee] text-[11.5px] text-[#55675e] leading-relaxed">
         <div class="p-3 rounded-2xl bg-[#eef6f2] border border-[#cde3d7] text-[#1c4b39]">
-          <b>🔒 独立物理隔离空间：</b>每个口令拥有完全独立的错题库、试卷照片与复习进度，不同家庭彼此 100% 不可见；输入一次自动记住 30 天。
+          <b>🔒 一码两用 · 物理隔离：</b>直接输入您的 <code>LBX8A-...</code> 激活码即可开通自家独立云端空间（占 1 个设备名额，家中多台平板共用同一空间且不同家庭 100% 不可见，输一次记住 30 天）。
         </div>
         <div class="p-3 rounded-2xl bg-[#fafaf7] border border-[#e6ece8]">
           <b>📱 平板全屏小贴士：</b>iPad Safari 点右上角 <b>分享 ⎙ → 添加到主屏幕</b>（安卓点 <b>⋮ → 添加到主屏幕</b>），以后点桌面图标就能无地址栏全屏进入！

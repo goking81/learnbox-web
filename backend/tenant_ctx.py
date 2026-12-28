@@ -286,6 +286,81 @@ def reset_space_code(space_id: str, custom_code: str = "") -> Tuple[Dict[str, An
         return dict(reg["spaces"][space_id]), raw_code.upper()
 
 
+def cloud_device_id_for_code(norm_code: str) -> str:
+    """为同一枚激活码生成确定性的云端匿名设备 ID（满足 ^LBXD-[0-9A-F]{16}$ 规范，1 枚码的云端平板空间仅占 1 个名额）。"""
+    h = hashlib.sha256(f"lbx-cloud-dev-v1:{norm_code}".encode("utf-8")).hexdigest()[:14].upper()
+    return f"LBXD-C0{h}"
+
+
+def upsert_license_space(
+    norm_code: str,
+    token: str,
+    offline_until: str = "",
+    devices_used: int = 1,
+    max_devices: int = 2,
+) -> Dict[str, Any]:
+    """用已通过 auth.learnbox.cc 验签的桌面激活码自动注册/更新对应的云端物理隔离家庭空间（一码两用）。"""
+    code_hash = _hash_code(norm_code)
+    space_id = "lic_" + hashlib.sha256(f"lbx-cloud-space-v1:{norm_code}".encode("utf-8")).hexdigest()[:12]
+    dev_id = cloud_device_id_for_code(norm_code)
+    masked = _mask_code(norm_code)
+    now_s = _now_str()
+
+    with _REGISTRY_LOCK:
+        reg = _load_registry_unlocked()
+        existing = reg["spaces"].get(space_id)
+        if existing:
+            if existing.get("disabled"):
+                raise PermissionError("该家庭云端空间已被管理员停用")
+            existing["code_hash"] = code_hash
+            existing["code_masked"] = masked
+            existing["full_unlock"] = True
+            existing["last_seen_at"] = now_s
+            existing["offline_until"] = offline_until
+            existing["devices_used"] = devices_used
+            existing["max_devices"] = max_devices
+            meta = dict(existing)
+        else:
+            meta = {
+                "space_id": space_id,
+                "label": f"家庭空间 ({norm_code[-4:]})",
+                "student_name": "孩子",
+                "code_hash": code_hash,
+                "code_masked": masked,
+                "full_unlock": True,
+                "disabled": False,
+                "source": "license_code",
+                "cloud_device_id": dev_id,
+                "offline_until": offline_until,
+                "devices_used": devices_used,
+                "max_devices": max_devices,
+                "note": "通过桌面激活码一码两用自动开通",
+                "created_at": now_s,
+                "last_seen_at": now_s,
+            }
+            reg["spaces"][space_id] = meta
+        _save_registry_unlocked(reg)
+
+    tdir = SPACES_DIR / space_id
+    ensure_tenant_dirs(tdir)
+    # 写入固定云端 device_id 与真实 Ed25519 签名凭证（复用免费 50 页拍卷额度与资料包解密密钥！）
+    (tdir / ".device_id").write_text(dev_id + "\n", encoding="utf-8")
+    (tdir / "license.json").write_text(
+        json.dumps(
+            {
+                "token": token,
+                "code": norm_code,
+                "activated_at": now_s,
+                "channel": "cloud_unified_code",
+            },
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    return meta
+
+
 def verify_passcode(raw_code: str) -> Optional[Dict[str, Any]]:
     norm = _normalize_code(raw_code)
     if not norm:

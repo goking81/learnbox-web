@@ -39,6 +39,7 @@ from config import (
 from tenant_ctx import (
     SESSION_COOKIE_NAME,
     SESSION_TTL_SECONDS,
+    cloud_device_id_for_code,
     current_space,
     get_cropped_dir,
     get_data_dir,
@@ -54,6 +55,7 @@ from tenant_ctx import (
     reset_tenant_context,
     set_tenant_context,
     sign_session_cookie,
+    upsert_license_space,
     verify_passcode,
     verify_session_cookie,
 )
@@ -202,12 +204,61 @@ def cloud_status(request: Request):
 
 
 @app.post("/api/cloud/login")
-def cloud_login(body: CloudLoginIn, request: Request, response: Response):
+async def cloud_login(body: CloudLoginIn, request: Request, response: Response):
     if not is_cloud_mode():
         return {"ok": True, "cloud_mode": False}
-    meta = verify_passcode(body.passcode)
+
+    raw_input = (body.passcode or "").strip()
+    if not raw_input:
+        raise HTTPException(400, "请输入激活码或家庭专属口令")
+
+    # 通道 1：优先匹配本地管理员手动创建的专属口令（如 LBX-HOME-...）
+    # 注意：通过桌面激活码一码两用开通的空间（source == "license_code"），每次登录仍实时走 auth.learnbox.cc 复核状态与防吊销！
+    meta = verify_passcode(raw_input)
+    if meta and meta.get("source") == "license_code":
+        meta = None
+
+    # 通道 2：一码两用！直接支持桌面版激活码（如 LBX8A-XXXX-XXXX-XXXX），实时向 auth.learnbox.cc 验签与设备名额校验
     if not meta:
-        raise HTTPException(401, "口令无效或已停用，请核对后重试（注意区分字母与数字）")
+        norm_code = raw_input.upper().replace("—", "-").replace("–", "-").replace("－", "-").replace(" ", "")
+        # 若格式符合标准激活码（至少含一个连字符且长度>=8），向授权网关校验
+        if "-" in norm_code and len(norm_code) >= 8:
+            import httpx
+            from license_mgr import verify_signed_token
+
+            dev_id = cloud_device_id_for_code(norm_code)
+            try:
+                async with httpx.AsyncClient(timeout=12.0) as client:
+                    auth_resp = await client.post(
+                        f"{LICENSE_SERVER_URL}/v1/activate",
+                        json={"code": norm_code, "device_id": dev_id, "app_version": f"{APP_VERSION}-cloud"},
+                    )
+                auth_data = auth_resp.json() if auth_resp.content else {}
+            except Exception as exc:
+                raise HTTPException(502, f"连接激活码校验服务失败，请稍后重试：{exc}")
+
+            if auth_resp.status_code != 200 or not auth_data.get("token"):
+                err_txt = auth_data.get("error") or auth_data.get("message") or "激活码无效、已停用或已达到设备绑定上限"
+                raise HTTPException(401, err_txt)
+
+            ok_sig, payload, sig_msg = verify_signed_token(auth_data["token"], dev_id)
+            if not ok_sig:
+                raise HTTPException(401, f"激活码凭证校验未通过：{sig_msg}")
+
+            try:
+                meta = upsert_license_space(
+                    norm_code=norm_code,
+                    token=auth_data["token"],
+                    offline_until=str(auth_data.get("offline_until") or payload.get("offline_until") or ""),
+                    devices_used=int(auth_data.get("devices_used") or 1),
+                    max_devices=int(auth_data.get("max_devices") or 2),
+                )
+            except PermissionError as exc:
+                raise HTTPException(403, str(exc))
+
+    if not meta:
+        raise HTTPException(401, "激活码或口令无效/已停用，请核对后重试（注意区分字母与数字）")
+
     tdir = get_tenant_dir_for_space(meta["space_id"])
     ctx_tokens = set_tenant_context(tdir, meta)
     try:
