@@ -65,6 +65,8 @@ from image_ops import (
     crop_box_normalized,
     normalize_ai_box,
     normalize_uploaded_photo,
+    rotate_box_cw,
+    rotate_image_inplace,
     snap_and_check_box,
     split_question_and_answer,
 )
@@ -2445,6 +2447,7 @@ async def upload_exam_photos(
     subject: str = Form("数学"),
     exam_title: str = Form(""),
     exam_date: str = Form(""),
+    rotations: str = Form("[]"),
 ):
     sub = _norm_subject(subject)
     if not files:
@@ -2455,6 +2458,12 @@ async def upload_exam_photos(
             f"单次最多上传 {MAX_UPLOAD_PAGES} 张试卷照片（您本次选择了 {len(files)} 张）。"
             f"一套初中{sub}试卷通常 4~6 页，按套分批上传可避免识别超时、节省您的 API 费用，也更方便按试卷名归档错题本。",
         )
+    try:
+        rot_list = json.loads(rotations or "[]")
+        if not isinstance(rot_list, list):
+            rot_list = []
+    except Exception:
+        rot_list = []
     lic = get_license_status()
     if not lic["activated"]:
         with db_session() as conn:
@@ -2478,7 +2487,13 @@ async def upload_exam_photos(
         raw_tmp = save_dir / f"raw_{idx+1}"
         raw_tmp.write_bytes(raw_bytes)
         out_jpg = save_dir / f"p{idx+1}.jpg"
-        w, h = normalize_uploaded_photo(raw_tmp, out_jpg)
+        deg = 0
+        if idx < len(rot_list):
+            try:
+                deg = int(rot_list[idx]) % 360
+            except Exception:
+                deg = 0
+        w, h = normalize_uploaded_photo(raw_tmp, out_jpg, rotate_cw=deg)
         raw_tmp.unlink(missing_ok=True)
         saved.append({"page": idx + 1, "url": f"/api/media/data/uploads/{uid}/p{idx+1}.jpg", "path": f"uploads/{uid}/p{idx+1}.jpg", "w": w, "h": h})
 
@@ -2496,6 +2511,66 @@ async def upload_exam_photos(
         "exam_title": exam_title.strip(),
         "files": saved,
         "max_pages": MAX_UPLOAD_PAGES,
+    }
+
+
+class RotateUploadReq(BaseModel):
+    page: int = 0  # 0 表示全部页，>=1 表示仅旋转第 page 页
+    angle: int = 90  # 顺时针旋转角度：90 / -90 / 180 / 270
+
+
+@app.post("/api/uploads/{upload_id}/rotate")
+def rotate_upload_pages(upload_id: str, body: RotateUploadReq):
+    """原地顺/逆时针旋正已上传的试卷照片（修复手机平拍俯拍时重力感应判错导致的横版躺倒），同步刷新宽高与框选坐标。"""
+    deg = int(body.angle or 90) % 360
+    if deg not in (90, 180, 270):
+        raise HTTPException(400, "仅支持 90° / -90° / 180° 旋转")
+    with db_session() as conn:
+        up = conn.execute("SELECT * FROM uploads WHERE id=?", (upload_id,)).fetchone()
+        if not up:
+            raise HTTPException(404, "上传记录不存在")
+        files = json.loads(up["files_json"] or "[]")
+        detected = json.loads(up["detected_json"] or "[]")
+
+    stamp = int(datetime.now().timestamp() * 1000)
+    rotated_pages = set()
+    url_map: Dict[int, str] = {}
+    for f in files:
+        pno = int(f.get("page") or 0)
+        if body.page == 0 or pno == body.page:
+            rel_path = f.get("path") or ""
+            img_path = get_data_dir() / rel_path
+            if not img_path.exists():
+                raise HTTPException(404, f"第 {pno} 页原图文件不存在")
+            nw, nh = rotate_image_inplace(img_path, deg)
+            f["w"] = nw
+            f["h"] = nh
+            base_url = (f.get("url") or f"/api/media/data/{rel_path}").split("?", 1)[0]
+            f["url"] = f"{base_url}?v={stamp}"
+            rotated_pages.add(pno)
+            url_map[pno] = f["url"]
+
+    if not rotated_pages:
+        raise HTTPException(404, f"未找到第 {body.page} 页试卷照片")
+
+    for it in detected:
+        pno = int(it.get("page") or 1)
+        if pno in rotated_pages:
+            it["page_url"] = url_map[pno]
+            if it.get("box"):
+                it["box"] = rotate_box_cw(it["box"], deg)
+
+    with db_session() as conn:
+        conn.execute(
+            "UPDATE uploads SET files_json=?, detected_json=? WHERE id=?",
+            (json.dumps(files, ensure_ascii=False), json.dumps(detected, ensure_ascii=False), upload_id),
+        )
+    return {
+        "ok": True,
+        "upload_id": upload_id,
+        "rotated_pages": sorted(rotated_pages),
+        "files": files,
+        "items": detected,
     }
 
 

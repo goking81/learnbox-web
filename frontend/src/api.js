@@ -101,6 +101,12 @@ export const api = {
     }),
   uploadPhotos: (formData) =>
     req('/api/uploads', { method: 'POST', body: formData }),
+  rotateUpload: (uploadId, page = 0, angle = 90) =>
+    req(`/api/uploads/${encodeURIComponent(uploadId)}/rotate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ page, angle }),
+    }),
   getLanInfo: (studentId, port = 8000) =>
     req(`/api/network/lan?student_id=${studentId}&port=${port}`),
   getLatestUpload: (studentId, after = '', subject = '数学') =>

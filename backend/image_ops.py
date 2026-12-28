@@ -11,16 +11,61 @@ from typing import Any, Dict, Optional, Tuple
 from PIL import Image, ImageChops, ImageDraw, ImageFont, ImageOps
 
 
-def normalize_uploaded_photo(src_path: Path, dst_path: Path, max_side: int = 2000) -> Tuple[int, int]:
-    """EXIF 自动旋正 + RGB + 限制最长边，输出高质量 JPEG。"""
+def _apply_cw_rotation(im: Image.Image, rotate_cw: int) -> Image.Image:
+    """按顺时针角度（90/180/270）像素级无损旋转图像。"""
+    deg = int(rotate_cw or 0) % 360
+    if deg == 90:
+        return im.transpose(Image.Transpose.ROTATE_270)
+    if deg == 180:
+        return im.transpose(Image.Transpose.ROTATE_180)
+    if deg == 270:
+        return im.transpose(Image.Transpose.ROTATE_90)
+    return im
+
+
+def rotate_box_cw(box: Optional[Dict[str, Any]], rotate_cw: int) -> Dict[str, float]:
+    """将归一化坐标框 {x,y,w,h} 同步按顺时针角度旋转，保证旋正后框选坐标依然对应原位置。"""
+    b = normalize_ai_box(box)
+    deg = int(rotate_cw or 0) % 360
+    x, y, w, h = b["x"], b["y"], b["w"], b["h"]
+    if deg == 90:
+        nx, ny, nw, nh = 1.0 - (y + h), x, h, w
+    elif deg == 180:
+        nx, ny, nw, nh = 1.0 - (x + w), 1.0 - (y + h), w, h
+    elif deg == 270:
+        nx, ny, nw, nh = y, 1.0 - (x + w), h, w
+    else:
+        return b
+    nx = max(0.0, min(0.96, nx))
+    ny = max(0.0, min(0.96, ny))
+    nw = max(0.04, min(1.0 - nx, nw))
+    nh = max(0.03, min(1.0 - ny, nh))
+    return {"x": round(nx, 4), "y": round(ny, 4), "w": round(nw, 4), "h": round(nh, 4)}
+
+
+def normalize_uploaded_photo(
+    src_path: Path, dst_path: Path, max_side: int = 2000, rotate_cw: int = 0
+) -> Tuple[int, int]:
+    """EXIF 自动旋正 + 可选顺时针旋正 + RGB + 限制最长边，输出高质量 JPEG。"""
     with Image.open(src_path) as im:
         im = ImageOps.exif_transpose(im).convert("RGB")
+        if int(rotate_cw or 0) % 360 != 0:
+            im = _apply_cw_rotation(im, rotate_cw)
         w, h = im.size
         if max(w, h) > max_side:
             scale = max_side / float(max(w, h))
             im = im.resize((int(w * scale), int(h * scale)), Image.Resampling.LANCZOS)
         dst_path.parent.mkdir(parents=True, exist_ok=True)
         im.save(dst_path, "JPEG", quality=88, optimize=True)
+        return im.size
+
+
+def rotate_image_inplace(img_path: Path, angle_cw: int = 90) -> Tuple[int, int]:
+    """原地顺时针旋转已保存的试卷 JPEG（支持 90 / -90 / 180 / 270），返回新 (w, h)。"""
+    with Image.open(img_path) as im:
+        im = ImageOps.exif_transpose(im).convert("RGB")
+        im = _apply_cw_rotation(im, angle_cw)
+        im.save(img_path, "JPEG", quality=90, optimize=True)
         return im.size
 
 
