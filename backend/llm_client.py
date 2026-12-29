@@ -360,9 +360,12 @@ def _build_exam_prompt(
 3. **单题模式说明**：整张图片就是本题，无需做多题定位，items 数组请只返回 **1 个对象**，`box_100` 固定填 `[0, 0, 100, 100]`。题号 `qno` 能看清就如实填写（如「第 18 题（解答）」），看不清则填「单题精拍」。
 4. **纯净印刷题干 stem_txt（必填！）与 has_figure**：
    - stem_txt 必须完整、准确抄录本题的**印刷题干原文**（去掉学生手写答案、草稿和红笔批改；有图题保留“如图…”即可）。
+   - **选择题必抄选项**：若本题为选择题，必须在 stem_txt 末尾换行完整抄录原卷 A/B/C/D 四个选项（如 `A. ...  B. ...  C. ...  D. ...`），切勿省略选项！同时仔细辨认几何/代数中的撇号与角标（如 `A'`、`BC'`、`A'B`、`C'` 切勿看混；若原卷印刷有错被老师划掉更正了字母，请以更正后的正确字母为准）。
    - has_figure：若本题包含必须看图才能做题的{fig_desc}填 true；纯文字概念/计算题填 false。
 {fmt_rule}
-6. **先推演后填答案（极重要！）**：必须按 JSON 顺序先在 `steps` 中写出严谨推导与检验（验正负双解、分式增根、判别式 Δ≥0、定义域等），再严格抄录 `steps` 最终验算无误的结论填入 `correct_ans`（`correct_ans` 为必填非空字段，严禁留空！），避免上下矛盾！
+6. **先推演后填答案 + 选择题强制选项核验（极重要！）**：
+   - 必须按 JSON 顺序先在 `steps` 中写出严谨推导与检验（验正负双解、分式增根、判别式 Δ≥0、取值范围如 0°<θ<60° 等），再严格抄录 `steps` 最终验算无误的结论填入 `correct_ans`（`correct_ans` 为必填非空字段，严禁留空！）。
+   - **选择题铁律**：若本题为选择题，`correct_ans` **必须明确带正确选项字母及对应选项值**（如 `D（(52/3)° 或 (116/3)°）` 或 `D`）。填入前必须反向比对：你的算式结果是否与 A/B/C/D 某一项完全吻合？若与四个选项都不匹配，说明读图字母（如 BC' 与 A'B）或分类讨论有误，必须立刻推翻重算直到命中正确选项，严禁编造不在选项中的数值！
 7. 文字精炼直击要害：wrong_txt / why_txt / fix_txt 各用 1~2 句说透，steps 控制在 3~5 步以内。
 
 请直接输出一个严格合法的 JSON 对象（不要输出多余解释），格式如下：
@@ -387,9 +390,12 @@ def _build_exam_prompt(
    - 若同一道大题含 (1)(2) 小问且共用同一大题干与配图，请合并成一道错题（或在每小问的 box_100 里框住完整大题干与配图）。
 4. **纯净印刷题干 stem_txt（必填！）与 has_figure**：
    - stem_txt 必须完整抄录本题的**印刷题干原文**（去掉学生手写答案、草稿和红笔批改，以便生成零红叉 A4 空白重做卷；有图题保留“如图…”即可）。
+   - **选择题必抄选项**：若本题为选择题，必须在 stem_txt 末尾换行完整抄录原卷 A/B/C/D 四个选项，切勿省略；同时仔细辨认几何撇号与角标（如 `A'`、`BC'`、`A'B` 切勿看混）。
    - has_figure：若本题包含必须看图才能做题的{fig_desc}填 true；纯文字概念/计算题填 false。
 {fmt_rule}
-6. **先推演后填答案（极重要！）**：必须按 JSON 顺序先在 `steps` 中写出严谨推导与检验（验正负双解、分式增根、判别式 Δ≥0、定义域等），再严格抄录 `steps` 最终验算无误的结论填入 `correct_ans`（`correct_ans` 为必填非空字段，严禁留空！），避免上下矛盾！
+6. **先推演后填答案 + 选择题强制选项核验（极重要！）**：
+   - 必须按 JSON 顺序先在 `steps` 中写出严谨推导与检验（验正负双解、分式增根、判别式 Δ≥0、取值范围等），再严格抄录 `steps` 最终验算无误的结论填入 `correct_ans`（`correct_ans` 为必填非空字段，严禁留空！）。
+   - **选择题铁律**：选择题的 `correct_ans` **必须带正确选项字母及选项值**（如 `D（...）`）；若算出的结果与 A/B/C/D 都不匹配，必须立刻重新读图验算，严禁输出不在选项中的数值！
 7. 文字务必精炼：每题 wrong_txt / why_txt / fix_txt 各用 1~2 句说透，steps 控制在 3~5 步以内，避免冗长。
 8. 若某题批改痕迹模糊不确定是否做错，confidence 填 0.6~0.78。
 
@@ -454,6 +460,121 @@ def _reconcile_answer_with_steps(item: Dict[str, Any]) -> None:
         item["correct_ans"] = concl
 
 
+_CHOICE_OPT_SPLIT_RE = re.compile(r"(?:^|[\n\s；;])([A-D])\s*[.．、:：]\s*")
+_CHOICE_ANS_LETTER_RE = re.compile(r"^\s*(?:选\s*)?([A-D])(?:\s*$|\s*[（(【\[\s.．、,:：\-—])", re.IGNORECASE)
+_CHOICE_ANS_ANY_RE = re.compile(r"(?:正确选项|答案为|答案是|故选|应选|选)\s*([A-D])(?:\b|[^A-Za-z])", re.IGNORECASE)
+
+
+def _parse_choice_options(stem_txt: str) -> Dict[str, str]:
+    """从题干文本中提取 A/B/C/D 四个选项内容（若存在）。"""
+    txt = str(stem_txt or "")
+    hits = list(_CHOICE_OPT_SPLIT_RE.finditer(txt))
+    if len(hits) < 3:
+        return {}
+    opts: Dict[str, str] = {}
+    for idx, m in enumerate(hits):
+        letter = m.group(1).upper()
+        start = m.end()
+        end = hits[idx + 1].start() if idx + 1 < len(hits) else len(txt)
+        val = txt[start:end].strip().strip("；;，, ")
+        if val:
+            opts[letter] = val
+    return opts if len(opts) >= 3 else {}
+
+
+def _is_choice_item(item: Dict[str, Any], parsed_opts: Dict[str, str]) -> bool:
+    qno = str(item.get("qno") or "")
+    if "选择" in qno or "单选" in qno:
+        return True
+    if len(parsed_opts) >= 3:
+        return True
+    st_ans = str(item.get("student_ans") or "").strip().upper()
+    stem = str(item.get("stem_txt") or "")
+    if st_ans in ("A", "B", "C", "D") and ("（" in stem or "(" in stem) and ("）" in stem or ")" in stem):
+        return True
+    return False
+
+
+def _extract_choice_letter(ans: str) -> str:
+    s = str(ans or "").strip()
+    if not s:
+        return ""
+    m = _CHOICE_ANS_LETTER_RE.match(s)
+    if m:
+        return m.group(1).upper()
+    m2 = _CHOICE_ANS_ANY_RE.search(s)
+    if m2:
+        return m2.group(1).upper()
+    return ""
+
+
+def _check_and_normalize_choice_answer(item: Dict[str, Any]) -> None:
+    """选择题选项一致性自检：
+    1. 尝试把仅填数值的答案自动匹配回原题选项字母（如 "(52/3)° 或 (116/3)°" → "D（(52/3)° 或 (116/3)°）"）；
+    2. 若选择题答案既无 A/B/C/D 字母又未命中选项，标记 choice_mismatch=True 触发快慢自适应深度思考重算。
+    """
+    opts = _parse_choice_options(str(item.get("stem_txt") or ""))
+    is_choice = _is_choice_item(item, opts)
+    item["choice_mismatch"] = False
+    item["answer_warning"] = ""
+    if not is_choice:
+        return
+
+    cur_ans = str(item.get("correct_ans") or "").strip()
+    letter = _extract_choice_letter(cur_ans)
+    if letter and (not opts or letter in opts):
+        # 已有明确选项字母且在选项集合中；若只写了单字母且题干解析出了对应值，补全显示更直观
+        if len(cur_ans) == 1 and letter in opts and len(opts[letter]) <= 36:
+            item["correct_ans"] = f"{letter}（{opts[letter]}）"
+        return
+
+    # 没有选项字母时，尝试按归一化文本反查是否唯一命中某个选项（精确匹配优先，防止 A=(52/3)° 子串撞上 D=(52/3)°或(116/3)°）
+    if cur_ans and opts:
+        n_ans = _norm_ans_cmp(re.sub(r"^[a-zA-Zθxy]\s*=\s*", "", cur_ans))
+        exact_m = []
+        fuzzy_m = []
+        for k, v in opts.items():
+            nv = _norm_ans_cmp(re.sub(r"^[a-zA-Zθxy]\s*=\s*", "", v))
+            if not nv or not n_ans:
+                continue
+            if n_ans == nv:
+                exact_m.append((k, v))
+            elif len(n_ans) >= 2 and (n_ans in nv or nv in n_ans):
+                fuzzy_m.append((k, v))
+        chosen = exact_m if len(exact_m) == 1 else (fuzzy_m if len(fuzzy_m) == 1 else [])
+        if chosen:
+            k, v = chosen[0]
+            item["correct_ans"] = f"{k}（{v}）"
+            return
+
+    # 选择题未命中任何 A/B/C/D 选项 → 标红告警并触发自动深度思考重算
+    item["choice_mismatch"] = True
+    item["answer_warning"] = "选择题答案未命中 A/B/C/D 选项（可能是读图或推理偏差），建议点击「🧠 深度重算」或对照原卷微调。"
+    try:
+        item["confidence"] = min(float(item.get("confidence", 0.9)), 0.65)
+    except Exception:
+        item["confidence"] = 0.65
+
+
+_MESSY_STEP_RE = re.compile(r"(?:不在选项中|错[。，,]\s*应为|较难直接求|定值[？?]|重新校验|推翻重算|矛盾[）)]?或重新)")
+
+
+def _needs_deep_think_retry(parsed: Dict[str, Any]) -> bool:
+    items = parsed.get("items") or []
+    if not items:
+        return False
+    for it in items:
+        if it.get("choice_mismatch"):
+            return True
+        ans = str(it.get("correct_ans") or "").strip()
+        if not ans or ans in ("待补充", "未知", "无法确定"):
+            return True
+        steps_txt = "\n".join(str(s or "") for s in (it.get("steps") or []))
+        if _MESSY_STEP_RE.search(steps_txt):
+            return True
+    return False
+
+
 def _postprocess_exam_result(
     parsed: Dict[str, Any],
     was_partial: bool,
@@ -461,10 +582,12 @@ def _postprocess_exam_result(
     image_path: Path,
     forbidden_rules: List[str],
     single_question: bool = False,
+    deep_thought: bool = False,
 ) -> Dict[str, Any]:
-    """统一执行答案与步骤一致性校验、八上超纲护栏校验、标尺坐标归一化、像素防腰斩与空白图告警。"""
+    """统一执行答案与步骤一致性校验、选择题选项自检、八上超纲护栏校验、标尺坐标归一化、像素防腰斩与空白图告警。"""
     for it in parsed.get("items") or []:
         _reconcile_answer_with_steps(it)
+        _check_and_normalize_choice_answer(it)
         ok, hits = check_guard(
             [it.get("wrong_txt"), it.get("why_txt"), it.get("fix_txt")] + list(it.get("steps") or []),
             forbidden_rules,
@@ -473,6 +596,7 @@ def _postprocess_exam_result(
         it["guard_hits"] = hits
         it["stem_txt"] = str(it.get("stem_txt") or "").strip()
         it["has_figure"] = bool(it.get("has_figure", False))
+        it["deep_thought"] = bool(deep_thought)
         try:
             it["confidence"] = float(it.get("confidence", 0.9))
         except Exception:
@@ -565,8 +689,10 @@ async def analyze_exam_image_via_promo(
     grade_label: str = "上海沪教版八年级上数学",
     subject: str = "数学",
     single_question: bool = False,
+    deep_think: bool = False,
+    _is_auto_retry: bool = False,
 ) -> Dict[str, Any]:
-    """通过 auth.learnbox.cc 官方推广免配置网关代调视觉模型（零本地密钥、云端严格控额、失败不扣次）。"""
+    """通过 auth.learnbox.cc 官方推广免配置网关代调视觉模型（支持快慢自适应深度思考回退、失败不扣次）。"""
     base = (server_url or "").strip().rstrip("/")
     if not base:
         raise ValueError("官方体验网关地址未配置，请前往「家长与 API」填入您自己的 API。")
@@ -582,8 +708,10 @@ async def analyze_exam_image_via_promo(
         "license_token": license_token or "",
         "prompt": prompt,
         "image_b64": b64,
-        "max_tokens": 2048 if single_question else 8192,
+        "max_tokens": (6144 if single_question else 8192) if deep_think else (2048 if single_question else 8192),
         "single_question": bool(single_question),
+        "deep_think": bool(deep_think),
+        "is_auto_retry": bool(_is_auto_retry),
     }
     resp = None
     last_exc: Optional[Exception] = None
@@ -628,10 +756,32 @@ async def analyze_exam_image_via_promo(
         raise ValueError("官方体验模型未返回合法的错题列表，请重试。")
 
     out = _postprocess_exam_result(
-        parsed, was_partial, finish, image_path, forbidden_rules, single_question=single_question
+        parsed, was_partial, finish, image_path, forbidden_rules,
+        single_question=single_question, deep_thought=deep_think,
     )
     if isinstance(data.get("quota"), dict):
         out["promo_quota"] = data["quota"]
+
+    # 快慢自适应（方案 A）：单题快速识别若发现选择题未命中 A/B/C/D 或答案为空，自动免二次扣费升级深度思考重算一次
+    if not deep_think and not _is_auto_retry and single_question and _needs_deep_think_retry(out):
+        try:
+            deep_out = await analyze_exam_image_via_promo(
+                server_url=server_url,
+                device_id=device_id,
+                license_token=license_token,
+                image_path=image_path,
+                kp_catalog=kp_catalog,
+                forbidden_rules=forbidden_rules,
+                grade_label=grade_label,
+                subject=subject,
+                single_question=single_question,
+                deep_think=True,
+                _is_auto_retry=True,
+            )
+            if deep_out.get("items") and (not _needs_deep_think_retry(deep_out) or len(deep_out["items"]) >= len(out.get("items") or [])):
+                return deep_out
+        except Exception:
+            pass
     return out
 
 
@@ -645,8 +795,10 @@ async def analyze_exam_image(
     grade_label: str = "上海沪教版八年级上数学",
     subject: str = "数学",
     single_question: bool = False,
+    deep_think: bool = False,
+    _is_auto_retry: bool = False,
 ) -> Dict[str, Any]:
-    """调用客户自备视觉模型识别试卷照片中的错题，返回结构化 JSON。"""
+    """调用客户自备视觉模型识别试卷照片中的错题，返回结构化 JSON（支持快慢自适应深度思考回退）。"""
     url = _normalize_base_url(base_url)
     if not url or not vision_model:
         raise ValueError("尚未配置视觉模型 API，请先在「家长与 API」页填入您的模型地址和名称。")
@@ -657,7 +809,7 @@ async def analyze_exam_image(
     prompt = _build_exam_prompt(
         kp_catalog, forbidden_rules, grade_label, subject=subject, single_question=single_question
     )
-    default_max_tokens = 2048 if single_question else 8192
+    default_max_tokens = (6144 if single_question else 8192) if deep_think else (2048 if single_question else 8192)
 
     base_payload: Dict[str, Any] = {
         "model": vision_model.strip(),
@@ -697,17 +849,24 @@ async def analyze_exam_image(
         finish = str(ch0.get("finish_reason") or "")
         return content, reasoning, finish
 
-    # 策略链：① 顶层 + 模板双关深度思考（兼容百炼/硅基/New-API/MLX/vLLM）→ ② 模板关思考 → ③ 标准 OpenAI → ④ 整页兼容 4096 上限
+    # 策略链：快速模式关思考链 / 深度模式显式开思考链 + 自动降级兼容不同 OpenAI 网关
     raw, reasoning, finish = "", "", ""
     parsed = None
     was_partial = False
-    attempts: List[Dict[str, Any]] = [
-        {"enable_thinking": False, "chat_template_kwargs": {"enable_thinking": False}, "max_tokens": default_max_tokens},
-        {"chat_template_kwargs": {"enable_thinking": False}, "max_tokens": default_max_tokens},
-        {"max_tokens": default_max_tokens},
-    ]
-    if not single_question:
-        attempts.append({"max_tokens": 4096})
+    if deep_think:
+        attempts: List[Dict[str, Any]] = [
+            {"enable_thinking": True, "chat_template_kwargs": {"enable_thinking": True}, "max_tokens": default_max_tokens},
+            {"chat_template_kwargs": {"enable_thinking": True}, "max_tokens": default_max_tokens},
+            {"max_tokens": default_max_tokens},
+        ]
+    else:
+        attempts = [
+            {"enable_thinking": False, "chat_template_kwargs": {"enable_thinking": False}, "max_tokens": default_max_tokens},
+            {"chat_template_kwargs": {"enable_thinking": False}, "max_tokens": default_max_tokens},
+            {"max_tokens": default_max_tokens},
+        ]
+        if not single_question:
+            attempts.append({"max_tokens": 4096})
     last_err: Optional[Exception] = None
     for idx_try, extra_cfg in enumerate(attempts):
         try:
@@ -733,10 +892,8 @@ async def analyze_exam_image(
             last_err = rt_exc
             st = getattr(rt_exc, "http_status", 0)
             rb = getattr(rt_exc, "raw_body", "").lower()
-            # 认证、余额不足、限流、模型不存在等确定性错误无需重试，立即给出人话原因
             if st in (401, 402, 403, 404, 429) or any(k in rb for k in ("insufficient_quota", "insufficient balance", "arrearage")):
                 raise
-            # HTTP 400/422 可能是端点不支持 chat_template_kwargs 或 max_tokens=8192 超出该小模型上限 -> 自动尝试下一档
             if idx_try < len(attempts) - 1 and st in (400, 422):
                 continue
             raise
@@ -751,6 +908,27 @@ async def analyze_exam_image(
             raise ValueError("本页错题过多，超出模型单次输出上限（8192 tokens），请将本页试卷拆成上下两半分别拍摄。")
         raise ValueError(str(last_err or "模型未返回合法结构化结果，请重试。"))
 
-    return _postprocess_exam_result(
-        parsed, was_partial, finish, image_path, forbidden_rules, single_question=single_question
+    out = _postprocess_exam_result(
+        parsed, was_partial, finish, image_path, forbidden_rules,
+        single_question=single_question, deep_thought=deep_think,
     )
+    if not deep_think and not _is_auto_retry and single_question and _needs_deep_think_retry(out):
+        try:
+            deep_out = await analyze_exam_image(
+                base_url=base_url,
+                api_key=api_key,
+                vision_model=vision_model,
+                image_path=image_path,
+                kp_catalog=kp_catalog,
+                forbidden_rules=forbidden_rules,
+                grade_label=grade_label,
+                subject=subject,
+                single_question=single_question,
+                deep_think=True,
+                _is_auto_retry=True,
+            )
+            if deep_out.get("items") and (not _needs_deep_think_retry(deep_out) or len(deep_out["items"]) >= len(out.get("items") or [])):
+                return deep_out
+        except Exception:
+            pass
+    return out

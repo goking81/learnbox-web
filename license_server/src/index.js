@@ -589,7 +589,10 @@ async function handleVisionAnalyze(request, env) {
   const prompt = String(body.prompt || '')
   const imageB64 = String(body.image_b64 || '')
   const singleQuestion = Boolean(body.single_question)
-  const maxTokens = Math.min(8192, Math.max(1024, parseInt(body.max_tokens || (singleQuestion ? '2048' : '8192'), 10) || (singleQuestion ? 2048 : 8192)))
+  const deepThink = Boolean(body.deep_think)
+  const isAutoRetry = Boolean(body.is_auto_retry)
+  const defaultToks = deepThink ? (singleQuestion ? 6144 : 8192) : (singleQuestion ? 2048 : 8192)
+  const maxTokens = Math.min(8192, Math.max(deepThink ? 4096 : 1024, parseInt(body.max_tokens || String(defaultToks), 10) || defaultToks))
 
   if (!deviceId || !/^LBXD-[0-9A-F]{12,24}$/i.test(deviceId)) {
     return jsonResp({ error: '无效的设备标识，请升级至最新 LearnBox 客户端后重试。', code: 'INVALID_DEVICE' }, 400)
@@ -619,7 +622,7 @@ async function handleVisionAnalyze(request, env) {
 
   // 1. 先检查单设备每分钟限流（防脚本并发刷爆自建 GPU）
   const devRow = await env.DB.prepare(
-    'SELECT used_pages, last_day_bucket, day_count, last_minute_bucket, minute_count FROM promo_device_usage WHERE device_id = ?',
+    'SELECT used_pages, last_day_bucket, day_count, last_minute_bucket, minute_count, last_used_at FROM promo_device_usage WHERE device_id = ?',
   )
     .bind(deviceId)
     .first()
@@ -630,8 +633,17 @@ async function handleVisionAnalyze(request, env) {
     )
   }
 
-  // 2. 种子内测无限码跳过全站 2000 页天花板；普通设备原子扣减全站总池
-  if (!promoUnlimited) {
+  // 快慢自适应自动深度重算兜底：若该设备 120 秒内刚识别过 1 页且触发了选项自检自动重算，免重复扣减额度
+  const recentAutoRetryFree = Boolean(
+    isAutoRetry &&
+    devRow &&
+    devRow.last_used_at &&
+    now.getTime() - Date.parse(String(devRow.last_used_at)) <= 120_000,
+  )
+  const skipQuotaCharge = promoUnlimited || recentAutoRetryFree
+
+  // 2. 种子内测无限码与 2 分钟内自动深度重算免扣全站总池；普通设备原子扣减全站总池
+  if (!skipQuotaCharge) {
     const gRes = await env.DB.prepare(
       'UPDATE promo_global_quota SET used_pages = used_pages + 1, updated_at = ? WHERE id = 1 AND used_pages < ?',
     )
@@ -657,7 +669,7 @@ async function handleVisionAnalyze(request, env) {
     .bind(deviceId, dayBucket, minuteBucket, nowIso)
     .run()
 
-  if (promoUnlimited) {
+  if (skipQuotaCharge) {
     await env.DB.prepare(
       `UPDATE promo_device_usage
        SET used_pages = used_pages + 1,
@@ -731,11 +743,17 @@ async function handleVisionAnalyze(request, env) {
     max_tokens: maxTokens,
   }
 
-  const attempts = [
-    { ...basePayload, enable_thinking: false, chat_template_kwargs: { enable_thinking: false } },
-    { ...basePayload, chat_template_kwargs: { enable_thinking: false } },
-    basePayload,
-  ]
+  const attempts = deepThink
+    ? [
+        { ...basePayload, enable_thinking: true, chat_template_kwargs: { enable_thinking: true } },
+        { ...basePayload, chat_template_kwargs: { enable_thinking: true } },
+        basePayload,
+      ]
+    : [
+        { ...basePayload, enable_thinking: false, chat_template_kwargs: { enable_thinking: false } },
+        { ...basePayload, chat_template_kwargs: { enable_thinking: false } },
+        basePayload,
+      ]
 
   let upstreamData = null
   let lastErrMsg = '官方体验识别服务暂时繁忙，请稍后重试。'
@@ -778,7 +796,7 @@ async function handleVisionAnalyze(request, env) {
   }
 
   if (!upstreamData) {
-    await refundPromoQuota(env, deviceId, nowIso, dayBucket, promoUnlimited)
+    await refundPromoQuota(env, deviceId, nowIso, dayBucket, skipQuotaCharge)
     return jsonResp({ error: lastErrMsg, code: 'UPSTREAM_ERROR' }, lastStatus)
   }
 
@@ -789,7 +807,7 @@ async function handleVisionAnalyze(request, env) {
   const finishReason = String(ch0.finish_reason || '')
 
   if (!content.trim() && !reasoning.trim()) {
-    await refundPromoQuota(env, deviceId, nowIso, dayBucket, promoUnlimited)
+    await refundPromoQuota(env, deviceId, nowIso, dayBucket, skipQuotaCharge)
     return jsonResp(
       { error: '官方体验模型返回空内容（本次未扣减您的额度），请重试或拆成半页重拍。', code: 'UPSTREAM_EMPTY' },
       502,

@@ -30,6 +30,7 @@ const examTitle = ref('')
 const examDate = ref(new Date().toISOString().slice(0, 10))
 const uploading = ref(false)
 const analyzing = ref(false)
+const analyzingDeep = ref(false)
 const analyzeElapsedSec = ref(0)
 const analyzeProgress = ref({ done: 0, total: 1 })
 let analyzeTickTimer = null
@@ -537,13 +538,15 @@ function stopAnalyzeClock() {
   }
 }
 
-async function runAnalyze(onlyPage = null, forceSingle = null) {
+async function runAnalyze(onlyPage = null, forceSingle = null, deepThink = false) {
   if (!uploadData.value) return
   const uploadId = uploadData.value.upload_id
   const useSingle = forceSingle !== null ? !!forceSingle : lastAnalyzeSingle.value
   const mySeq = ++analyzeRunSeq
+  analyzingDeep.value = !!deepThink
   if (onlyPage != null) {
     retryingPage.value = onlyPage
+    startAnalyzeClock()
   } else {
     analyzing.value = true
     analyzeProgress.value = { done: 0, total: onlyPage != null ? 1 : (uploadData.value?.files?.length || 1) }
@@ -558,7 +561,7 @@ async function runAnalyze(onlyPage = null, forceSingle = null) {
     let startRes = null
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        startRes = await api.startAnalyzeUpload(uploadId, onlyPage, useSingle)
+        startRes = await api.startAnalyzeUpload(uploadId, onlyPage, useSingle, !!deepThink)
         break
       } catch (startErr) {
         if (attempt === 1) throw startErr
@@ -619,6 +622,9 @@ async function runAnalyze(onlyPage = null, forceSingle = null) {
       stem_txt: it.stem_txt || '',
       has_figure: !!it.has_figure,
       crop_warning: it.crop_warning || '',
+      answer_warning: it.answer_warning || '',
+      choice_mismatch: !!it.choice_mismatch,
+      deep_thought: !!it.deep_thought,
       stepsText: (it.steps || []).join('\n'),
     }))
     if (onlyPage != null) {
@@ -638,6 +644,7 @@ async function runAnalyze(onlyPage = null, forceSingle = null) {
   } finally {
     if (mySeq === analyzeRunSeq) {
       analyzing.value = false
+      analyzingDeep.value = false
       retryingPage.value = null
       stopAnalyzeClock()
     }
@@ -1227,10 +1234,18 @@ onUnmounted(() => {
 
           <div class="flex flex-wrap items-center gap-2 text-xs">
             <span class="whitespace-nowrap">{{ lastAnalyzeSingle ? '已切出 1 道单题' : `已收到 ${uploadData?.files?.length || 0} 页试卷` }}</span>
-            <button @click="runAnalyze()" :disabled="analyzing || retryingPage !== null || !!rotatingKey" class="px-3 py-1.5 rounded-lg bg-[#1f6f54] text-white font-semibold cursor-pointer disabled:opacity-50 whitespace-nowrap">
-              {{ analyzing
+            <button @click="runAnalyze(null, null, false)" :disabled="analyzing || retryingPage !== null || !!rotatingKey" class="px-3 py-1.5 rounded-lg bg-[#1f6f54] text-white font-semibold cursor-pointer disabled:opacity-50 whitespace-nowrap">
+              {{ analyzing && !analyzingDeep
                 ? (lastAnalyzeSingle ? `🎯 单题 AI 精读中… ${analyzeElapsedSec}s` : `⏳ 视觉模型识别中… ${analyzeElapsedSec}s`)
                 : (lastAnalyzeSingle ? '✨ 重新识别本题' : '✨ 重新识别全部页') }}
+            </button>
+            <button
+              @click="runAnalyze(null, null, true)"
+              :disabled="analyzing || retryingPage !== null || !!rotatingKey"
+              class="px-3 py-1.5 rounded-lg border border-indigo-300 bg-indigo-50 text-indigo-800 hover:bg-indigo-100 font-semibold cursor-pointer disabled:opacity-50 whitespace-nowrap"
+              title="压轴几何/多解难题开启深度思考模型严谨验算（约 15–35 秒）"
+            >
+              {{ (analyzing || retryingPage !== null) && analyzingDeep ? `🧠 深度推理验算中… ${analyzeElapsedSec}s` : '🧠 深度思考重算' }}
             </button>
             <button @click="addManualItem" class="px-3 py-1.5 rounded-lg border border-[#dfe6e1] hover:border-[#1f6f54] cursor-pointer whitespace-nowrap">
               + 手动补录一题
@@ -1305,12 +1320,14 @@ onUnmounted(() => {
             <div class="space-y-3 min-w-0">
               <div v-if="analyzing" class="p-6 sm:p-8 rounded-xl border border-[#e6ece8] bg-[#fafcf9] text-center text-xs text-[#607268] space-y-2">
                 <div class="font-semibold text-[#17261f]">
-                  {{ lastAnalyzeSingle
-                    ? `🎯 正在极速精读您框选的单道错题（跳过整页找框，直出题干、步骤与答案）· 已耗时 ${analyzeElapsedSec} 秒`
-                    : `⏳ 正在逐页调用视觉模型（已完成 ${analyzeProgress.done}/${analyzeProgress.total} 页）· 已耗时 ${analyzeElapsedSec} 秒` }}
+                  {{ analyzingDeep
+                    ? `🧠 正在开启深度推理链严谨验算（攻克几何/多解/压轴题）· 已耗时 ${analyzeElapsedSec} 秒`
+                    : (lastAnalyzeSingle
+                      ? `🎯 正在极速精读您框选的单道错题（若选择题异常将自动切深度验算）· 已耗时 ${analyzeElapsedSec} 秒`
+                      : `⏳ 正在逐页调用视觉模型（已完成 ${analyzeProgress.done}/${analyzeProgress.total} 页）· 已耗时 ${analyzeElapsedSec} 秒`) }}
                 </div>
-                <div v-if="analyzeElapsedSec >= 20" class="text-[11px] text-amber-700">
-                  模型正在严谨推导解题步骤与验算答案（偶遇并发排队约需 15–45 秒），请稍候勿关闭页面…
+                <div v-if="analyzeElapsedSec >= 20 || analyzingDeep" class="text-[11px] text-amber-700">
+                  模型正在逐角推导与核对 A/B/C/D 选项（约 15–45 秒，已采用短轮询防断连，请稍候勿关闭页面）…
                 </div>
                 <div v-else class="text-[11px] text-[#7a8b82]">
                   {{ lastAnalyzeSingle ? '单题极速通道通常 6–15 秒内返回…' : '每页约 10–30 秒，请稍候…' }}
@@ -1338,13 +1355,26 @@ onUnmounted(() => {
                     <input type="checkbox" v-model="it.has_figure" class="accent-[#1f6f54]" />
                     <span>含几何图</span>
                   </label>
+                  <span v-if="it.deep_thought" class="px-2 py-0.5 rounded bg-indigo-50 border border-indigo-200 text-indigo-700 font-semibold">
+                    🧠 已深度验算
+                  </span>
                   <span v-if="it.confidence < 0.8" class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold">
                     置信度 {{ Math.round(it.confidence * 100) }}% · 请复核
                   </span>
                   <span v-if="!it.guard_passed" class="px-2 py-0.5 rounded bg-red-100 text-red-700 font-semibold">
                     ⚠️ 护栏命中：{{ it.guard_hits.join('、') }}
                   </span>
-                  <div class="ml-auto flex items-center gap-1.5">
+                  <div class="ml-auto flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      @click="runAnalyze(it.page || 1, null, true)"
+                      :disabled="analyzing || retryingPage !== null"
+                      class="px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer transition disabled:opacity-40"
+                      :class="it.choice_mismatch ? 'bg-indigo-600 text-white border-indigo-600 hover:bg-indigo-700' : 'bg-indigo-50/70 border-indigo-200 text-indigo-700 hover:bg-indigo-100'"
+                      title="对本题开启深度思考链重新验算"
+                    >
+                      {{ retryingPage === (it.page || 1) && analyzingDeep ? `🧠 重算中 ${analyzeElapsedSec}s` : '🧠 深度重算' }}
+                    </button>
                     <button
                       type="button"
                       @click="openCropEditor(idx)"
@@ -1362,6 +1392,14 @@ onUnmounted(() => {
                       {{ it.editing ? '✓ 完成微调' : '✏️ 微调原文' }}
                     </button>
                   </div>
+                </div>
+
+                <!-- 选择题选项未命中告警 -->
+                <div v-if="it.answer_warning" class="px-3 py-2 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 text-[11.5px] flex flex-wrap items-center justify-between gap-2">
+                  <span>⚠️ {{ it.answer_warning }}</span>
+                  <button type="button" @click="runAnalyze(it.page || 1, null, true)" :disabled="analyzing || retryingPage !== null" class="px-2 py-0.5 rounded bg-indigo-600 text-white font-semibold cursor-pointer disabled:opacity-40">
+                    🧠 立即深度重算
+                  </button>
                 </div>
 
                 <!-- 空白/异常裁图即时告警 -->

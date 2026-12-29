@@ -2691,6 +2691,7 @@ async def _execute_analyze_upload(
     upload_id: str,
     page: Optional[int] = None,
     single: bool = False,
+    deep_think: bool = False,
     job_key: Optional[Tuple[str, str]] = None,
 ) -> Dict[str, Any]:
     """核心逐页/单题容错识别逻辑（供同步 /analyze 与异步 /analyze-start 共用）。"""
@@ -2749,6 +2750,7 @@ async def _execute_analyze_upload(
                     grade_label=grade_lbl,
                     subject=sub,
                     single_question=single,
+                    deep_think=deep_think,
                 )
                 if isinstance(res.get("promo_quota"), dict):
                     latest_promo_quota = res["promo_quota"]
@@ -2763,6 +2765,7 @@ async def _execute_analyze_upload(
                     grade_label=grade_lbl,
                     subject=sub,
                     single_question=single,
+                    deep_think=deep_think,
                 )
             if not rec_title and res.get("exam_title"):
                 rec_title = str(res["exam_title"]).strip()
@@ -2824,9 +2827,10 @@ async def analyze_upload(
     upload_id: str,
     page: Optional[int] = Query(None, ge=1),
     single: bool = Query(False),
+    deep: bool = Query(False),
 ):
-    """兼容旧版同步识卷接口（保留向后兼容）。"""
-    return await _execute_analyze_upload(upload_id, page=page, single=single)
+    """兼容旧版同步识卷接口（保留向后兼容，支持 ?deep=true 深度思考重算）。"""
+    return await _execute_analyze_upload(upload_id, page=page, single=single, deep_think=deep)
 
 
 @app.post("/api/uploads/{upload_id}/analyze-start")
@@ -2834,6 +2838,7 @@ async def start_analyze_upload(
     upload_id: str,
     page: Optional[int] = Query(None, ge=1),
     single: bool = Query(False),
+    deep: bool = Query(False),
 ):
     """异步启动 AI 识卷任务（50ms 立即返回，前端每 1.5s 短轮询 /status，彻底杜绝手机断连与 Cloudflare 524 超时）。"""
     _prune_analyze_jobs()
@@ -2871,6 +2876,7 @@ async def start_analyze_upload(
         "updated_at": now_ts,
         "total_pages": len(target_files),
         "done_pages": 0,
+        "deep_think": bool(deep),
         "result": None,
         "error": "",
     }
@@ -2878,7 +2884,7 @@ async def start_analyze_upload(
     async def _bg_worker():
         toks = set_tenant_context(tdir, meta) if is_cloud_mode() else None
         try:
-            res = await _execute_analyze_upload(upload_id, page=page, single=single, job_key=job_key)
+            res = await _execute_analyze_upload(upload_id, page=page, single=single, deep_think=deep, job_key=job_key)
             _ANALYZE_JOBS[job_key].update({
                 "status": "analyzed",
                 "updated_at": time.time(),
