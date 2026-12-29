@@ -30,6 +30,8 @@ const examTitle = ref('')
 const examDate = ref(new Date().toISOString().slice(0, 10))
 const uploading = ref(false)
 const analyzing = ref(false)
+const analyzeElapsedSec = ref(0)
+let analyzeTickTimer = null
 const rotatingKey = ref('') // '' | 'all' | 'p1' ...
 const retryingPage = ref(null)
 const confirming = ref(false)
@@ -115,6 +117,7 @@ const hasLandscapePending = computed(() =>
 )
 
 const hasLandscapeUploaded = computed(() =>
+  !lastAnalyzeSingle.value &&
   (uploadData.value?.files || []).some((f) => f.w > 0 && f.h > 0 && f.w > f.h * 1.15),
 )
 
@@ -514,6 +517,21 @@ function reset() {
   if (props.open) initLanAndPoll()
 }
 
+function startAnalyzeClock() {
+  stopAnalyzeClock()
+  analyzeElapsedSec.value = 0
+  analyzeTickTimer = setInterval(() => {
+    analyzeElapsedSec.value += 1
+  }, 1000)
+}
+
+function stopAnalyzeClock() {
+  if (analyzeTickTimer) {
+    clearInterval(analyzeTickTimer)
+    analyzeTickTimer = null
+  }
+}
+
 async function runAnalyze(onlyPage = null, forceSingle = null) {
   if (!uploadData.value) return
   const useSingle = forceSingle !== null ? !!forceSingle : lastAnalyzeSingle.value
@@ -521,6 +539,7 @@ async function runAnalyze(onlyPage = null, forceSingle = null) {
     retryingPage.value = onlyPage
   } else {
     analyzing.value = true
+    startAnalyzeClock()
     pageErrors.value = []
     pageWarnings.value = []
   }
@@ -555,6 +574,7 @@ async function runAnalyze(onlyPage = null, forceSingle = null) {
   } finally {
     analyzing.value = false
     retryingPage.value = null
+    stopAnalyzeClock()
   }
 }
 
@@ -660,6 +680,7 @@ watch(() => props.open, (isOpen) => {
 watch([selectedIp, qrMode, cloudOrigin, cloudQrToken], renderQr)
 onUnmounted(() => {
   stopPoll()
+  stopAnalyzeClock()
   clearPendingFiles()
 })
 </script>
@@ -1119,7 +1140,7 @@ onUnmounted(() => {
                 type="button"
                 @click="rotateUploadedPage(0, 90)"
                 :disabled="!!rotatingKey || analyzing"
-                class="px-2.5 py-1.5 rounded-lg bg-amber-600 text-white font-bold hover:bg-amber-700 disabled:opacity-50 cursor-pointer"
+                class="px-2.5 py-1.5 rounded-lg bg-amber-600 text-white font-bold hover:bg-amber-700 disabled:opacity-50 cursor-pointer whitespace-nowrap"
               >
                 {{ rotatingKey === 'all' ? '旋正中…' : '↻ 全部顺时针转 90°' }}
               </button>
@@ -1127,7 +1148,7 @@ onUnmounted(() => {
                 type="button"
                 @click="rotateUploadedPage(0, -90)"
                 :disabled="!!rotatingKey || analyzing"
-                class="px-2.5 py-1.5 rounded-lg border border-amber-400 bg-white text-amber-900 font-semibold hover:bg-amber-100 disabled:opacity-50 cursor-pointer"
+                class="px-2.5 py-1.5 rounded-lg border border-amber-400 bg-white text-amber-900 font-semibold hover:bg-amber-100 disabled:opacity-50 cursor-pointer whitespace-nowrap"
               >
                 ↺ 全部逆时针转 90°
               </button>
@@ -1135,11 +1156,13 @@ onUnmounted(() => {
           </div>
 
           <div class="flex flex-wrap items-center gap-2 text-xs">
-            <span>已收到 <b>{{ uploadData?.files?.length || 0 }}</b> 页试卷</span>
-            <button @click="runAnalyze()" :disabled="analyzing || retryingPage !== null || !!rotatingKey" class="px-3 py-1.5 rounded-lg bg-[#1f6f54] text-white font-semibold cursor-pointer disabled:opacity-50">
-              {{ analyzing ? '正在逐页调用视觉模型识别中…' : '✨ 重新识别全部页' }}
+            <span class="whitespace-nowrap">{{ lastAnalyzeSingle ? '已切出 1 道单题' : `已收到 ${uploadData?.files?.length || 0} 页试卷` }}</span>
+            <button @click="runAnalyze()" :disabled="analyzing || retryingPage !== null || !!rotatingKey" class="px-3 py-1.5 rounded-lg bg-[#1f6f54] text-white font-semibold cursor-pointer disabled:opacity-50 whitespace-nowrap">
+              {{ analyzing
+                ? (lastAnalyzeSingle ? `🎯 单题 AI 精读中… ${analyzeElapsedSec}s` : `⏳ 视觉模型识别中… ${analyzeElapsedSec}s`)
+                : (lastAnalyzeSingle ? '✨ 重新识别本题' : '✨ 重新识别全部页') }}
             </button>
-            <button @click="addManualItem" class="px-3 py-1.5 rounded-lg border border-[#dfe6e1] hover:border-[#1f6f54] cursor-pointer">
+            <button @click="addManualItem" class="px-3 py-1.5 rounded-lg border border-[#dfe6e1] hover:border-[#1f6f54] cursor-pointer whitespace-nowrap">
               + 手动补录一题
             </button>
           </div>
@@ -1210,8 +1233,18 @@ onUnmounted(() => {
             </div>
 
             <div class="space-y-3 min-w-0">
-              <div v-if="analyzing" class="p-8 rounded-xl border border-[#e6ece8] text-center text-xs text-[#607268]">
-                ⏳ 正在逐页调用您配置的视觉模型（已启用 0~100 坐标标尺辅助定位 + 题干转录），每页约 10–30 秒…
+              <div v-if="analyzing" class="p-6 sm:p-8 rounded-xl border border-[#e6ece8] bg-[#fafcf9] text-center text-xs text-[#607268] space-y-2">
+                <div class="font-semibold text-[#17261f]">
+                  {{ lastAnalyzeSingle
+                    ? `🎯 正在极速精读您框选的单道错题（跳过整页找框，直出题干、步骤与答案）· 已耗时 ${analyzeElapsedSec} 秒`
+                    : `⏳ 正在逐页调用视觉模型（0~100 坐标标尺辅助定位 + 题干转录）· 已耗时 ${analyzeElapsedSec} 秒` }}
+                </div>
+                <div v-if="analyzeElapsedSec >= 20" class="text-[11px] text-amber-700">
+                  模型正在严谨推导解题步骤与验算答案（偶遇并发排队约需 15–45 秒），请稍候勿关闭页面…
+                </div>
+                <div v-else class="text-[11px] text-[#7a8b82]">
+                  {{ lastAnalyzeSingle ? '单题极速通道通常 6–15 秒内返回…' : '每页约 10–30 秒，请稍候…' }}
+                </div>
               </div>
               <div
                 v-for="(it, idx) in items"
@@ -1327,10 +1360,10 @@ onUnmounted(() => {
             </div>
           </div>
 
-          <div class="flex justify-end gap-2 pt-2 border-t border-[#e6ece8]">
-            <button @click="reset" class="px-4 py-2 rounded-xl border border-[#dfe6e1] text-xs cursor-pointer">重新上传</button>
-            <button @click="confirmAll" :disabled="confirming || !items.length" class="px-5 py-2 rounded-xl bg-[#1f6f54] text-white text-xs font-semibold disabled:opacity-40 cursor-pointer">
-              {{ confirming ? '裁图并匹配同考法中…' : '确认入库并自动配同考法 3 题 →' }}
+          <div class="flex items-center justify-end gap-2 pt-2 border-t border-[#e6ece8]">
+            <button @click="reset" class="px-3.5 sm:px-4 py-2 rounded-xl border border-[#dfe6e1] text-xs cursor-pointer whitespace-nowrap shrink-0">重新上传</button>
+            <button @click="confirmAll" :disabled="confirming || !items.length" class="flex-1 sm:flex-none px-4 sm:px-5 py-2 rounded-xl bg-[#1f6f54] text-white text-xs font-semibold disabled:opacity-40 cursor-pointer text-center">
+              {{ confirming ? '裁图并匹配同考法中…' : '确认入库并配同考法 3 题 →' }}
             </button>
           </div>
         </div>

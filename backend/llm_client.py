@@ -533,6 +533,28 @@ async def fetch_promo_quota(
     }
 
 
+def _compact_single_jpeg(image_path: Path, max_side: int = 1400) -> bytes:
+    """单题裁切图轻量化：若原图已紧凑直接原样发送，否则无损比例缩至 max_side 内加速视觉编码与传输。"""
+    raw = image_path.read_bytes()
+    try:
+        from PIL import Image
+        import io
+        with Image.open(io.BytesIO(raw)) as im:
+            w, h = im.size
+            if max(w, h) <= max_side and len(raw) <= 320_000 and (im.format or "").upper() == "JPEG":
+                return raw
+            im = im.convert("RGB")
+            if max(w, h) > max_side:
+                scale = max_side / float(max(w, h))
+                im = im.resize((max(1, int(w * scale)), max(1, int(h * scale))), Image.Resampling.LANCZOS)
+            buf = io.BytesIO()
+            im.save(buf, format="JPEG", quality=88, optimize=True)
+            out = buf.getvalue()
+            return out if len(out) < len(raw) or max(w, h) > max_side else raw
+    except Exception:
+        return raw
+
+
 async def analyze_exam_image_via_promo(
     server_url: str,
     device_id: str,
@@ -549,7 +571,7 @@ async def analyze_exam_image_via_promo(
     if not base:
         raise ValueError("官方体验网关地址未配置，请前往「家长与 API」填入您自己的 API。")
 
-    img_bytes = image_path.read_bytes() if single_question else make_ruler_annotated_jpeg(image_path, max_side=1500)
+    img_bytes = _compact_single_jpeg(image_path, max_side=1400) if single_question else make_ruler_annotated_jpeg(image_path, max_side=1500)
     b64 = base64.b64encode(img_bytes).decode("ascii")
     prompt = _build_exam_prompt(
         kp_catalog, forbidden_rules, grade_label, subject=subject, single_question=single_question
@@ -560,7 +582,8 @@ async def analyze_exam_image_via_promo(
         "license_token": license_token or "",
         "prompt": prompt,
         "image_b64": b64,
-        "max_tokens": 8192,
+        "max_tokens": 2048 if single_question else 8192,
+        "single_question": bool(single_question),
     }
     resp = None
     last_exc: Optional[Exception] = None
@@ -628,12 +651,13 @@ async def analyze_exam_image(
     if not url or not vision_model:
         raise ValueError("尚未配置视觉模型 API，请先在「家长与 API」页填入您的模型地址和名称。")
 
-    # 单题模式直接发干净裁切原图（零标尺干扰、速度更快更准）；整页模式叠画 0~100 红蓝标尺辅助多题定位
-    img_bytes = image_path.read_bytes() if single_question else make_ruler_annotated_jpeg(image_path)
+    # 单题模式直接发轻量化干净裁切原图（零标尺干扰、速度更快更准）；整页模式叠画 0~100 红蓝标尺辅助多题定位
+    img_bytes = _compact_single_jpeg(image_path, max_side=1400) if single_question else make_ruler_annotated_jpeg(image_path)
     b64 = base64.b64encode(img_bytes).decode("ascii")
     prompt = _build_exam_prompt(
         kp_catalog, forbidden_rules, grade_label, subject=subject, single_question=single_question
     )
+    default_max_tokens = 2048 if single_question else 8192
 
     base_payload: Dict[str, Any] = {
         "model": vision_model.strip(),
@@ -647,7 +671,7 @@ async def analyze_exam_image(
             }
         ],
         "temperature": 0.15,
-        "max_tokens": 8192,
+        "max_tokens": default_max_tokens,
     }
 
     async def _call_once(extra: Optional[Dict[str, Any]] = None) -> Tuple[str, str, str]:
@@ -673,15 +697,17 @@ async def analyze_exam_image(
         finish = str(ch0.get("finish_reason") or "")
         return content, reasoning, finish
 
-    # 策略链：① 8192 + 关冗长思维链 → ② 8192 标准 OpenAI 请求 → ③ 4096 兼容旧小模型上限
+    # 策略链：① 顶层 + 模板双关深度思考（兼容百炼/硅基/New-API/MLX/vLLM）→ ② 模板关思考 → ③ 标准 OpenAI → ④ 整页兼容 4096 上限
     raw, reasoning, finish = "", "", ""
     parsed = None
     was_partial = False
     attempts: List[Dict[str, Any]] = [
-        {"chat_template_kwargs": {"enable_thinking": False}, "max_tokens": 8192},
-        {"max_tokens": 8192},
-        {"max_tokens": 4096},
+        {"enable_thinking": False, "chat_template_kwargs": {"enable_thinking": False}, "max_tokens": default_max_tokens},
+        {"chat_template_kwargs": {"enable_thinking": False}, "max_tokens": default_max_tokens},
+        {"max_tokens": default_max_tokens},
     ]
+    if not single_question:
+        attempts.append({"max_tokens": 4096})
     last_err: Optional[Exception] = None
     for idx_try, extra_cfg in enumerate(attempts):
         try:

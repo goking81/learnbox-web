@@ -588,7 +588,8 @@ async function handleVisionAnalyze(request, env) {
   const licenseToken = String(body.license_token || request.headers.get('X-LearnBox-Token') || '').trim()
   const prompt = String(body.prompt || '')
   const imageB64 = String(body.image_b64 || '')
-  const maxTokens = Math.min(8192, Math.max(1024, parseInt(body.max_tokens || '8192', 10) || 8192))
+  const singleQuestion = Boolean(body.single_question)
+  const maxTokens = Math.min(8192, Math.max(1024, parseInt(body.max_tokens || (singleQuestion ? '2048' : '8192'), 10) || (singleQuestion ? 2048 : 8192)))
 
   if (!deviceId || !/^LBXD-[0-9A-F]{12,24}$/i.test(deviceId)) {
     return jsonResp({ error: '无效的设备标识，请升级至最新 LearnBox 客户端后重试。', code: 'INVALID_DEVICE' }, 400)
@@ -715,13 +716,18 @@ async function handleVisionAnalyze(request, env) {
     upstreamHeaders.Authorization = `Bearer ${cfg.apiKey}`
   }
 
+  const isQwenModel = /qwen/i.test(cfg.model || '')
+  const effectivePrompt = singleQuestion && isQwenModel && !prompt.includes('/no_think')
+    ? `${prompt}\n/no_think`
+    : prompt
+
   const basePayload = {
     model: cfg.model,
     messages: [
       {
         role: 'user',
         content: [
-          { type: 'text', text: prompt },
+          { type: 'text', text: effectivePrompt },
           { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${imageB64}` } },
         ],
       },
@@ -731,6 +737,7 @@ async function handleVisionAnalyze(request, env) {
   }
 
   const attempts = [
+    { ...basePayload, enable_thinking: false, chat_template_kwargs: { enable_thinking: false } },
     { ...basePayload, chat_template_kwargs: { enable_thinking: false } },
     basePayload,
   ]
@@ -752,7 +759,7 @@ async function handleVisionAnalyze(request, env) {
       clearTimeout(timer)
       if (!resp.ok) {
         const errTxt = (await resp.text().catch(() => '')).slice(0, 260)
-        if (i === 0 && (resp.status === 400 || resp.status === 422)) {
+        if (i < attempts.length - 1 && (resp.status === 400 || resp.status === 422)) {
           continue
         }
         lastStatus = resp.status >= 500 ? 502 : resp.status
