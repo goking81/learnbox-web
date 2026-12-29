@@ -11,6 +11,18 @@ DOMAIN="${LEARNBOX_DOMAIN:-app.learnbox.cc}"
 
 echo "=== [LearnBox Cloud] Start deploy tag=${TAG} domain=${DOMAIN} $(date -Is) ==="
 mkdir -p "${APP_ROOT}/cloud_tenants" "${APP_ROOT}/packs"
+if [ ! -s "${APP_ROOT}/.env" ]; then
+  SESSION_SECRET="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
+  cat >"${APP_ROOT}/.env" <<ENVEOF
+LEARNBOX_CLOUD_MODE=1
+LEARNBOX_TENANTS_DIR=${APP_ROOT}/cloud_tenants
+LEARNBOX_PACKS_DIR=${APP_ROOT}/packs
+LEARNBOX_CLOUD_URL=https://${DOMAIN}
+LEARNBOX_SESSION_SECRET=${SESSION_SECRET}
+ENVEOF
+  chmod 600 "${APP_ROOT}/.env"
+  echo "Generated ${APP_ROOT}/.env (chmod 600)"
+fi
 cd "${APP_ROOT}"
 
 echo "=== [1/7] Pull ${TAG} source from GitHub ==="
