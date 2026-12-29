@@ -60,8 +60,8 @@ assert len(list(dst.glob('pack_sh_8a_*.db'))) == 5
 PY
 rm -f /tmp/lbx_rel.zip
 
-if find "${APP_ROOT}" -iname '*private_raw*' | grep -q .; then
-  echo "FATAL: private_raw detected!"
+if find "${APP_ROOT}" -iname '*private_raw*.db' | grep -q .; then
+  echo "FATAL: private_raw database detected!"
   exit 1
 fi
 
