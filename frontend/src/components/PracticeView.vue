@@ -24,7 +24,9 @@ const page = ref(1)
 const pageSize = 10
 
 const loading = ref(false)
+const loadError = ref('')
 const total = ref(0)
+let listSeq = 0
 const items = ref([])
 const sections = ref([])
 const years = ref([])
@@ -40,13 +42,17 @@ function switchSource(nextSrc) {
 }
 
 async function loadKps() {
-  const res = await api.listKnowledge(props.curriculumKey, props.studentId, props.subject)
-  kps.value = res.items || []
+  try {
+    const res = await api.listKnowledge(props.curriculumKey, props.studentId, props.subject)
+    kps.value = res.items || []
+  } catch {}
 }
 
 async function fetchList(resetPage = false) {
   if (resetPage) page.value = 1
+  const seq = ++listSeq
   loading.value = true
+  loadError.value = ''
   try {
     const res = await api.searchQuestions({
       curriculum_key: props.curriculumKey,
@@ -60,6 +66,7 @@ async function fetchList(resetPage = false) {
       page: page.value,
       page_size: pageSize,
     })
+    if (seq !== listSeq) return
     total.value = res.total
     items.value = res.items || []
     sections.value = res.sections || []
@@ -67,8 +74,11 @@ async function fetchList(resetPage = false) {
     isFreeLimited.value = !!res.is_free_limited
     privateRawTotal.value = res.private_raw_total || 0
     privateRawKpCounts.value = res.private_raw_kp_counts || {}
+  } catch (err) {
+    if (seq !== listSeq) return
+    loadError.value = err?.message || '网络连接波动，暂未加载到真题列表'
   } finally {
-    loading.value = false
+    if (seq === listSeq) loading.value = false
   }
 }
 
@@ -210,6 +220,17 @@ onMounted(() => {
 
     <!-- 题目列表 -->
     <div v-if="loading" class="text-center py-12 text-xs text-[#607268]">正在加载真题与切图…</div>
+    <div v-else-if="loadError && !items.length" class="bg-white border border-amber-200 rounded-2xl p-8 text-center space-y-3">
+      <div class="text-sm font-bold text-[#17261f]">网络波动，暂未加载到{{ subject }}真题库</div>
+      <div class="text-xs text-[#607268]">{{ loadError }}</div>
+      <button
+        type="button"
+        @click="fetchList(false)"
+        class="px-4 py-2 rounded-xl bg-[#1f6f54] text-white text-xs font-semibold hover:opacity-95 cursor-pointer"
+      >
+        🔄 重新加载
+      </button>
+    </div>
     <div v-else-if="!items.length" class="bg-white border border-[#dfe6e1] rounded-2xl p-10 text-center text-sm text-[#607268]">
       没有符合条件的真题，换个筛选条件试试。
     </div>

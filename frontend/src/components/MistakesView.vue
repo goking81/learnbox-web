@@ -19,8 +19,10 @@ const mistakes = ref([])
 const statusFilter = ref('')
 const kpFilter = ref(props.initialKp || '')
 const activeId = ref(props.initialMistakeId || '')
-const loading = ref(false)
+const loading = ref(true)
+const loadError = ref('')
 const listCollapsed = ref(false)
+let loadSeq = 0
 
 function clearKpFilter() {
   kpFilter.value = ''
@@ -240,9 +242,12 @@ function stepMistake(delta) {
 }
 
 async function load() {
+  const seq = ++loadSeq
   loading.value = true
+  loadError.value = ''
   try {
     const res = await api.listMistakes(props.studentId, props.subject)
+    if (seq !== loadSeq) return
     exams.value = res.exams || []
     mistakes.value = res.mistakes || []
     if (props.initialMistakeId && mistakes.value.some((m) => m.id === props.initialMistakeId)) {
@@ -250,8 +255,11 @@ async function load() {
     } else if (!filtered.value.some((m) => m.id === activeId.value)) {
       activeId.value = filtered.value[0]?.id || mistakes.value[0]?.id || ''
     }
+  } catch (err) {
+    if (seq !== loadSeq) return
+    loadError.value = err?.message || '网络连接波动，暂未加载到错题本'
   } finally {
-    loading.value = false
+    if (seq === loadSeq) loading.value = false
   }
 }
 
@@ -520,7 +528,15 @@ defineExpose({ reload: load })
       </div>
     </div>
 
-    <div v-else-if="loading" class="py-12 text-center text-xs text-[#607268]">正在加载错题本…</div>
+    <div v-else-if="loading && !mistakes.length" class="py-12 text-center text-xs text-[#607268]">正在加载错题本…</div>
+
+    <div v-else-if="loadError && !mistakes.length" class="bg-white border border-amber-200 rounded-2xl p-8 text-center space-y-3">
+      <div class="text-sm font-bold text-[#17261f]">网络波动，暂未加载到{{ subject }}错题本</div>
+      <div class="text-xs text-[#607268]">{{ loadError }}</div>
+      <button @click="load" class="px-4 py-2 rounded-xl bg-[#1f6f54] text-white text-xs font-semibold cursor-pointer">
+        🔄 重新加载
+      </button>
+    </div>
 
     <div v-else-if="!mistakes.length" class="bg-white border border-dashed border-[#cbd5e1] rounded-2xl p-12 text-center space-y-3">
       <div class="text-4xl">📷</div>

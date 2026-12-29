@@ -20,7 +20,11 @@ const emit = defineEmits(['zoom-img', 'go-practice-kp', 'jump-mistake', 'open-li
 const list = ref([])
 const currentKp = ref(props.initialKp || '')
 const detail = ref(null)
+const listLoading = ref(true)
+const loadError = ref('')
 const loading = ref(false)
+let listSeq = 0
+let detailSeq = 0
 const filterText = ref('')
 const sortMode = ref('chapter') // 'chapter' 按教材章节(19→22) | 'freq' 按68套考频排行
 const levelFilter = ref('') // '' 全部 | '必考' | '高频' | '中频' | '基础'
@@ -184,27 +188,45 @@ const grouped = computed(() => {
 })
 
 async function loadList() {
-  const res = await api.listKnowledge(props.curriculumKey, props.studentId, props.subject)
-  list.value = res.items || []
-  if (!currentKp.value || !list.value.some((x) => x.kp === currentKp.value)) {
-    const firstUnlocked = list.value.find((x) => !x.locked)
-    if (firstUnlocked) {
-      currentKp.value = firstUnlocked.kp
-    } else if (list.value.length) {
-      currentKp.value = list.value[0].kp
+  const seq = ++listSeq
+  listLoading.value = true
+  loadError.value = ''
+  try {
+    const res = await api.listKnowledge(props.curriculumKey, props.studentId, props.subject)
+    if (seq !== listSeq) return
+    list.value = res.items || []
+    if (!currentKp.value || !list.value.some((x) => x.kp === currentKp.value)) {
+      const firstUnlocked = list.value.find((x) => !x.locked)
+      if (firstUnlocked) {
+        currentKp.value = firstUnlocked.kp
+      } else if (list.value.length) {
+        currentKp.value = list.value[0].kp
+      }
     }
+    if (currentKp.value) await loadDetail(currentKp.value)
+  } catch (err) {
+    if (seq !== listSeq) return
+    loadError.value = err?.message || '网络连接波动，暂未加载到本学科知识点列表'
+  } finally {
+    if (seq === listSeq) listLoading.value = false
   }
-  if (currentKp.value) await loadDetail(currentKp.value)
 }
 
 async function loadDetail(kp) {
+  const seq = ++detailSeq
   loading.value = true
   currentKp.value = kp
   genItem.value = null
   try {
-    detail.value = await api.getKnowledge(kp, props.curriculumKey, props.studentId, props.subject)
+    const res = await api.getKnowledge(kp, props.curriculumKey, props.studentId, props.subject)
+    if (seq !== detailSeq) return
+    detail.value = res
+  } catch (err) {
+    if (seq !== detailSeq) return
+    addedToast.value = `考点详情加载受阻（${err?.message || '网络波动'}），请点击该考点重试`
+    setTimeout(() => (addedToast.value = ''), 4000)
   } finally {
-    loading.value = false
+    if (seq === detailSeq) loading.value = false
   }
 }
 
@@ -269,7 +291,23 @@ onMounted(loadList)
       ✅ {{ addedToast }}
     </div>
 
-    <div v-if="!list.length && !loading" class="bg-white border border-[#dfe6e1] rounded-2xl p-10 text-center text-sm text-[#607268]">
+    <div v-if="listLoading && !list.length" class="bg-white border border-[#dfe6e1] rounded-2xl p-10 text-center text-sm text-[#607268]">
+      正在加载八上{{ subject }}知识点精讲…
+    </div>
+
+    <div v-else-if="loadError && !list.length" class="bg-white border border-amber-200 rounded-2xl p-8 text-center space-y-3">
+      <div class="text-sm font-bold text-[#17261f]">网络波动，暂未加载到{{ subject }}知识点精讲</div>
+      <div class="text-xs text-[#607268]">{{ loadError }}</div>
+      <button
+        type="button"
+        @click="loadList"
+        class="px-4 py-2 rounded-xl bg-[#1f6f54] text-white text-xs font-semibold hover:opacity-95 cursor-pointer"
+      >
+        🔄 重新加载
+      </button>
+    </div>
+
+    <div v-else-if="!list.length" class="bg-white border border-[#dfe6e1] rounded-2xl p-10 text-center text-sm text-[#607268]">
       当前学段（{{ curriculumKey }}）的知识点精讲尚未迁入，请切换至「八年级上」查看完整新教材{{ subject }}考点。
     </div>
 

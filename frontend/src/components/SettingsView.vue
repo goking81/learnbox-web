@@ -101,14 +101,18 @@ async function loadPromoQuota() {
 }
 
 async function loadAi() {
-  const res = await api.getAiSettings()
-  form.value.provider = res.mode === 'byok' ? 'openai_compat' : 'official_promo'
-  form.value.base_url = res.base_url || ''
-  form.value.api_key = '' // 安全设计：不回显明文密钥
-  form.value.vision_model = res.vision_model || ''
-  form.value.text_model = res.text_model || ''
-  form.value.guard_enabled = res.guard_enabled !== false
-  meta.value = res
+  try {
+    const res = await api.getAiSettings()
+    form.value.provider = res.mode === 'byok' ? 'openai_compat' : 'official_promo'
+    form.value.base_url = res.base_url || ''
+    form.value.api_key = '' // 安全设计：不回显明文密钥
+    form.value.vision_model = res.vision_model || ''
+    form.value.text_model = res.text_model || ''
+    form.value.guard_enabled = res.guard_enabled !== false
+    meta.value = res
+  } catch {
+    // 弱网静默兜底，不阻断页面渲染
+  }
 }
 
 async function switchAiMode(targetProvider) {
@@ -352,10 +356,10 @@ onMounted(() => {
     <div class="grid lg:grid-cols-2 gap-5 items-start">
       <!-- AI 识卷通道配置卡 -->
       <div class="bg-white border border-[#dfe6e1] rounded-2xl p-5 space-y-4">
-        <div class="flex items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
           <b class="text-sm">🤖 拍照识卷 AI 通道选择</b>
           <span
-            class="text-xs px-2.5 py-0.5 rounded-full border font-semibold"
+            class="text-xs px-2.5 py-0.5 rounded-full border font-semibold whitespace-nowrap shrink-0"
             :class="form.provider === 'official_promo' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : (meta.last_test_ok ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-[#f4f6f4] text-[#607268] border-[#dfe6e1]')"
           >
             {{ form.provider === 'official_promo' ? '✨ 免配置官方通道' : (meta.last_test_ok ? '● 自备 API 已连通' : '○ 自备 API 待测试') }}
@@ -394,9 +398,9 @@ onMounted(() => {
         <!-- 官方推广免费通道实时额度状态板 -->
         <div v-if="form.provider === 'official_promo'" class="space-y-3 text-xs">
           <div class="p-4 rounded-xl border space-y-2.5" :class="promoQuota?.can_use ? 'bg-[#f4faf7] border-[#bfe0d0]' : 'bg-amber-50/70 border-amber-200'">
-            <div class="flex items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
               <b class="text-[#14533c]">📊 本设备推广免费额度</b>
-              <button @click="loadPromoQuota" :disabled="promoLoading" class="text-[11px] px-2 py-0.5 rounded-lg bg-white border border-[#dfe6e1] hover:border-[#1f6f54] cursor-pointer">
+              <button @click="loadPromoQuota" :disabled="promoLoading" class="text-[11px] px-2.5 py-1 rounded-lg bg-white border border-[#dfe6e1] hover:border-[#1f6f54] cursor-pointer whitespace-nowrap shrink-0">
                 {{ promoLoading ? '刷新中…' : '🔄 刷新额度' }}
               </button>
             </div>
@@ -407,9 +411,9 @@ onMounted(() => {
                   <div class="text-sm font-extrabold text-[#14533c]">🌟 种子内测专属 · 免配置识卷不限页数</div>
                   <div class="text-[11px] text-[#52655c] mt-0.5">已为您解除累计 50 页与每日 20 页限制，直接拍照即可畅用（本机累计已识别 {{ promoQuota.device_used || 0 }} 页）</div>
                 </div>
-                <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold">无限畅用</span>
+                <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold whitespace-nowrap shrink-0">无限畅用</span>
               </div>
-              <div v-else class="grid grid-cols-3 gap-2">
+              <div v-else class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <div class="p-2.5 rounded-xl bg-white border border-[#e6ece8]">
                   <div class="text-[11px] text-[#607268]">本机累计余（{{ promoQuota.activated ? '已激活' : '体验版' }}）</div>
                   <div class="text-base font-extrabold text-[#1f6f54] mt-0.5">
@@ -620,14 +624,16 @@ onMounted(() => {
         <div class="bg-white border border-[#dfe6e1] rounded-2xl p-5 space-y-3">
           <b class="text-sm">👧 学生档案与教材超纲护栏</b>
           <div v-for="stu in students" :key="stu.id" class="p-3.5 rounded-xl border border-[#e6ece8] bg-[#f9faf9] space-y-2.5">
-            <div class="flex items-center gap-2.5">
-              <span class="text-2xl">{{ stu.avatar }}</span>
-              <div class="flex-1">
-                <div class="text-sm font-bold">{{ stu.name }} · {{ stu.grade_term }}</div>
-                <div class="text-xs text-[#607268]">{{ stu.region }} · {{ stu.textbook }} · {{ stu.stage }}</div>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="text-2xl shrink-0">{{ stu.avatar }}</span>
+                <div class="min-w-0">
+                  <div class="text-sm font-bold leading-snug">{{ stu.name }} · {{ stu.grade_term }}</div>
+                  <div class="text-xs text-[#607268] leading-snug">{{ stu.region }} · {{ stu.textbook }} · {{ stu.stage }}</div>
+                </div>
               </div>
               <span
-                class="text-xs px-2 py-0.5 rounded-full"
+                class="text-xs px-2.5 py-0.5 rounded-full whitespace-nowrap shrink-0"
                 :class="stu.curriculum_key === 'sh-hujiao-8a' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'"
               >
                 {{ stu.curriculum_key === 'sh-hujiao-8a' ? '八上五科（语/数/英/物/化）已开通' : '预留档案' }}
@@ -778,9 +784,9 @@ onMounted(() => {
 
         <!-- 本地数据一键备份 / 换机无损恢复 -->
         <div class="bg-white border border-[#dfe6e1] rounded-2xl p-5 space-y-3">
-          <div class="flex items-center justify-between">
+          <div class="flex flex-wrap items-center justify-between gap-2">
             <b class="text-sm text-[#17261f]">💾 本地学习数据一键备份与换机恢复</b>
-            <span class="text-[11px] px-2 py-0.5 rounded-full bg-[#eef6f2] text-[#1f6f54] font-semibold">100% 离线掌控</span>
+            <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-[#eef6f2] text-[#1f6f54] font-semibold whitespace-nowrap shrink-0">100% 离线掌控</span>
           </div>
           <p class="text-xs text-[#607268] leading-relaxed m-0">
             孩子的全部错题卡、实拍试卷照片、每日打卡与已学进度全部保存在本地 <code class="px-1 bg-[#f4f6f4] rounded">user_data/</code>。定期点一次备份，换新电脑或重装系统时一键导入即可 100% 无损迁移！

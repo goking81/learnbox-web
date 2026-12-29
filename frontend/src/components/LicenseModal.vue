@@ -51,8 +51,22 @@ async function copyDeviceId() {
   }
 }
 
+function normalizeCodeOrToken(raw) {
+  const trimmed = String(raw || '').trim()
+  if (!trimmed) return ''
+  // LBX1. 离线签名凭证的 Base64 载荷区分大小写，保持原样
+  if (trimmed.startsWith('LBX1.')) return trimmed
+  let s = trimmed.replace(/[\uFF01-\uFF5E]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
+  s = s.replace(/\u3000/g, ' ').toUpperCase().replace(/[\s\u200B\uFEFF]+/g, '')
+  s = s.replace(/[—–－−﹣_]/g, '-').replace(/-{2,}/g, '-').replace(/^-+|-+$/g, '')
+  if (!s.includes('-') && /^LBX[0-9A-Z]{2}[0-9A-Z]{12}$/.test(s)) {
+    s = `${s.slice(0, 5)}-${s.slice(5, 9)}-${s.slice(9, 13)}-${s.slice(13, 17)}`
+  }
+  return s
+}
+
 async function doActivate() {
-  const val = codeInput.value.trim()
+  const val = normalizeCodeOrToken(codeInput.value)
   if (!val) {
     feedback.value = { type: 'err', text: '请先输入激活码（如 LBX8A-XXXX-XXXX-XXXX）或 LBX1 离线签名凭证。' }
     return
@@ -245,7 +259,7 @@ async function onImportPackFile(e) {
           <div>
             <div class="font-bold text-sm text-[#17261f]">输入激活码或离线凭证解锁</div>
             <div class="text-[#607268] mt-0.5">
-              支持标准激活码（<code class="px-1 py-0.5 rounded bg-[#f4f6f4]">LBX8A-XXXX-XXXX-XXXX</code>）或离线签发凭证（<code class="px-1 py-0.5 rounded bg-[#f4f6f4]">LBX1.…</code>），Ed25519 本地验签通过立即全解锁。
+              支持标准激活码（<code class="px-1 py-0.5 rounded bg-[#f4f6f4]">LBX8A-XXXX-XXXX-XXXX</code>，不区分大小写，自动忽略空格与横杠）或离线签发凭证（<code class="px-1 py-0.5 rounded bg-[#f4f6f4]">LBX1.…</code>），Ed25519 本地验签通过立即全解锁。
             </div>
           </div>
 

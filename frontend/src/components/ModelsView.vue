@@ -22,11 +22,13 @@ const isEnglish = computed(() => props.subject === '英语')
 const isChinese = computed(() => props.subject === '语文')
 const expectedCount = computed(() => (isChinese.value || isEnglish.value || isChemistry.value || isPhysics.value ? 12 : 16))
 const loading = ref(true)
+const loadError = ref('')
 const models = ref([])
 const activeCode = ref('')
 const vizStep = ref(1)
 const svgWrap = ref(null)
 const listCollapsed = ref(false)
+let loadSeq = 0
 
 const current = computed(() => models.value.find((m) => m.code === activeCode.value) || models.value[0] || null)
 const isPhysicsLabViz = computed(() => !!(current.value?.viz?.mode === 'physics_lab' && !current.value.locked))
@@ -37,9 +39,12 @@ const isChineseLabViz = computed(() => !!(current.value?.viz?.mode === 'chinese_
 const showTopViz = computed(() => !!(current.value?.viz && !current.value.locked && current.value.code !== 'M15' && !isPhysicsLabViz.value && !isChemistryLabViz.value && !isEnglishLabViz.value && !isChineseLabViz.value))
 
 async function load() {
+  const seq = ++loadSeq
   loading.value = true
+  loadError.value = ''
   try {
     const res = await api.listModels(props.curriculumKey, props.subject)
+    if (seq !== loadSeq) return
     models.value = res.items || []
     if (models.value.length && !activeCode.value) {
       // 优先定位到第一个未锁定且带动态 SVG 图解的模型
@@ -48,8 +53,11 @@ async function load() {
     }
     await nextTick()
     syncSvgStages()
+  } catch (err) {
+    if (seq !== loadSeq) return
+    loadError.value = err?.message || '网络连接波动，暂未加载到本学科专题数据'
   } finally {
-    loading.value = false
+    if (seq === loadSeq) loading.value = false
   }
 }
 
@@ -120,6 +128,18 @@ onMounted(load)
 
     <div v-if="loading && !models.length" class="bg-white border border-[#dfe6e1] rounded-2xl p-10 text-center text-sm text-[#607268]">
       正在加载{{ subject }}专题与互动工坊…
+    </div>
+
+    <div v-else-if="loadError && !models.length" class="bg-white border border-amber-200 rounded-2xl p-8 text-center space-y-3">
+      <div class="text-sm font-bold text-[#17261f]">网络波动，暂未加载到{{ subject }}专题与互动工坊</div>
+      <div class="text-xs text-[#607268]">{{ loadError }}</div>
+      <button
+        type="button"
+        @click="load"
+        class="px-4 py-2 rounded-xl bg-[#1f6f54] text-white text-xs font-semibold hover:opacity-95 cursor-pointer"
+      >
+        🔄 重新加载
+      </button>
     </div>
 
     <div v-else-if="!models.length" class="bg-white border border-[#dfe6e1] rounded-2xl p-10 text-center text-sm text-[#607268]">

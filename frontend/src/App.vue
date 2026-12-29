@@ -20,6 +20,9 @@ const cloudAuthenticated = ref(true)
 const cloudSpace = ref(null)
 
 const boot = ref(null)
+const bootLoading = ref(false)
+const bootError = ref('')
+let bootSeq = 0
 const studentId = ref(null)
 const subject = ref('数学')
 try {
@@ -97,14 +100,25 @@ function nextSubjectInCycle() {
 }
 
 async function loadBoot(sid = studentId.value, sub = subject.value) {
-  const res = await api.bootstrap(sid, sub)
-  boot.value = res
-  studentId.value = res.current_student.id
+  const seq = ++bootSeq
+  bootLoading.value = true
+  bootError.value = ''
+  try {
+    const res = await api.bootstrap(sid, sub)
+    if (seq !== bootSeq) return
+    boot.value = res
+    studentId.value = res.current_student.id
+  } catch (err) {
+    if (seq !== bootSeq) return
+    bootError.value = err?.message || `加载${sub}学习总览失败，请点击重试`
+  } finally {
+    if (seq === bootSeq) bootLoading.value = false
+  }
 }
 
 async function switchSubject(nextSub) {
   if (!SUBJECT_ORDER.includes(nextSub)) return
-  if (subject.value === nextSub) return
+  if (subject.value === nextSub && boot.value?.current_subject === nextSub && !bootError.value) return
   subject.value = nextSub
   try {
     localStorage.setItem('lb_subject', nextSub)
@@ -148,6 +162,10 @@ function selectNav(id) {
     targetMistakeId.value = ''
   }
   page.value = id
+  // 若之前切科遇到弱网导致 boot 数据未同步到当前学科，切回总览或任意页时自动补拉
+  if (!bootLoading.value && (!boot.value || (boot.value.current_subject && boot.value.current_subject !== subject.value))) {
+    loadBoot(studentId.value, subject.value)
+  }
 }
 
 function goPracticeKp(kp) {
@@ -525,7 +543,7 @@ onBeforeUnmount(() => {
             <input
               v-model="globalSearch"
               @keyup.enter="onGlobalSearch"
-              placeholder="搜历年真题关键词 / 区县 / 考点，回车直达…"
+              placeholder="搜真题 / 考点"
               class="w-full text-xs pl-8 pr-2.5 py-2 rounded-xl border border-[#dfe6e1] bg-[#f9faf9] focus:outline-none focus:border-[#1f6f54]"
             />
             <span class="absolute left-2.5 top-2 text-xs text-[#607268]">🔍</span>
@@ -616,6 +634,9 @@ onBeforeUnmount(() => {
           v-if="page === 'overview'"
           :data="boot"
           :subject="subject"
+          :boot-loading="bootLoading"
+          :boot-error="bootError"
+          @retry-boot="loadBoot(studentId, subject)"
           @navigate="selectNav"
           @jump-kp="jumpKp"
           @jump-mistake="jumpMistake"

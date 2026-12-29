@@ -33,6 +33,7 @@ from tenant_ctx import (
     get_device_id_file,
     get_license_file,
     is_cloud_mode,
+    normalize_code,
 )
 
 # Ed25519 公钥（Base64 Raw 32 bytes；安全公开，仅用于离线验签，私钥严格留在 secrets/ 与 Worker Secret）
@@ -339,13 +340,14 @@ async def activate_license(code_or_token: str, server_url: Optional[str] = None)
         )
         return {"ok": True, "message": "离线签名凭证校验通过，永久买断版已解锁！", "status": get_license_status()}
 
-    # 通道 B：标准激活码，联网向 Cloudflare Workers 授权服务换取 30 天签名凭证
+    # 通道 B：标准激活码，联网向 Cloudflare Workers 授权服务换取 30 天签名凭证（不区分大小写、容忍空格/缺横杠）
+    norm_code = normalize_code(raw)
     url = (server_url or LICENSE_SERVER_URL).rstrip("/") + "/v1/activate"
     try:
         async with httpx.AsyncClient(timeout=12.0) as client:
             resp = await client.post(
                 url,
-                json={"code": raw.upper(), "device_id": did, "app_version": APP_VERSION},
+                json={"code": norm_code, "device_id": did, "app_version": APP_VERSION},
             )
         data = resp.json() if resp.content else {}
         if resp.status_code != 200 or not data.get("token"):
@@ -368,7 +370,7 @@ async def activate_license(code_or_token: str, server_url: Optional[str] = None)
         json.dumps(
             {
                 "token": token,
-                "code": payload.get("code", raw.upper()),
+                "code": payload.get("code", norm_code),
                 "activated_at": _utc_now().strftime("%Y-%m-%dT%H:%M:%SZ"),
                 "channel": "online_code",
             },

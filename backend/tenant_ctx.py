@@ -24,6 +24,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
 import threading
 import time
@@ -155,11 +156,33 @@ def _now_str() -> str:
     return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
 
-def _normalize_code(raw: str) -> str:
-    """统一口令归一化：去首尾空格、转大写、全角短横转半角。"""
-    s = (raw or "").strip().upper()
-    s = s.replace("—", "-").replace("–", "-").replace("－", "-").replace(" ", "")
+def _to_halfwidth_ascii(raw: str) -> str:
+    out = []
+    for ch in raw or "":
+        code = ord(ch)
+        if 0xFF01 <= code <= 0xFF5E:
+            out.append(chr(code - 0xFEE0))
+        elif code == 0x3000:
+            out.append(" ")
+        else:
+            out.append(ch)
+    return "".join(out)
+
+
+def normalize_code(raw: str) -> str:
+    """统一激活码/口令归一化：不区分大小写、忽略空格与全角差异、自动补齐省略连字符的 17 位激活码。"""
+    s = _to_halfwidth_ascii(raw).strip().upper()
+    s = re.sub(r"[\s\u200b\ufeff]+", "", s)
+    for dash in ("—", "–", "－", "−", "﹣", "_"):
+        s = s.replace(dash, "-")
+    s = re.sub(r"-{2,}", "-", s).strip("-")
+    if "-" not in s and re.fullmatch(r"LBX[0-9A-Z]{2}[0-9A-Z]{12}", s):
+        s = f"{s[:5]}-{s[5:9]}-{s[9:13]}-{s[13:17]}"
     return s
+
+
+def _normalize_code(raw: str) -> str:
+    return normalize_code(raw)
 
 
 def _hash_code(norm_code: str) -> str:

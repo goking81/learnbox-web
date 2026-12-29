@@ -1,40 +1,62 @@
 async function req(url, opts = {}) {
-  const { timeoutMs, ...fetchOpts } = opts
-  let ac = null
-  let timer = null
-  if (timeoutMs && timeoutMs > 0 && typeof AbortController !== 'undefined') {
-    ac = new AbortController()
-    timer = setTimeout(() => ac.abort(), timeoutMs)
-  }
-  let res
-  try {
-    res = await fetch(url, {
-      credentials: 'same-origin',
-      ...fetchOpts,
-      ...(ac ? { signal: ac.signal } : {}),
-    })
-  } catch (err) {
-    if (err?.name === 'AbortError') {
-      throw new Error('网络响应超时，正在自动重试…')
+  const { timeoutMs, retries, ...fetchOpts } = opts
+  const method = String(fetchOpts.method || 'GET').toUpperCase()
+  const isGet = method === 'GET'
+  // 移动端弱网/Wi-Fi↔5G 切换容错：幂等 GET 默认加 15s 超时与最多 2 次自动重试，并禁用浏览器陈旧缓存
+  const maxRetries = typeof retries === 'number' ? retries : (isGet ? 2 : 0)
+  const effTimeout = typeof timeoutMs === 'number' ? timeoutMs : (isGet ? 15000 : 0)
+
+  let lastErr = null
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    let ac = null
+    let timer = null
+    if (effTimeout > 0 && typeof AbortController !== 'undefined') {
+      ac = new AbortController()
+      timer = setTimeout(() => ac.abort(), effTimeout)
     }
-    throw err
-  } finally {
-    if (timer) clearTimeout(timer)
-  }
-  const text = await res.text()
-  let data = {}
-  try {
-    data = text ? JSON.parse(text) : {}
-  } catch {
-    data = { detail: text }
-  }
-  if (!res.ok) {
-    if (res.status === 401 && data.cloud_auth_required && typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('lbx-cloud-auth-required'))
+    let res
+    try {
+      res = await fetch(url, {
+        credentials: 'same-origin',
+        ...(isGet && !fetchOpts.cache ? { cache: 'no-store' } : {}),
+        ...fetchOpts,
+        ...(ac ? { signal: ac.signal } : {}),
+      })
+    } catch (err) {
+      if (timer) clearTimeout(timer)
+      const isAbort = err?.name === 'AbortError'
+      lastErr = new Error(isAbort ? '网络响应超时，请稍后重试' : (err?.message || '网络连接波动，请重试'))
+      if (attempt < maxRetries) {
+        await new Promise((r) => setTimeout(r, 350 * (attempt + 1)))
+        continue
+      }
+      throw lastErr
+    } finally {
+      if (timer) clearTimeout(timer)
     }
-    throw new Error(data.detail || data.message || `HTTP ${res.status}`)
+
+    const text = await res.text()
+    let data = {}
+    try {
+      data = text ? JSON.parse(text) : {}
+    } catch {
+      data = { detail: text }
+    }
+    if (!res.ok) {
+      if (res.status === 401 && data.cloud_auth_required && typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('lbx-cloud-auth-required'))
+      }
+      const err = new Error(data.detail || data.message || `HTTP ${res.status}`)
+      if (isGet && [502, 503, 504].includes(res.status) && attempt < maxRetries) {
+        lastErr = err
+        await new Promise((r) => setTimeout(r, 450 * (attempt + 1)))
+        continue
+      }
+      throw err
+    }
+    return data
   }
-  return data
+  throw lastErr || new Error('网络请求失败，请重试')
 }
 
 export const api = {

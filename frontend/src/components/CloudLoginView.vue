@@ -8,12 +8,23 @@ const passcode = ref('')
 const busy = ref(false)
 const errMsg = ref('')
 
+function normalizeCodeInput(raw) {
+  let s = String(raw || '').replace(/[\uFF01-\uFF5E]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
+  s = s.replace(/\u3000/g, ' ').trim().toUpperCase().replace(/[\s\u200B\uFEFF]+/g, '')
+  s = s.replace(/[—–－−﹣_]/g, '-').replace(/-{2,}/g, '-').replace(/^-+|-+$/g, '')
+  if (!s.includes('-') && /^LBX[0-9A-Z]{2}[0-9A-Z]{12}$/.test(s)) {
+    s = `${s.slice(0, 5)}-${s.slice(5, 9)}-${s.slice(9, 13)}-${s.slice(13, 17)}`
+  }
+  return s
+}
+
 async function onSubmit() {
-  const code = passcode.value.trim()
+  const code = normalizeCodeInput(passcode.value)
   if (!code) {
     errMsg.value = '请先输入您的激活码（如 LBX8A-XXXX-XXXX-XXXX）或家庭专属口令'
     return
   }
+  passcode.value = code
   busy.value = true
   errMsg.value = ''
   try {
@@ -60,9 +71,10 @@ async function onSubmit() {
             autocomplete="off"
             autocapitalize="characters"
             spellcheck="false"
-            placeholder="例如：LBX8A-XXXX-XXXX-XXXX"
+            placeholder="例如：LBX8A-XXXX-XXXX-XXXX（不区分大小写）"
             class="w-full px-4 py-3.5 rounded-2xl border-2 border-[#dce4df] bg-[#fafcf9] font-mono text-sm sm:text-base font-bold tracking-wider text-center text-[#17261f] focus:outline-none focus:border-[#1f6f54] transition"
           />
+          <p class="text-[11px] text-[#607268] m-0">不区分大小写，直接输小写、带空格或省略横杠均可自动识别</p>
         </div>
 
         <div

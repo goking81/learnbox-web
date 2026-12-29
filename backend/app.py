@@ -53,6 +53,7 @@ from tenant_ctx import (
     is_cloud_mode,
     is_space_initialized,
     mark_space_initialized,
+    normalize_code,
     reset_tenant_context,
     set_tenant_context,
     sign_qr_login_token,
@@ -142,28 +143,41 @@ _CLOUD_PUBLIC_API_PATHS = {
 }
 
 
+def _apply_api_no_store(path: str, resp: Response) -> Response:
+    if path.startswith("/api/") and not path.startswith("/api/media/"):
+        if "cache-control" not in resp.headers:
+            resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
+    return resp
+
+
 @app.middleware("http")
 async def _cloud_tenant_middleware(request: Request, call_next):
-    if not is_cloud_mode():
-        return await call_next(request)
-
     path = request.url.path
+    if not is_cloud_mode():
+        resp = await call_next(request)
+        return _apply_api_no_store(path, resp)
+
     if not path.startswith("/api/") or path in _CLOUD_PUBLIC_API_PATHS:
-        return await call_next(request)
+        resp = await call_next(request)
+        return _apply_api_no_store(path, resp)
 
     token = request.cookies.get(SESSION_COOKIE_NAME) or request.headers.get("x-learnbox-space-token") or ""
     meta = verify_session_cookie(token)
     if not meta:
-        return JSONResponse(
-            status_code=401,
-            content={"detail": "请先输入家庭专属空间口令登录", "cloud_auth_required": True},
+        return _apply_api_no_store(
+            path,
+            JSONResponse(
+                status_code=401,
+                content={"detail": "请先输入家庭专属空间口令登录", "cloud_auth_required": True},
+            ),
         )
 
     tdir = get_tenant_dir_for_space(meta["space_id"])
     ctx_tokens = set_tenant_context(tdir, meta)
     try:
         _ensure_space_initialized(meta["space_id"])
-        return await call_next(request)
+        resp = await call_next(request)
+        return _apply_api_no_store(path, resp)
     finally:
         reset_tenant_context(ctx_tokens)
 
@@ -229,10 +243,10 @@ async def cloud_login(body: CloudLoginIn, request: Request, response: Response):
     if meta and meta.get("source") == "license_code":
         meta = None
 
-    # 通道 2：一码两用！直接支持桌面版激活码（如 LBX8A-XXXX-XXXX-XXXX），实时向 auth.learnbox.cc 验签与设备名额校验
+    # 通道 2：一码两用！直接支持桌面版激活码（不区分大小写，自动容错空格、全角与省略连字符）
     if not meta:
-        norm_code = raw_input.upper().replace("—", "-").replace("–", "-").replace("－", "-").replace(" ", "")
-        # 若格式符合标准激活码（至少含一个连字符且长度>=8），向授权网关校验
+        norm_code = normalize_code(raw_input)
+        # 若格式符合标准激活码（含连字符且长度>=8），向授权网关校验
         if "-" in norm_code and len(norm_code) >= 8:
             import httpx
             from license_mgr import verify_signed_token
@@ -268,7 +282,7 @@ async def cloud_login(body: CloudLoginIn, request: Request, response: Response):
                 raise HTTPException(403, str(exc))
 
     if not meta:
-        raise HTTPException(401, "激活码或口令无效/已停用，请核对后重试（注意区分字母与数字）")
+        raise HTTPException(401, "激活码或口令无效/已停用，请核对字母与数字是否输入有误（不区分大小写，已自动忽略空格与横杠差异）")
 
     tdir = get_tenant_dir_for_space(meta["space_id"])
     ctx_tokens = set_tenant_context(tdir, meta)

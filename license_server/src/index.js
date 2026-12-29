@@ -73,9 +73,22 @@ function randGroup(n = 4) {
   return s
 }
 
+function normalizeLicenseCode(raw) {
+  // 全角转半角 + 去空格/零宽字符 + 大写 + 统一连字符
+  let s = String(raw || '').replace(/[\uFF01-\uFF5E]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
+  s = s.replace(/\u3000/g, ' ').trim().toUpperCase()
+  s = s.replace(/[\s\u200B\uFEFF]+/g, '')
+  s = s.replace(/[—–－−﹣_]/g, '-').replace(/-{2,}/g, '-').replace(/^-+|-+$/g, '')
+  // 兼容家长漏写连字符的 17 位标准码（如 lbx8ahxnttkqznl3g -> LBX8A-HXNT-TKQZ-NL3G）
+  if (!s.includes('-') && /^LBX[0-9A-Z]{2}[0-9A-Z]{12}$/.test(s)) {
+    s = `${s.slice(0, 5)}-${s.slice(5, 9)}-${s.slice(9, 13)}-${s.slice(13, 17)}`
+  }
+  return s
+}
+
 async function handleActivateOrRenew(request, env, isRenew = false) {
   const body = await request.json().catch(() => ({}))
-  const code = String(body.code || '').trim().toUpperCase()
+  const code = normalizeLicenseCode(body.code)
   const deviceId = String(body.device_id || '').trim()
   const appVersion = String(body.app_version || '').trim()
 
@@ -85,7 +98,7 @@ async function handleActivateOrRenew(request, env, isRenew = false) {
 
   const lic = await env.DB.prepare('SELECT * FROM licenses WHERE code = ?').bind(code).first()
   if (!lic) {
-    return jsonResp({ error: '激活码不存在，请检查是否输入有误（注意区分大小写与连字符）' }, 404)
+    return jsonResp({ error: '激活码不存在，请核对字母与数字是否输入有误（不区分大小写，已自动忽略空格与横杠差异）' }, 404)
   }
   if (lic.status !== 'active') {
     return jsonResp({ error: '该激活码已被停用或退款作废' }, 403)

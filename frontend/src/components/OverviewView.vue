@@ -1,11 +1,13 @@
 <script setup>
-import { ref, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { api } from '../api'
 import ExamXrayMap from './ExamXrayMap.vue'
 
 const props = defineProps({
   data: Object,
   subject: { type: String, default: '数学' },
+  bootLoading: { type: Boolean, default: false },
+  bootError: { type: String, default: '' },
 })
 const emit = defineEmits([
   'navigate',
@@ -17,7 +19,14 @@ const emit = defineEmits([
   'open-license',
   'open-report',
   'switch-student',
+  'retry-boot',
 ])
+
+const isSubjectSynced = computed(() => {
+  if (!props.data) return false
+  if (props.data.current_subject && props.data.current_subject !== props.subject) return false
+  return true
+})
 
 const mapView = ref('xray')
 try {
@@ -90,7 +99,23 @@ onMounted(() => loadDailyPlan(false))
 </script>
 
 <template>
-  <div v-if="data" class="max-w-[1380px] mx-auto space-y-3">
+  <div v-if="!isSubjectSynced && bootError" class="max-w-[1380px] mx-auto bg-white border border-amber-200 rounded-2xl p-8 text-center space-y-3">
+    <div class="text-sm font-bold text-[#17261f]">网络波动，暂未同步到「{{ subject }}」复习总览</div>
+    <div class="text-xs text-[#607268]">{{ bootError }}</div>
+    <button
+      type="button"
+      @click="emit('retry-boot')"
+      class="px-4 py-2 rounded-xl bg-[#1f6f54] text-white text-xs font-semibold hover:opacity-95 cursor-pointer"
+    >
+      🔄 重新加载{{ subject }}总览
+    </button>
+  </div>
+
+  <div v-else-if="!isSubjectSynced" class="max-w-[1380px] mx-auto bg-white border border-[#dfe6e1] rounded-2xl p-10 text-center text-sm text-[#607268]">
+    正在切换至八上{{ subject }}复习总览…
+  </div>
+
+  <div v-else class="max-w-[1380px] mx-auto space-y-3">
     <!-- 二宝（三年级上）占位引导 -->
     <div v-if="data.current_student.curriculum_key !== 'sh-hujiao-8a'" class="space-y-4">
       <div class="hero-grad text-white rounded-2xl p-6 flex flex-wrap items-center gap-5 shadow-sm">
@@ -275,12 +300,12 @@ onMounted(() => loadDailyPlan(false))
       <!-- 视图 B：按章节目录两栏（保留原视图，并打通红标 N错 直达错题本筛选） -->
       <div v-else class="grid lg:grid-cols-3 gap-5">
         <div class="lg:col-span-2 bg-white border border-[#dfe6e1] rounded-2xl p-5">
-          <div class="flex items-center justify-between mb-3.5">
-            <div>
+          <div class="flex items-start justify-between gap-2 mb-3.5">
+            <div class="min-w-0">
               <h2 class="text-base font-bold">本学期章节知识目录</h2>
               <p class="text-xs text-[#607268] mt-0.5">点考点文字进入精讲，点红色「N错 →」直接筛选本考点错题</p>
             </div>
-            <button @click="emit('navigate', 'handbook')" class="text-xs font-semibold text-[#1f6f54] hover:underline cursor-pointer">
+            <button @click="emit('navigate', 'handbook')" class="text-xs font-semibold text-[#1f6f54] hover:underline cursor-pointer whitespace-nowrap shrink-0 mt-0.5">
               全部考点 →
             </button>
           </div>
@@ -290,9 +315,9 @@ onMounted(() => loadDailyPlan(false))
               :key="ch.chapter"
               class="p-3.5 rounded-xl border border-[#e6ece8] bg-[#f9faf9]"
             >
-              <div class="flex items-center justify-between mb-2">
-                <span class="font-bold text-sm">{{ ch.chapter }}</span>
-                <span class="text-xs text-[#607268]">已复习 {{ ch.read_count }} / {{ ch.kps.length }}</span>
+              <div class="flex items-start justify-between gap-2 mb-2">
+                <span class="font-bold text-sm leading-snug">{{ ch.chapter }}</span>
+                <span class="text-xs text-[#607268] whitespace-nowrap shrink-0 mt-0.5">已复习 {{ ch.read_count }} / {{ ch.kps.length }}</span>
               </div>
               <div class="flex flex-wrap gap-2">
                 <button
