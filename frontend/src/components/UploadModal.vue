@@ -13,6 +13,7 @@ const props = defineProps({
   subject: { type: String, default: '数学' },
   aiConfigured: Boolean,
   aiMode: { type: String, default: 'official_promo' },
+  cloudMode: { type: Boolean, default: false },
 })
 const emit = defineEmits(['close', 'done', 'go-settings', 'open-license'])
 
@@ -86,9 +87,13 @@ function onCropConfirm({ box, pagePath, pageUrl, page }) {
   cropModal.value = { open: false, idx: -1 }
 }
 
-// 局域网二维码与手机直传状态
+// 局域网 / 云端二维码与手机直传状态
 const lanIps = ref([])
 const selectedIp = ref('')
+const cloudOrigin = ref('')
+const cloudQrToken = ref('')
+const detectedCloudMode = ref(false)
+const isCloud = computed(() => props.cloudMode || detectedCloudMode.value)
 const qrMode = ref('snap') // 'snap' 手机直拍 | 'ipad' iPad 大屏复习
 const qrDataUrl = ref('')
 const copyTip = ref('')
@@ -383,17 +388,36 @@ async function rotateUploadedPage(pageNo, angleDeg) {
 }
 
 const qrUrl = computed(() => {
+  const subQ = `&subject=${encodeURIComponent(props.subject || '数学')}`
+  if (isCloud.value) {
+    const origin = cloudOrigin.value || (typeof window !== 'undefined' ? window.location.origin : 'https://app.learnbox.cc')
+    const qtQ = cloudQrToken.value ? `&qt=${encodeURIComponent(cloudQrToken.value)}` : ''
+    if (qrMode.value === 'snap') {
+      return `${origin}/?snap=1&student=${props.studentId}${subQ}${qtQ}`
+    }
+    return `${origin}/?student=${props.studentId}${subQ}${qtQ}`
+  }
   const port = (typeof window !== 'undefined' && window.location.port) ? window.location.port : '8000'
   const host = selectedIp.value || '127.0.0.1'
-  const subQ = `&subject=${encodeURIComponent(props.subject || '数学')}`
   if (qrMode.value === 'snap') {
     return `http://${host}:${port}/?snap=1&student=${props.studentId}${subQ}`
   }
   return `http://${host}:${port}/?student=${props.studentId}${subQ}`
 })
 
+const qrDisplayUrl = computed(() => {
+  const subQ = `&subject=${encodeURIComponent(props.subject || '数学')}`
+  if (isCloud.value) {
+    const origin = cloudOrigin.value || (typeof window !== 'undefined' ? window.location.origin : 'https://app.learnbox.cc')
+    return qrMode.value === 'snap'
+      ? `${origin}/?snap=1&student=${props.studentId}${subQ}`
+      : `${origin}/?student=${props.studentId}${subQ}`
+  }
+  return qrUrl.value
+})
+
 async function renderQr() {
-  if (!selectedIp.value) return
+  if (!isCloud.value && !selectedIp.value) return
   try {
     qrDataUrl.value = await QRCode.toDataURL(qrUrl.value, {
       width: 196,
@@ -410,13 +434,27 @@ async function initLanAndPoll() {
   const port = parseInt(window.location.port || '8000', 10) || 8000
   try {
     const info = await api.getLanInfo(props.studentId, port)
-    lanIps.value = info.all_ips || [info.lan_ip]
-    const prefer = lanIps.value.find((ip) => ip.startsWith('192.168.') || ip.startsWith('10.'))
-    selectedIp.value = prefer || info.lan_ip || lanIps.value[0] || '127.0.0.1'
-    await renderQr()
+    if (info.cloud_mode || props.cloudMode) {
+      detectedCloudMode.value = true
+      cloudOrigin.value = info.public_origin || (typeof window !== 'undefined' ? window.location.origin : 'https://app.learnbox.cc')
+      cloudQrToken.value = info.qr_token || ''
+      lanIps.value = []
+      selectedIp.value = ''
+      await renderQr()
+    } else {
+      lanIps.value = info.all_ips || [info.lan_ip]
+      const prefer = lanIps.value.find((ip) => ip.startsWith('192.168.') || ip.startsWith('10.'))
+      selectedIp.value = prefer || info.lan_ip || lanIps.value[0] || '127.0.0.1'
+      await renderQr()
+    }
   } catch {
-    selectedIp.value = window.location.hostname
-    await renderQr()
+    if (props.cloudMode) {
+      cloudOrigin.value = typeof window !== 'undefined' ? window.location.origin : 'https://app.learnbox.cc'
+      await renderQr()
+    } else {
+      selectedIp.value = window.location.hostname
+      await renderQr()
+    }
   }
 
   const now = new Date()
@@ -619,7 +657,7 @@ watch(() => props.open, (isOpen) => {
     singleCropper.value = { open: false, file: null }
   }
 })
-watch([selectedIp, qrMode], renderQr)
+watch([selectedIp, qrMode, cloudOrigin, cloudQrToken], renderQr)
 onUnmounted(() => {
   stopPoll()
   clearPendingFiles()
@@ -638,7 +676,11 @@ onUnmounted(() => {
         <div class="min-w-0 flex-1">
           <div class="font-bold text-sm truncate">📷 手机扫码直拍 / 电脑选图录错题</div>
           <div class="text-[11px] sm:text-xs text-[#607268] leading-snug mt-0.5">
-            {{ isMobileAccess ? '支持连续拍多页试卷 + 预览旋正 → 一键传到电脑自动 AI 识别' : '手机同 Wi-Fi 扫右侧二维码连拍直传 → 电脑 3 秒自动感应并 AI 识别' }}
+            {{ isMobileAccess
+              ? '支持连续拍多页试卷 + 预览旋正 → 一键传到电脑自动 AI 识别'
+              : (isCloud
+                ? '微信 / 相机扫右侧二维码连拍直传（4G/5G/任意 Wi-Fi 均可，免重输激活码）→ 电脑 3 秒自动感应并 AI 识别'
+                : '手机同 Wi-Fi 扫右侧二维码连拍直传 → 电脑 3 秒自动感应并 AI 识别') }}
           </div>
         </div>
         <button @click="closeSelf" class="w-8 h-8 rounded-lg hover:bg-[#e8f3ee] text-lg cursor-pointer shrink-0 flex items-center justify-center">×</button>
@@ -991,17 +1033,22 @@ onUnmounted(() => {
 
               <div class="w-full space-y-1.5 text-xs min-w-0">
                 <div class="font-semibold text-[#17261f]">
-                  {{ qrMode === 'snap' ? '手机连家里同一 Wi-Fi，扫码可连续拍多页一键传过来' : 'iPad 连同一 Wi-Fi 扫码，免装软件同步看精讲与动图' }}
+                  <template v-if="isCloud">
+                    {{ qrMode === 'snap' ? '微信 / 相机扫码连拍直传（10 分钟免重输激活码，不限 Wi-Fi）' : 'iPad 扫码免输激活码进入同家庭大屏工作台' }}
+                  </template>
+                  <template v-else>
+                    {{ qrMode === 'snap' ? '手机连家里同一 Wi-Fi，扫码可连续拍多页一键传过来' : 'iPad 连同一 Wi-Fi 扫码，免装软件同步看精讲与动图' }}
+                  </template>
                 </div>
                 <div class="flex items-center justify-center gap-1.5 min-w-0">
-                  <code class="px-2 py-1 rounded bg-white border border-[#e6ece8] text-[11px] text-[#1f6f54] truncate max-w-[230px]">{{ qrUrl }}</code>
+                  <code class="px-2 py-1 rounded bg-white border border-[#e6ece8] text-[11px] text-[#1f6f54] truncate max-w-[230px]">{{ qrDisplayUrl }}</code>
                   <button @click="copyQrUrl" class="px-2 py-1 rounded border border-[#dfe6e1] bg-white hover:border-[#1f6f54] text-[11px] cursor-pointer shrink-0">
                     {{ copyTip || '复制' }}
                   </button>
                 </div>
 
-                <!-- 多网卡切换（兼容 VPN / 虚拟机） -->
-                <div v-if="lanIps.length > 1" class="flex items-center justify-center gap-1.5 pt-1 text-[11px] text-[#607268]">
+                <!-- 多网卡切换（仅局域网桌面版显示，云端模式隐藏） -->
+                <div v-if="!isCloud && lanIps.length > 1" class="flex items-center justify-center gap-1.5 pt-1 text-[11px] text-[#607268]">
                   <span>扫不开？切换网卡 IP：</span>
                   <select v-model="selectedIp" class="px-2 py-0.5 rounded border border-[#dfe6e1] bg-white text-[11px]">
                     <option v-for="ip in lanIps" :key="ip" :value="ip">{{ ip }}</option>
@@ -1013,7 +1060,7 @@ onUnmounted(() => {
                   <span>正在静默等待手机传图… 拍完上传后这里会自动跳转</span>
                 </div>
 
-                <details class="pt-1 text-left">
+                <details v-if="!isCloud" class="pt-1 text-left">
                   <summary class="text-[11px] text-[#607268] hover:text-[#1f6f54] cursor-pointer text-center select-none">
                     🛡️ 扫不开 / 提示「服务器已停止响应」？点此看 10 秒解决
                   </summary>

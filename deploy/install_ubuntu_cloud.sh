@@ -6,10 +6,11 @@ set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 
 TAG="${LEARNBOX_TAG:-v1.6.2}"
+CODE_REF="${LEARNBOX_CODE_REF:-refs/tags/${TAG}}"
 APP_ROOT="/opt/learnbox-cloud"
 DOMAIN="${LEARNBOX_DOMAIN:-app.learnbox.cc}"
 
-echo "=== [LearnBox Cloud] Start deploy tag=${TAG} domain=${DOMAIN} $(date -Is) ==="
+echo "=== [LearnBox Cloud] Start deploy tag=${TAG} code_ref=${CODE_REF} domain=${DOMAIN} $(date -Is) ==="
 mkdir -p "${APP_ROOT}/cloud_tenants" "${APP_ROOT}/packs"
 if [ ! -s "${APP_ROOT}/.env" ]; then
   SESSION_SECRET="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
@@ -25,8 +26,8 @@ ENVEOF
 fi
 cd "${APP_ROOT}"
 
-echo "=== [1/7] Pull ${TAG} source from GitHub ==="
-curl -fsSL "https://github.com/goking81/learnbox-web/archive/refs/tags/${TAG}.tar.gz" -o /tmp/lbx_src.tar.gz
+echo "=== [1/7] Pull ${CODE_REF} source from GitHub ==="
+curl -fsSL "https://github.com/goking81/learnbox-web/archive/${CODE_REF}.tar.gz" -o /tmp/lbx_src.tar.gz
 rm -rf /tmp/lbx_src_extract && mkdir -p /tmp/lbx_src_extract
 tar -xzf /tmp/lbx_src.tar.gz -C /tmp/lbx_src_extract --strip-components=1
 rm -rf "${APP_ROOT}/backend" "${APP_ROOT}/frontend" "${APP_ROOT}/deploy"

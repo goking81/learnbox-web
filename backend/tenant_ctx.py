@@ -43,6 +43,7 @@ SPACES_REGISTRY_FILE: Path = TENANTS_ROOT / "_spaces.json"
 SESSION_KEY_FILE: Path = TENANTS_ROOT / "_session.key"
 SESSION_COOKIE_NAME: str = "lbx_space_session"
 SESSION_TTL_SECONDS: int = 30 * 86400  # 30 天免重登（适配 iPad 主屏幕全屏打开）
+QR_LOGIN_TTL_SECONDS: int = 600        # 扫码免重登临时令牌有效期（10 分钟）
 
 _REGISTRY_LOCK = threading.Lock()
 _SPACE_INIT_LOCKS: Dict[str, threading.Lock] = {}
@@ -422,6 +423,39 @@ def verify_session_cookie(token: str) -> Optional[Dict[str, Any]]:
     if not meta:
         return None
     # 口令被重置时旧 Cookie 自动失效
+    if (meta.get("code_hash") or "")[:12] != ver:
+        return None
+    return meta
+
+
+def sign_qr_login_token(space_id: str, code_hash: str) -> str:
+    """生成 10 分钟有效的同家庭扫码免重登临时令牌（绑定口令版本，吊销/改密即刻失效）。"""
+    exp = int(time.time()) + QR_LOGIN_TTL_SECONDS
+    ver = (code_hash or "")[:12]
+    payload = f"qr.{space_id}.{exp}.{ver}"
+    sig = hmac.new(_load_session_secret(), payload.encode("utf-8"), hashlib.sha256).hexdigest()[:24]
+    return f"{payload}.{sig}"
+
+
+def verify_qr_login_token(token: str) -> Optional[Dict[str, Any]]:
+    raw = (token or "").strip()
+    parts = raw.split(".")
+    if len(parts) != 5 or parts[0] != "qr":
+        return None
+    _, space_id, exp_s, ver, sig = parts
+    try:
+        exp = int(exp_s)
+    except ValueError:
+        return None
+    if exp < int(time.time()):
+        return None
+    payload = f"qr.{space_id}.{exp_s}.{ver}"
+    expected_sig = hmac.new(_load_session_secret(), payload.encode("utf-8"), hashlib.sha256).hexdigest()[:24]
+    if not hmac.compare_digest(sig, expected_sig):
+        return None
+    meta = get_space_by_id(space_id, touch=True)
+    if not meta:
+        return None
     if (meta.get("code_hash") or "")[:12] != ver:
         return None
     return meta

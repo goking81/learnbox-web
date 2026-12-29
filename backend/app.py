@@ -54,9 +54,11 @@ from tenant_ctx import (
     mark_space_initialized,
     reset_tenant_context,
     set_tenant_context,
+    sign_qr_login_token,
     sign_session_cookie,
     upsert_license_space,
     verify_passcode,
+    verify_qr_login_token,
     verify_session_cookie,
 )
 from crypto import decrypt_secret, encrypt_secret, mask_secret
@@ -134,6 +136,7 @@ _CLOUD_PUBLIC_API_PATHS = {
     "/api/health",
     "/api/cloud/status",
     "/api/cloud/login",
+    "/api/cloud/qr-login",
     "/api/cloud/logout",
 }
 
@@ -184,6 +187,10 @@ def _startup():
 
 class CloudLoginIn(BaseModel):
     passcode: str
+
+
+class CloudQrLoginIn(BaseModel):
+    token: str
 
 
 @app.get("/api/cloud/status")
@@ -261,6 +268,47 @@ async def cloud_login(body: CloudLoginIn, request: Request, response: Response):
 
     if not meta:
         raise HTTPException(401, "激活码或口令无效/已停用，请核对后重试（注意区分字母与数字）")
+
+    tdir = get_tenant_dir_for_space(meta["space_id"])
+    ctx_tokens = set_tenant_context(tdir, meta)
+    try:
+        _ensure_space_initialized(meta["space_id"])
+    finally:
+        reset_tenant_context(ctx_tokens)
+
+    session_tok = sign_session_cookie(meta["space_id"], meta["code_hash"])
+    is_https = (
+        request.url.scheme == "https"
+        or request.headers.get("x-forwarded-proto", "").lower() == "https"
+    )
+    response.set_cookie(
+        key=SESSION_COOKIE_NAME,
+        value=session_tok,
+        max_age=SESSION_TTL_SECONDS,
+        httponly=True,
+        samesite="lax",
+        secure=is_https,
+        path="/",
+    )
+    return {
+        "ok": True,
+        "space": {
+            "space_id": meta["space_id"],
+            "label": meta.get("label", ""),
+            "code_masked": meta.get("code_masked", ""),
+            "full_unlock": bool(meta.get("full_unlock")),
+        },
+    }
+
+
+@app.post("/api/cloud/qr-login")
+async def cloud_qr_login(body: CloudQrLoginIn, request: Request, response: Response):
+    """云端同家庭扫码免重登：校验 10 分钟有效的短期签名令牌并直接种下 30 天家庭空间 Cookie。"""
+    if not is_cloud_mode():
+        return {"ok": True, "cloud_mode": False}
+    meta = verify_qr_login_token(body.token or "")
+    if not meta:
+        raise HTTPException(401, "扫码免登链接已过期（超过 10 分钟）或空间已停用，请刷新电脑端二维码后重扫")
 
     tdir = get_tenant_dir_for_space(meta["space_id"])
     ctx_tokens = set_tenant_context(tdir, meta)
@@ -2401,10 +2449,30 @@ def _detect_lan_ips() -> List[str]:
 
 
 @app.get("/api/network/lan")
-def get_lan_info(student_id: int = 1, port: int = 8000):
+def get_lan_info(request: Request, student_id: int = 1, port: int = 8000):
+    if is_cloud_mode():
+        public_origin = os.environ.get("LEARNBOX_CLOUD_URL", "").strip().rstrip("/")
+        if not public_origin:
+            proto = (request.headers.get("x-forwarded-proto") or request.url.scheme or "https").split(",")[0].strip()
+            host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "").split(",")[0].strip()
+            public_origin = f"{proto}://{host}" if host else "https://app.learnbox.cc"
+        sp = current_space()
+        qt = sign_qr_login_token(sp["space_id"], str(sp.get("code_hash") or "")) if sp else ""
+        qt_q = f"&qt={qt}" if qt else ""
+        return {
+            "cloud_mode": True,
+            "public_origin": public_origin,
+            "qr_token": qt,
+            "lan_ip": "",
+            "port": 443,
+            "all_ips": [],
+            "workbench_url": f"{public_origin}/?student={student_id}{qt_q}",
+            "mobile_snap_url": f"{public_origin}/?snap=1&student={student_id}{qt_q}",
+        }
     ips = _detect_lan_ips()
     primary = ips[0]
     return {
+        "cloud_mode": False,
         "lan_ip": primary,
         "port": port,
         "all_ips": ips,

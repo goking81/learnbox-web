@@ -14,9 +14,14 @@ const emit = defineEmits(['close'])
 const mode = ref('tablet') // 'tablet' 平板大屏复习 | 'snap' 手机直拍传卷
 const lanIps = ref([])
 const selectedIp = ref('')
+const cloudOrigin = ref('')
+const cloudQrToken = ref('')
+const detectedCloudMode = ref(false)
 const qrDataUrl = ref('')
 const loading = ref(false)
 const copyTip = ref('')
+
+const isCloud = computed(() => props.cloudMode || detectedCloudMode.value)
 
 const port = computed(() => {
   if (typeof window !== 'undefined' && window.location.port) return window.location.port
@@ -25,12 +30,13 @@ const port = computed(() => {
 
 const targetUrl = computed(() => {
   const subQ = `&subject=${encodeURIComponent(props.subject || '数学')}`
-  if (props.cloudMode && typeof window !== 'undefined') {
-    const origin = window.location.origin
+  if (isCloud.value && typeof window !== 'undefined') {
+    const origin = cloudOrigin.value || window.location.origin
+    const qtQ = cloudQrToken.value ? `&qt=${encodeURIComponent(cloudQrToken.value)}` : ''
     if (mode.value === 'snap') {
-      return `${origin}/?snap=1&student=${props.studentId}${subQ}`
+      return `${origin}/?snap=1&student=${props.studentId}${subQ}${qtQ}`
     }
-    return `${origin}/?student=${props.studentId}${subQ}`
+    return `${origin}/?student=${props.studentId}${subQ}${qtQ}`
   }
   const host = selectedIp.value || '127.0.0.1'
   if (mode.value === 'snap') {
@@ -39,8 +45,19 @@ const targetUrl = computed(() => {
   return `http://${host}:${port.value}/?student=${props.studentId}${subQ}`
 })
 
+const displayUrl = computed(() => {
+  const subQ = `&subject=${encodeURIComponent(props.subject || '数学')}`
+  if (isCloud.value && typeof window !== 'undefined') {
+    const origin = cloudOrigin.value || window.location.origin
+    return mode.value === 'snap'
+      ? `${origin}/?snap=1&student=${props.studentId}${subQ}`
+      : `${origin}/?student=${props.studentId}${subQ}`
+  }
+  return targetUrl.value
+})
+
 async function renderQr() {
-  if (!props.cloudMode && !selectedIp.value) {
+  if (!isCloud.value && !selectedIp.value) {
     qrDataUrl.value = ''
     return
   }
@@ -56,14 +73,19 @@ async function renderQr() {
 }
 
 async function initLan() {
-  if (props.cloudMode) {
-    await renderQr()
-    return
-  }
   loading.value = true
   try {
     const pNum = parseInt(port.value, 10) || 8000
     const info = await api.getLanInfo(props.studentId, pNum)
+    if (info.cloud_mode || props.cloudMode) {
+      detectedCloudMode.value = true
+      cloudOrigin.value = info.public_origin || (typeof window !== 'undefined' ? window.location.origin : 'https://app.learnbox.cc')
+      cloudQrToken.value = info.qr_token || ''
+      lanIps.value = []
+      selectedIp.value = ''
+      await renderQr()
+      return
+    }
     lanIps.value = info.all_ips || (info.lan_ip ? [info.lan_ip] : [])
     const prefer =
       lanIps.value.find((ip) => ip.startsWith('192.168.') || ip.startsWith('10.')) ||
@@ -72,9 +94,14 @@ async function initLan() {
     selectedIp.value = prefer
     await renderQr()
   } catch {
-    selectedIp.value = '127.0.0.1'
-    lanIps.value = ['127.0.0.1']
-    await renderQr()
+    if (props.cloudMode) {
+      cloudOrigin.value = typeof window !== 'undefined' ? window.location.origin : 'https://app.learnbox.cc'
+      await renderQr()
+    } else {
+      selectedIp.value = '127.0.0.1'
+      lanIps.value = ['127.0.0.1']
+      await renderQr()
+    }
   } finally {
     loading.value = false
   }
@@ -116,13 +143,15 @@ watch([mode, selectedIp, () => props.subject, () => props.studentId], () => {
       <div class="px-5 py-4 border-b border-[#e6ece8] flex items-center justify-between shrink-0">
         <div>
           <div class="font-bold text-base text-[#17261f] flex items-center gap-2">
-            <span>📱 平板 / 手机同 Wi-Fi 连屏</span>
+            <span>{{ isCloud ? '📱 平板 / 手机扫码直连云端' : '📱 平板 / 手机同 Wi-Fi 连屏' }}</span>
             <span class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">
-              免安装 · 不占激活名额
+              {{ isCloud ? '10 分钟免重输激活码 · 不限网络' : '免安装 · 不占激活名额' }}
             </span>
           </div>
           <div class="text-xs text-[#607268] mt-0.5">
-            电脑开着 LearnBox，孩子拿 iPad / 安卓平板扫一下即可大屏看精讲、拖几何动图、刷错题（数据全存电脑本地）
+            {{ isCloud
+              ? '手机或 iPad 微信/相机扫一下即可免输激活码直接进入同家庭空间（4G/5G/任意 Wi-Fi 均可）'
+              : '电脑开着 LearnBox，孩子拿 iPad / 安卓平板扫一下即可大屏看精讲、拖几何动图、刷错题（数据全存电脑本地）' }}
           </div>
         </div>
         <button
@@ -170,7 +199,7 @@ watch([mode, selectedIp, () => props.subject, () => props.studentId], () => {
               </div>
               <div class="flex items-center gap-1.5">
                 <input
-                  :value="targetUrl"
+                  :value="displayUrl"
                   readonly
                   class="flex-1 min-w-0 px-2 py-1.5 rounded-lg border border-[#dfe6e1] bg-white font-mono text-[10.5px] text-[#17261f]"
                 />
@@ -218,7 +247,7 @@ watch([mode, selectedIp, () => props.subject, () => props.studentId], () => {
               </ul>
             </div>
 
-            <div v-if="!cloudMode" class="p-3 rounded-xl bg-amber-50/75 border border-amber-200/80 text-amber-950 space-y-1">
+            <div v-if="!isCloud" class="p-3 rounded-xl bg-amber-50/75 border border-amber-200/80 text-amber-950 space-y-1">
               <div class="font-bold text-xs">🛡️ 平板扫不开 / 提示「服务器已停止响应」怎么办？</div>
               <div class="leading-relaxed text-[11.5px]">
                 1. <b>改 Wi-Fi 为专用网络（最常见）</b>：电脑打开「设置 → 网络和 Internet → WLAN → 点正在连的 Wi-Fi 名称」，把网络类型从「公用网络」改成<b>「专用网络」</b>，改完平板刷新即可；<br />
@@ -226,9 +255,9 @@ watch([mode, selectedIp, () => props.subject, () => props.studentId], () => {
               </div>
             </div>
             <div v-else class="p-3 rounded-xl bg-emerald-50/75 border border-emerald-200/80 text-emerald-950 space-y-1">
-              <div class="font-bold text-xs">☁️ 云端独立家庭空间 · 跨设备随时用</div>
+              <div class="font-bold text-xs">☁️ 云端独立家庭空间 · 扫码免重登</div>
               <div class="leading-relaxed text-[11.5px]">
-                无需开电脑、不限同一 Wi-Fi：另一台平板或手机扫码打开后，输入同一家庭口令即可同步查看自家错题、进度与复盘地图。
+                无需开电脑、不限同一 Wi-Fi：另一台平板或手机 10 分钟内扫码即可<b>自动免输激活码</b>进入同一家庭空间并记住 30 天，多设备实时同步错题与进度。
               </div>
             </div>
           </div>

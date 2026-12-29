@@ -240,6 +240,7 @@ onMounted(async () => {
   const sp = new URLSearchParams(window.location.search)
   const qStu = parseInt(sp.get('student') || '', 10)
   const qSub = sp.get('subject')
+  const qQrToken = (sp.get('qt') || '').trim()
   if (qSub === '物理' || qSub === '数学' || qSub === '化学' || qSub === '英语' || qSub === '语文') {
     subject.value = qSub
     try { localStorage.setItem('lb_subject', qSub) } catch {}
@@ -249,6 +250,22 @@ onMounted(async () => {
     cloudMode.value = !!cs.cloud_mode
     cloudAuthenticated.value = !!cs.authenticated
     cloudSpace.value = cs.space || null
+    if (cloudMode.value && !cloudAuthenticated.value && qQrToken) {
+      try {
+        const qrRes = await api.cloudQrLogin(qQrToken)
+        if (qrRes?.ok) {
+          cloudAuthenticated.value = true
+          cloudSpace.value = qrRes.space || null
+        }
+      } catch {}
+    }
+    if (qQrToken && typeof window !== 'undefined' && window.history?.replaceState) {
+      const cleanSp = new URLSearchParams(window.location.search)
+      cleanSp.delete('qt')
+      const qs = cleanSp.toString()
+      const cleanUrl = window.location.pathname + (qs ? `?${qs}` : '') + window.location.hash
+      window.history.replaceState({}, '', cleanUrl)
+    }
   } catch {
     cloudMode.value = false
     cloudAuthenticated.value = true
@@ -694,6 +711,7 @@ onBeforeUnmount(() => {
       :subject="subject"
       :ai-configured="!!boot?.ai_status?.configured"
       :ai-mode="boot?.ai_status?.mode || 'official_promo'"
+      :cloud-mode="cloudMode"
       @close="uploadOpen = false"
       @done="onUploadDone"
       @go-settings="page = 'settings'"

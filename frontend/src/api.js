@@ -24,6 +24,12 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ passcode }),
     }),
+  cloudQrLogin: (token) =>
+    req('/api/cloud/qr-login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token }),
+    }),
   cloudLogout: () => req('/api/cloud/logout', { method: 'POST' }),
   bootstrap: (studentId, subject = '数学') => {
     const qs = new URLSearchParams()
