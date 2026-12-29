@@ -5,7 +5,7 @@
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 
-TAG="${LEARNBOX_TAG:-v1.6.3}"
+TAG="${LEARNBOX_TAG:-v1.6.4}"
 CODE_REF="${LEARNBOX_CODE_REF:-refs/tags/${TAG}}"
 APP_ROOT="/opt/learnbox-cloud"
 DOMAIN="${LEARNBOX_DOMAIN:-app.learnbox.cc}"
