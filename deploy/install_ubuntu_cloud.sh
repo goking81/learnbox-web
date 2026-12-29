@@ -51,10 +51,11 @@ with zipfile.ZipFile('/tmp/lbx_rel.zip') as zf:
 
 manifest = json.loads((dst / 'pack_manifest.json').read_text(encoding='utf-8'))
 for p in manifest.get('packs', []):
-    f = dst / p['filename']
+    fn = p.get('filename') or (p['pack_id'] + '.db')
+    f = dst / fn
     sha = hashlib.sha256(f.read_bytes()).hexdigest()
-    assert sha == p['sha256'], f"SHA mismatch: {p['filename']}"
-    print(f"Verified {p['filename']} ({f.stat().st_size} bytes)")
+    assert sha == p['sha256'], f"SHA mismatch: {fn}"
+    print(f"Verified {fn} ({f.stat().st_size} bytes)")
 assert len(list(dst.glob('pack_sh_8a_*.db'))) == 5
 PY
 rm -f /tmp/lbx_rel.zip
@@ -65,16 +66,16 @@ if find "${APP_ROOT}" -iname '*private_raw*' | grep -q .; then
 fi
 
 echo "=== [3/7] Build frontend/dist with portable Node 22 ==="
-curl -fsSL "https://nodejs.org/dist/v22.14.0/node-v22.14.0-linux-x64.tar.xz" -o /tmp/node22.tar.xz
+curl -fsSL "https://nodejs.org/dist/v22.14.0/node-v22.14.0-linux-x64.tar.gz" -o /tmp/node22.tar.gz
 rm -rf /tmp/node22 && mkdir -p /tmp/node22
-tar -xJf /tmp/node22.tar.xz -C /tmp/node22 --strip-components=1
+tar -xzf /tmp/node22.tar.gz -C /tmp/node22 --strip-components=1
 export PATH="/tmp/node22/bin:${PATH}"
 cd "${APP_ROOT}/frontend"
 npm ci --no-audit --no-fund
 npm run build
 test -f "${APP_ROOT}/frontend/dist/index.html"
 test -f "${APP_ROOT}/frontend/dist/manifest.webmanifest"
-rm -rf "${APP_ROOT}/frontend/node_modules" /tmp/node22 /tmp/node22.tar.xz
+rm -rf "${APP_ROOT}/frontend/node_modules" /tmp/node22 /tmp/node22.tar.gz
 cd "${APP_ROOT}"
 
 echo "=== [4/7] Purge unused Docker & install python3-venv + caddy ==="
