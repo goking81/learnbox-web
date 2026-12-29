@@ -31,7 +31,9 @@ const examDate = ref(new Date().toISOString().slice(0, 10))
 const uploading = ref(false)
 const analyzing = ref(false)
 const analyzeElapsedSec = ref(0)
+const analyzeProgress = ref({ done: 0, total: 1 })
 let analyzeTickTimer = null
+let analyzeRunSeq = 0
 const rotatingKey = ref('') // '' | 'all' | 'p1' ...
 const retryingPage = ref(null)
 const confirming = ref(false)
@@ -504,6 +506,9 @@ async function copyQrUrl() {
 }
 
 function reset() {
+  analyzeRunSeq += 1
+  analyzing.value = false
+  stopAnalyzeClock()
   step.value = 1
   errMsg.value = ''
   infoMsg.value = ''
@@ -534,11 +539,14 @@ function stopAnalyzeClock() {
 
 async function runAnalyze(onlyPage = null, forceSingle = null) {
   if (!uploadData.value) return
+  const uploadId = uploadData.value.upload_id
   const useSingle = forceSingle !== null ? !!forceSingle : lastAnalyzeSingle.value
+  const mySeq = ++analyzeRunSeq
   if (onlyPage != null) {
     retryingPage.value = onlyPage
   } else {
     analyzing.value = true
+    analyzeProgress.value = { done: 0, total: onlyPage != null ? 1 : (uploadData.value?.files?.length || 1) }
     startAnalyzeClock()
     pageErrors.value = []
     pageWarnings.value = []
@@ -546,7 +554,61 @@ async function runAnalyze(onlyPage = null, forceSingle = null) {
   errMsg.value = ''
   infoMsg.value = ''
   try {
-    const res = await api.analyzeUpload(uploadData.value.upload_id, onlyPage, useSingle)
+    // 1. 异步启动任务（50ms 返回，彻底免疫手机 5G/Wi-Fi 切换与 Cloudflare 长连接丢包）
+    let startRes = null
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        startRes = await api.startAnalyzeUpload(uploadId, onlyPage, useSingle)
+        break
+      } catch (startErr) {
+        if (attempt === 1) throw startErr
+        await new Promise((r) => setTimeout(r, 1000))
+      }
+    }
+    if (mySeq !== analyzeRunSeq) return
+    if (startRes?.total_pages) {
+      analyzeProgress.value = { done: startRes.done_pages || 0, total: startRes.total_pages }
+    }
+
+    // 2. 每 1.5s 短轮询结果（单次请求上限 12s，容忍移动网络瞬时切换）
+    let res = null
+    let transientFails = 0
+    const deadline = Date.now() + 180_000
+    while (Date.now() < deadline) {
+      if (mySeq !== analyzeRunSeq || !props.open) return
+      await new Promise((r) => setTimeout(r, 1500))
+      if (mySeq !== analyzeRunSeq || !props.open) return
+      try {
+        const st = await api.getUploadStatus(uploadId)
+        transientFails = 0
+        if (st.status === 'analyzing') {
+          if (st.total_pages) {
+            analyzeProgress.value = { done: st.done_pages || 0, total: st.total_pages }
+          }
+          continue
+        }
+        if (st.status === 'analyzed') {
+          res = st
+          break
+        }
+        if (st.status === 'error') {
+          throw new Error(st.error || 'AI 识别失败，请重试')
+        }
+      } catch (pollErr) {
+        if (pollErr?.message && !/网络|超时|Failed to fetch|Load failed|NetworkError|HTTP 50[234]/i.test(pollErr.message)) {
+          throw pollErr
+        }
+        transientFails += 1
+        if (transientFails >= 12) {
+          throw new Error('手机网络持续波动，未能拉回识别结果，请点上方「重新识别」重试（已识别结果不会重复扣次）。')
+        }
+      }
+    }
+    if (mySeq !== analyzeRunSeq) return
+    if (!res) {
+      throw new Error('识别等待超过 3 分钟仍未完成，请点上方「重新识别」重试。')
+    }
+
     if (res.promo_quota) promoQuota.value = res.promo_quota
     if (!examTitle.value && res.exam_title) examTitle.value = res.exam_title
     items.value = (res.items || []).map((it) => ({
@@ -570,11 +632,15 @@ async function runAnalyze(onlyPage = null, forceSingle = null) {
       errMsg.value = 'AI 未从照片中识别到明显错题，您可以点下方「+ 手动补录一题」。'
     }
   } catch (err) {
-    errMsg.value = err.message
+    if (mySeq === analyzeRunSeq) {
+      errMsg.value = err.message
+    }
   } finally {
-    analyzing.value = false
-    retryingPage.value = null
-    stopAnalyzeClock()
+    if (mySeq === analyzeRunSeq) {
+      analyzing.value = false
+      retryingPage.value = null
+      stopAnalyzeClock()
+    }
   }
 }
 
@@ -651,6 +717,9 @@ async function confirmAll() {
 }
 
 function closeSelf() {
+  analyzeRunSeq += 1
+  analyzing.value = false
+  stopAnalyzeClock()
   stopPoll()
   step.value = 1
   errMsg.value = ''
@@ -679,6 +748,7 @@ watch(() => props.open, (isOpen) => {
 })
 watch([selectedIp, qrMode, cloudOrigin, cloudQrToken], renderQr)
 onUnmounted(() => {
+  analyzeRunSeq += 1
   stopPoll()
   stopAnalyzeClock()
   clearPendingFiles()
@@ -1237,7 +1307,7 @@ onUnmounted(() => {
                 <div class="font-semibold text-[#17261f]">
                   {{ lastAnalyzeSingle
                     ? `🎯 正在极速精读您框选的单道错题（跳过整页找框，直出题干、步骤与答案）· 已耗时 ${analyzeElapsedSec} 秒`
-                    : `⏳ 正在逐页调用视觉模型（0~100 坐标标尺辅助定位 + 题干转录）· 已耗时 ${analyzeElapsedSec} 秒` }}
+                    : `⏳ 正在逐页调用视觉模型（已完成 ${analyzeProgress.done}/${analyzeProgress.total} 页）· 已耗时 ${analyzeElapsedSec} 秒` }}
                 </div>
                 <div v-if="analyzeElapsedSec >= 20" class="text-[11px] text-amber-700">
                   模型正在严谨推导解题步骤与验算答案（偶遇并发排队约需 15–45 秒），请稍候勿关闭页面…

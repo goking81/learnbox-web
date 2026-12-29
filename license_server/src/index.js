@@ -716,18 +716,13 @@ async function handleVisionAnalyze(request, env) {
     upstreamHeaders.Authorization = `Bearer ${cfg.apiKey}`
   }
 
-  const isQwenModel = /qwen/i.test(cfg.model || '')
-  const effectivePrompt = singleQuestion && isQwenModel && !prompt.includes('/no_think')
-    ? `${prompt}\n/no_think`
-    : prompt
-
   const basePayload = {
     model: cfg.model,
     messages: [
       {
         role: 'user',
         content: [
-          { type: 'text', text: effectivePrompt },
+          { type: 'text', text: prompt },
           { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${imageB64}` } },
         ],
       },
@@ -748,7 +743,7 @@ async function handleVisionAnalyze(request, env) {
 
   for (let i = 0; i < attempts.length; i++) {
     const ac = new AbortController()
-    const timer = setTimeout(() => ac.abort(), 110_000)
+    const timer = setTimeout(() => ac.abort(), 85_000)
     try {
       const resp = await fetch(`${cfg.baseUrl}/chat/completions`, {
         method: 'POST',
@@ -897,6 +892,7 @@ async function handleAdminPromoPing(request, env) {
       messages: [{ role: 'user', content: '回复OK' }],
       max_tokens: 16,
       temperature: 0,
+      enable_thinking: false,
     }),
   })
   return jsonResp({ ok: true, info, modelsRes, chatRes })

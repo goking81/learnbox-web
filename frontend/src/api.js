@@ -1,5 +1,26 @@
 async function req(url, opts = {}) {
-  const res = await fetch(url, { credentials: 'same-origin', ...opts })
+  const { timeoutMs, ...fetchOpts } = opts
+  let ac = null
+  let timer = null
+  if (timeoutMs && timeoutMs > 0 && typeof AbortController !== 'undefined') {
+    ac = new AbortController()
+    timer = setTimeout(() => ac.abort(), timeoutMs)
+  }
+  let res
+  try {
+    res = await fetch(url, {
+      credentials: 'same-origin',
+      ...fetchOpts,
+      ...(ac ? { signal: ac.signal } : {}),
+    })
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      throw new Error('网络响应超时，正在自动重试…')
+    }
+    throw err
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
   const text = await res.text()
   let data = {}
   try {
@@ -126,6 +147,21 @@ export const api = {
       method: 'POST',
     })
   },
+  startAnalyzeUpload: (uploadId, page = null, single = false) => {
+    const qs = new URLSearchParams()
+    if (page != null) qs.set('page', String(page))
+    if (single) qs.set('single', 'true')
+    const qstr = qs.toString()
+    return req(`/api/uploads/${encodeURIComponent(uploadId)}/analyze-start${qstr ? `?${qstr}` : ''}`, {
+      method: 'POST',
+      timeoutMs: 15000,
+    })
+  },
+  getUploadStatus: (uploadId) =>
+    req(`/api/uploads/${encodeURIComponent(uploadId)}/status`, {
+      cache: 'no-store',
+      timeoutMs: 12000,
+    }),
   confirmUpload: (uploadId, payload) =>
     req(`/api/uploads/${encodeURIComponent(uploadId)}/confirm`, {
       method: 'POST',

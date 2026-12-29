@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """学径（LearnBox）Web 学习工作台 · FastAPI 后端服务。"""
+import asyncio
 import io
 import json
 import os
@@ -2675,13 +2676,24 @@ def rotate_upload_pages(upload_id: str, body: RotateUploadReq):
     }
 
 
-@app.post("/api/uploads/{upload_id}/analyze")
-async def analyze_upload(
+# 异步识卷任务注册表（按 (tenant_dir, upload_id) 隔离，彻底免疫手机 5G/Wi-Fi 切换与 Cloudflare 100s 长连接超时）
+_ANALYZE_JOBS: Dict[Tuple[str, str], Dict[str, Any]] = {}
+
+
+def _prune_analyze_jobs() -> None:
+    now = time.time()
+    stale = [k for k, v in _ANALYZE_JOBS.items() if now - float(v.get("updated_at") or v.get("started_at") or 0) > 900]
+    for k in stale:
+        _ANALYZE_JOBS.pop(k, None)
+
+
+async def _execute_analyze_upload(
     upload_id: str,
-    page: Optional[int] = Query(None, ge=1),
-    single: bool = Query(False),
-):
-    """逐页容错识别（支持单页重试 ?page=N 与单题精读模式 ?single=1）：任何单页失败均保留其余已识别页，绝不白耗 API 费用。"""
+    page: Optional[int] = None,
+    single: bool = False,
+    job_key: Optional[Tuple[str, str]] = None,
+) -> Dict[str, Any]:
+    """核心逐页/单题容错识别逻辑（供同步 /analyze 与异步 /analyze-start 共用）。"""
     with db_session() as conn:
         up = conn.execute("SELECT * FROM uploads WHERE id=?", (upload_id,)).fetchone()
         if not up:
@@ -2711,6 +2723,10 @@ async def analyze_upload(
     if not target_files:
         raise HTTPException(404, f"未找到第 {page} 页试卷照片")
 
+    if job_key and job_key in _ANALYZE_JOBS:
+        _ANALYZE_JOBS[job_key]["total_pages"] = len(target_files)
+        _ANALYZE_JOBS[job_key]["done_pages"] = 0
+
     new_items: List[Dict[str, Any]] = []
     page_errors: List[Dict[str, Any]] = []
     page_warnings: List[Dict[str, Any]] = []
@@ -2719,7 +2735,7 @@ async def analyze_upload(
     did = get_device_id() if use_promo else ""
     lic_tok = get_saved_license_token() if use_promo else ""
 
-    for f in target_files:
+    for idx_f, f in enumerate(target_files):
         p = get_data_dir() / f["path"]
         try:
             if use_promo:
@@ -2759,9 +2775,12 @@ async def analyze_upload(
                 new_items.append(it)
         except Exception as exc:
             page_errors.append({"page": f["page"], "message": str(exc)})
+        finally:
+            if job_key and job_key in _ANALYZE_JOBS:
+                _ANALYZE_JOBS[job_key]["done_pages"] = idx_f + 1
+                _ANALYZE_JOBS[job_key]["updated_at"] = time.time()
 
     if page is not None:
-        # 单页重试：仅替换该页的识别结果，完整保留其余页
         kept = [it for it in existing_items if it.get("page") != page]
         merged_items = sorted(kept + new_items, key=lambda x: (int(x.get("page") or 1), str(x.get("qno") or "")))
     else:
@@ -2798,6 +2817,142 @@ async def analyze_upload(
         "ai_mode": "official_promo" if use_promo else "byok",
         "promo_quota": latest_promo_quota,
     }
+
+
+@app.post("/api/uploads/{upload_id}/analyze")
+async def analyze_upload(
+    upload_id: str,
+    page: Optional[int] = Query(None, ge=1),
+    single: bool = Query(False),
+):
+    """兼容旧版同步识卷接口（保留向后兼容）。"""
+    return await _execute_analyze_upload(upload_id, page=page, single=single)
+
+
+@app.post("/api/uploads/{upload_id}/analyze-start")
+async def start_analyze_upload(
+    upload_id: str,
+    page: Optional[int] = Query(None, ge=1),
+    single: bool = Query(False),
+):
+    """异步启动 AI 识卷任务（50ms 立即返回，前端每 1.5s 短轮询 /status，彻底杜绝手机断连与 Cloudflare 524 超时）。"""
+    _prune_analyze_jobs()
+    with db_session() as conn:
+        up = conn.execute("SELECT id, files_json, status FROM uploads WHERE id=?", (upload_id,)).fetchone()
+        if not up:
+            raise HTTPException(404, "上传记录不存在")
+        files = json.loads(up["files_json"] or "[]")
+        target_files = [f for f in files if f["page"] == page] if page is not None else files
+        if not target_files:
+            raise HTTPException(404, f"未找到第 {page} 页试卷照片")
+
+    tdir = get_data_dir()
+    meta = current_space()
+    job_key = (str(tdir), upload_id)
+    existing = _ANALYZE_JOBS.get(job_key)
+    if existing and existing.get("status") == "analyzing" and (time.time() - float(existing.get("started_at") or 0)) < 180:
+        return {
+            "ok": True,
+            "upload_id": upload_id,
+            "status": "analyzing",
+            "reused": True,
+            "total_pages": existing.get("total_pages", len(target_files)),
+            "done_pages": existing.get("done_pages", 0),
+        }
+
+    if page is None:
+        with db_session() as conn:
+            conn.execute("UPDATE uploads SET status='analyzing', error_msg='' WHERE id=?", (upload_id,))
+
+    now_ts = time.time()
+    _ANALYZE_JOBS[job_key] = {
+        "status": "analyzing",
+        "started_at": now_ts,
+        "updated_at": now_ts,
+        "total_pages": len(target_files),
+        "done_pages": 0,
+        "result": None,
+        "error": "",
+    }
+
+    async def _bg_worker():
+        toks = set_tenant_context(tdir, meta) if is_cloud_mode() else None
+        try:
+            res = await _execute_analyze_upload(upload_id, page=page, single=single, job_key=job_key)
+            _ANALYZE_JOBS[job_key].update({
+                "status": "analyzed",
+                "updated_at": time.time(),
+                "result": res,
+                "error": "",
+            })
+        except HTTPException as he:
+            _ANALYZE_JOBS[job_key].update({
+                "status": "error",
+                "updated_at": time.time(),
+                "error": str(he.detail or "AI 识别失败"),
+            })
+        except Exception as exc:
+            _ANALYZE_JOBS[job_key].update({
+                "status": "error",
+                "updated_at": time.time(),
+                "error": f"AI 识别失败：{exc}",
+            })
+        finally:
+            if toks is not None:
+                reset_tenant_context(toks)
+
+    asyncio.create_task(_bg_worker())
+    return {
+        "ok": True,
+        "upload_id": upload_id,
+        "status": "analyzing",
+        "reused": False,
+        "total_pages": len(target_files),
+        "done_pages": 0,
+    }
+
+
+@app.get("/api/uploads/{upload_id}/status")
+def get_upload_analyze_status(upload_id: str):
+    """供手机/平板/电脑每 1.5s 短轮询识卷结果（50ms 瞬回，无长连接超时风险）。"""
+    tdir = get_data_dir()
+    job_key = (str(tdir), upload_id)
+    job = _ANALYZE_JOBS.get(job_key)
+    if job:
+        st = job.get("status")
+        if st == "analyzing":
+            return {
+                "ok": True,
+                "status": "analyzing",
+                "done_pages": int(job.get("done_pages") or 0),
+                "total_pages": int(job.get("total_pages") or 1),
+                "elapsed_sec": int(max(0, time.time() - float(job.get("started_at") or time.time()))),
+            }
+        if st == "analyzed" and isinstance(job.get("result"), dict):
+            return {"status": "analyzed", **job["result"]}
+        if st == "error":
+            return {"ok": False, "status": "error", "error": job.get("error") or "AI 识别失败"}
+
+    with db_session() as conn:
+        up = conn.execute("SELECT * FROM uploads WHERE id=?", (upload_id,)).fetchone()
+        if not up:
+            raise HTTPException(404, "上传记录不存在")
+        st = up["status"] or "uploaded"
+        if st == "analyzed":
+            items = json.loads(up["detected_json"] or "[]")
+            return {
+                "ok": True,
+                "status": "analyzed",
+                "subject": _norm_subject(up["subject"]),
+                "exam_title": up["exam_title"] or "",
+                "items": items,
+                "page_errors": [],
+                "page_warnings": [],
+                "promo_quota": None,
+            }
+        if st == "error":
+            return {"ok": False, "status": "error", "error": up["error_msg"] or "AI 识别失败"}
+        return {"ok": True, "status": st, "done_pages": 0, "total_pages": len(json.loads(up["files_json"] or "[]"))}
 
 
 class ConfirmItem(BaseModel):
